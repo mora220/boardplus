@@ -18,4 +18,6 @@ new_sqlite_classes = ["Room"]
 [vars]
 # ضع هنا معرّف مشروع Firebase الجديد (Project ID)
 FIREBASE_PROJECT_ID = "boardplus-eb6b1"
+# معلمو «صقر» يفتحوا BoardPlus من جوه صقر بنفس حسابهم
+SAQR_PROJECT_ID = "saqr-daf86"
 # ADMIN_EMAILS يُضاف كـ Secret من لوحة Cloudflare، لا تكتبه هنا

@@ -58,6 +58,10 @@ const b64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') +
 const dec = s => JSON.parse(new TextDecoder().decode(b64u(s)));
 async function verify(token, env) {
   if (!token) return null;
+  if (env.DEV_AUTH === '1' && token.startsWith('devsq:')) {         // local testing only: a Saqr teacher
+    const [, uid, email, ...n] = token.split(':'), id = { uid: 'sq_' + uid, email: (email || '').toLowerCase(), name: decodeURIComponent(n.join(':') || uid), picture: '', verified: true, saqr: true };
+    id.uid = await linkByEmail(id, env); return id;
+  }
   if (env.DEV_AUTH === '1' && token.startsWith('dev:')) {           // local testing only
     const [, uid, email, ...n] = token.split(':');
     return { uid, email: (email || '').toLowerCase(), name: decodeURIComponent(n.join(':') || uid), picture: '', verified: true };
@@ -65,14 +69,28 @@ async function verify(token, env) {
   const parts = token.split('.'); if (parts.length !== 3) return null;
   const [h, p, s] = parts; let head, pay;
   try { head = dec(h); pay = dec(p) } catch (e) { return null }
-  const proj = env.FIREBASE_PROJECT_ID, now = Math.floor(Date.now() / 1000);
+  const now = Math.floor(Date.now() / 1000);
+  // BoardPlus accounts, and teachers signed in to صقر (Saqr) who open BoardPlus from inside Saqr
+  const saqr = !!env.SAQR_PROJECT_ID && pay.aud === env.SAQR_PROJECT_ID, proj = saqr ? env.SAQR_PROJECT_ID : env.FIREBASE_PROJECT_ID;
   if (head.alg !== 'RS256' || pay.aud !== proj || pay.iss !== 'https://securetoken.google.com/' + proj) return null;
+  if (saqr && (pay.firebase || {}).sign_in_provider === 'anonymous') return null;      // Saqr students/parents can't be teachers here
   if (!pay.sub || pay.exp < now || pay.iat > now + 300) return null;
   const jwk = (await jwks()).find(k => k.kid === head.kid); if (!jwk) return null;
   const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
   const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64u(s), new TextEncoder().encode(h + '.' + p));
   if (!ok) return null;
-  return { uid: pay.sub, email: String(pay.email || '').toLowerCase(), name: pay.name || '', picture: pay.picture || '', verified: !!pay.email_verified };
+  const id = { uid: pay.sub, email: String(pay.email || '').toLowerCase(), name: pay.name || '', picture: pay.picture || '', verified: !!pay.email_verified };
+  if (saqr) { id.uid = 'sq_' + pay.sub; id.saqr = true; if (id.verified && id.email) id.uid = await linkByEmail(id, env) }
+  return id;
+}
+// a Saqr teacher whose verified email already has a BoardPlus account gets that same account (same boards, banks and classes)
+const LINKS = new Map();
+async function linkByEmail(id, env) {
+  const c = LINKS.get(id.email); if (c && Date.now() - c.at < 600e3) return c.uid || id.uid;
+  let uid = '';
+  try { const r = await roomStub(env, 'd').fetch(new Request('https://room/byemail?e=' + encodeURIComponent(id.email), { headers: new Headers({ 'X-Room': 'd' }) })); uid = ((await r.json()) || {}).uid || '' } catch (e) {}
+  LINKS.set(id.email, { uid, at: Date.now() });
+  return uid || id.uid;
 }
 function isAdmin(id, env) {
   if (!id || !id.email || !id.verified) return false;
@@ -394,6 +412,12 @@ export class Room extends DurableObject {
       this.tree = { meta: { active: true, created: Date.now(), locked: false, bgType: 'plain', timerEnd: 0, owner: b.owner }, tinfo: clean(b.tinfo) || {} };
       this.markDirty([]); this.flush();
       return json({ ok: true });
+    }
+    if (url.pathname === '/byemail' && this.kind === 'd') {              // directory: the BoardPlus account of a verified email (internal, used to link Saqr teachers)
+      const e = (url.searchParams.get('e') || '').toLowerCase(), all = getIn(this.tree, ['teachers']) || {};
+      let found = '';
+      for (const [k, t] of Object.entries(all)) { if (t && String(t.email || '').toLowerCase() === e && !k.startsWith('sq_')) { found = k; break } }
+      return json({ uid: found });
     }
     if (url.pathname === '/register' && req.method === 'POST') {        // directory: create or refresh a teacher profile
       const b = await req.json(), uid = who.uid; if (!uid) return json({ error: 'login' }, 401);
