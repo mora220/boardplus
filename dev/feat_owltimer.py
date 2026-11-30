@@ -1,7 +1,7 @@
 """Owl countdown: while the solving timer runs, a big countdown card with the owl stands on the teacher's screen
 (good for the shared screen). It shows big digits inside a ring that empties, turns orange in the last ten
 seconds with «باقي ١٠ ثواني!», and says «انتهى الوقت!» at the end. No music: the owl hoots when the timer starts,
-at ten seconds left and at the end (on the teacher's and the students' devices). The card never blocks the work:
+every ten seconds and at the end (on the teacher's and the students' devices). The card never blocks the work:
 it can be dragged anywhere or folded to a small pill."""
 
 CSS = r"""
@@ -60,20 +60,21 @@ setInterval(() => {
     if (!end) { if (OT.end && !OT.done) { const el = $('#owlT'); if (el) el.hidden = true; OT.end = 0 } return }
     const el = owlCard();
     if (end !== OT.end) {
-      OT.end = end; OT.total = Math.max(1, (end - DB.now()) / 1000); OT.h10 = OT.total <= 10.5; OT.done = false; clearTimeout(OT.hideT);
+      OT.end = end; OT.total = Math.max(1, (end - DB.now()) / 1000); OT.h10 = OT.total <= 10.5; OT.done = false; OT.bk = Math.ceil(OT.total / 10); clearTimeout(OT.hideT);
       el.hidden = false; el.classList.remove('low', 'done'); owlSay(el, ''); kidLottie(el.querySelector('.ow'), 'owl'); owlHoot(2);
     }
     const left = Math.max(0, (end - DB.now()) / 1000), s = Math.ceil(left);
     el.querySelector('.rg b').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
     el.querySelector('.pr').style.strokeDashoffset = 339.3 * (1 - left / OT.total);
     el.classList.toggle('low', left > 0 && left <= 10);
-    if (left <= 10 && left > 0 && !OT.h10) { OT.h10 = true; owlHoot(2); owlSay(el, EN ? '10 seconds left!' : 'باقي ١٠ ثواني!') }
+    const bk = Math.ceil(left / 10); if (left > 0 && bk < OT.bk) { OT.bk = bk; owlHoot(2) }                      // the owl hoots every ten seconds
+    if (left <= 10 && left > 0 && !OT.h10) { OT.h10 = true; owlSay(el, EN ? '10 seconds left!' : 'باقي ١٠ ثواني!') }
     if (left <= 0 && !OT.done) { OT.done = true; el.classList.add('done'); el.classList.remove('low'); owlHoot(3, .24); owlSay(el, EN ? "Time's up! ⏰" : 'انتهى الوقت! ⏰'); OT.hideT = setTimeout(() => { el.hidden = true; OT.end = 0 }, 4500) }
   } else if (role === 's' && S.code) {                                           // students: the owl's voice only
     const end = +(S.meta && S.meta.timerEnd) || 0; if (!end) { OT.sEnd = 0; return }
-    if (end !== OT.sEnd) { OT.sEnd = end; OT.sDone = false; OT.sH10 = (end - DB.now()) / 1000 <= 10.5; if (!OT.sH10) owlHoot(2, .16) }
+    if (end !== OT.sEnd) { OT.sEnd = end; OT.sDone = false; OT.sBk = Math.ceil((end - DB.now()) / 10000); owlHoot(2, .16) }
     const left = (end - DB.now()) / 1000;
-    if (left <= 10 && left > 0 && !OT.sH10) { OT.sH10 = true; owlHoot(1, .14) }
+    const bk = Math.ceil(left / 10); if (left > 0 && bk < OT.sBk) { OT.sBk = bk; owlHoot(2, .14) }
     if (left <= 0 && !OT.sDone) { OT.sDone = true; owlHoot(3, .18) }
   }
 }, 250);
