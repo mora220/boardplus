@@ -1127,6 +1127,12 @@ body.watching #tNew{opacity:.35;pointer-events:none}
 .main.rail #tTools .pager{grid-column:1/-1;flex-wrap:wrap;justify-content:center;max-width:calc(var(--rc,2) * 46px)}
 .main.rail #tTools .pager .pl{order:-1;flex-basis:100%;text-align:center;height:26px;font-size:12.5px}
 .main.rail #tTools .pager button{width:32px;height:32px}
+.jguest{display:flex;justify-content:center;margin-top:10px}
+.jguest button{border:0;background:none;color:var(--k-grape,#6c4ce6);font:800 15px inherit;text-decoration:underline;text-underline-offset:4px;cursor:pointer;padding:6px 10px}
+.jgnote{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#fff7e0;color:#7a5600;border-radius:14px;padding:8px 12px;font-weight:700;font-size:14px;margin-top:8px}
+.jgnote button{border:0;background:none;color:var(--k-grape,#6c4ce6);font:800 14px inherit;text-decoration:underline;cursor:pointer;padding:0}
+.sc.guest .nm::after{content:"زائر";flex:none;margin-inline-start:6px;background:#fff1c9;color:#8a6100;border-radius:99px;padding:1px 8px;font-size:11px;font-weight:800}
+html[lang="en"] .sc.guest .nm::after{content:"Guest"}
 .selbox{position:absolute;z-index:3;border:2px dashed var(--red);background:rgba(224,36,47,.08);border-radius:4px;pointer-events:none}
 /* quiz */
 .qz{position:fixed;inset:0;z-index:30;background:var(--wall);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
@@ -2932,7 +2938,7 @@ $('#joinCard').addEventListener('submit', async e => {
   e.preventDefault(); const code = $('#jCode').value.trim(), name = $('#jName').value.trim(); const err = $('#jErr'); err.textContent = '';
   if (code.length !== 6) { err.textContent = 'الكود مكوّن من ٦ أرقام.'; return }
   if (!name) { err.textContent = $('#jList') && !$('#jList').hidden ? 'اختر اسمك من القائمة.' : 'اكتب اسمك قبل الدخول.'; $('#jName').focus(); return }
-  if (/^\d{6}$/.test(code) && !$('#jName').readOnly) { const cl = await DB.get(`sessions/${code}/clist`).catch(() => null); if (cl && cl.names && cl.names.length && !cl.names.includes(name)) { err.textContent = 'اختر اسمك من القائمة.'; classPicker(code); return } }
+  if (/^\d{6}$/.test(code) && !$('#jName').readOnly && !JG.on) { const cl = await DB.get(`sessions/${code}/clist`).catch(() => null); if (cl && cl.names && cl.names.length && !cl.names.includes(name)) { err.textContent = 'اختر اسمك من القائمة.'; classPicker(code); return } }
   $('#jGo').disabled = true;
   try { await studentJoin(code, name) } catch (x) { console.error(x); err.textContent = 'تعذر الاتصال. تأكد من الإنترنت وحاول مرة ثانية.' }
   $('#jGo').disabled = false;
@@ -3135,7 +3141,7 @@ function ordered() {
 async function renameStudent(sid) {
   const s = T.st.get(sid); if (!s) return;
   const name = T.clist && T.clist.names && T.clist.names.length ? await pickClassName(s.info.name) : await askText('اسم الطالب', s.info.name, 'حفظ الاسم'); if (!name || name === s.info.name) return;
-  await DB.update(`sessions/${T.code}/roster/${sid}`, { name: name.slice(0, 30), renamed: true }); toast(`صار اسمه «${name}»`);
+  await DB.update(`sessions/${T.code}/roster/${sid}`, { name: name.slice(0, 30), renamed: true, ...(T.clist && (T.clist.names || []).includes(name) ? { guest: null } : {}) }); toast(`صار اسمه «${name}»`);
 }
 function sortCards() {
   const g = $('#sGrid'); ordered().forEach(s => g.appendChild(s.card));
@@ -3834,14 +3840,17 @@ async function openClassList() {
 async function classPicker(code) {
   const inp = $('#jName'), go = $('#jGo'); let box = $('#jList');
   if (!go.dataset.t0) go.dataset.t0 = go.textContent;
-  const free = () => { if (box) box.hidden = true; inp.hidden = false; go.textContent = go.dataset.t0 };
+  const free = () => { if (box) box.hidden = true; inp.hidden = false; go.textContent = go.dataset.t0; guestMode(false) };
+  if (JG.on) return;
   const cl = /^\d{6}$/.test(code || '') ? await DB.get(`sessions/${code}/clist`).catch(() => null) : null;
   if ($('#jCode').value.replace(/\D/g, '') !== code) return;
   if (!cl || !cl.names || !cl.names.length || inp.readOnly) return free();
   const roster = (await DB.get(`sessions/${code}/roster`).catch(() => null)) || {}, used = new Set(Object.values(roster).filter(r => r && r.online).map(r => r.name));
   if (!box) { box = document.createElement('div'); box.id = 'jList'; box.className = 'jlist'; inp.after(box) }
   box.innerHTML = `<div class="jlh">👥 ${esc(cl.name || '')} · اختر اسمك ثم اضغط تأكيد</div>
-    <div class="jnames">${cl.names.map(n => `<button type="button" class="jn" ${used.has(n) ? 'disabled' : ''} data-n="${esc(n)}">${esc(n)}${used.has(n) ? ' ✓' : ''}</button>`).join('')}</div>`;
+    <div class="jnames">${cl.names.map(n => `<button type="button" class="jn" ${used.has(n) ? 'disabled' : ''} data-n="${esc(n)}">${esc(n)}${used.has(n) ? ' ✓' : ''}</button>`).join('')}</div>
+    <div class="jguest"><button type="button" id="jgOpen">👤 ${EN ? 'Not on the list? Temporary entry (visitor, supervisor)' : 'مش في القائمة؟ دخول مؤقت (زائر أو مشرف)'}</button></div>`;
+  guestMode(false); box.querySelector('#jgOpen').onclick = () => guestMode(true);
   box.hidden = false; inp.hidden = true; inp.value = ''; go.textContent = 'تأكيد ✓';
   box.querySelectorAll('.jn').forEach(b => b.onclick = () => { box.querySelectorAll('.jn').forEach(x => x.classList.toggle('on', x === b)); inp.value = b.dataset.n; go.focus() });
 }
@@ -3865,7 +3874,7 @@ function attSync(force) {
   if (ROLE !== 't' || !T.code || T.watch || !T.st || !T.st.size || ATT.skip === T.code) return;
   const now = Date.now(); if (!force && now - ATT.t < 4000) { clearTimeout(ATT.tm); ATT.tm = setTimeout(() => attSync(true), 4200); return } ATT.t = now;
   if (ATT.code !== T.code) { ATT.code = T.code; ATT.last = ''; ATT.start = +(ls.get('rb_att_' + T.code) || 0) || now; ls.set('rb_att_' + T.code, ATT.start); ATT.man = null; const c0 = T.code; DB.get(`${BANK()}/att/${dKey(ATT.start)}_${c0}/man`).then(v => { if (v && ATT.code === c0) { ATT.man = { ...v, ...(ATT.man || {}) }; ATT.last = ''; attSync(true) } }).catch(() => {}) }
-  const by = new Map(); T.st.forEach((s, sid) => { const n = String((s.info && s.info.name) || '').trim(); if (!n) return; by.set(n, Math.max(by.get(n) || 0, scoreOf(sid))) });
+  const by = new Map(); T.st.forEach((s, sid) => { const n = String((s.info && s.info.name) || '').trim(); if (!n || (s.info && s.info.guest)) return; by.set(n, Math.max(by.get(n) || 0, scoreOf(sid))) });
   const cl = T.clist && T.clist.names ? { id: T.clist.id || '', name: T.clist.name || '', names: T.clist.names } : null;
   const rec = { d: ATT.start, code: T.code, cls: cl, per: +T.per || null, s: [...by].map(([n, p]) => ({ n, p })), man: ATT.man || null };
   const js = JSON.stringify(rec); if (js === ATT.last) return; ATT.last = js;
@@ -4792,6 +4801,19 @@ function railFit() {
 }
 setTimeout(() => { const go = () => { const m = document.querySelector('.tbody .main'); if (!m) return setTimeout(go, 400); new ResizeObserver(() => railFit()).observe(m); new MutationObserver(() => railFit()).observe($('#tTools'), { childList: true }); railFit() }; go() }, 0);
 
+/* ======================= temporary (guest) entry in a class lesson ======================= */
+const JG = { on: false };
+function guestMode(on) {
+  JG.on = !!on; const inp = $('#jName'), box = $('#jList'), go = $('#jGo'); let note = $('#jgNote');
+  if (on) {
+    if (box) box.hidden = true; inp.hidden = false; inp.readOnly = false; inp.value = ''; inp.placeholder = EN ? 'Type your name' : 'اكتب اسمك'; go.textContent = EN ? 'Join as a guest' : 'دخول مؤقت';
+    if (!note) { note = document.createElement('div'); note.id = 'jgNote'; note.className = 'jgnote'; inp.after(note) }
+    note.innerHTML = `👤 ${EN ? 'Guest entry: you take part normally, but you are not counted in the attendance.' : 'دخول مؤقت: تشارك في الحصة عادي، ولا يُسجَّل اسمك في كشف الحضور.'} <button type="button" id="jgBack">${EN ? 'Back to the class list' : 'رجوع لقائمة الأسماء'}</button>`; note.hidden = false;
+    note.querySelector('#jgBack').onclick = () => { guestMode(false); classPicker($('#jCode').value.replace(/\D/g, '')) };
+    inp.focus();
+  } else if (note) note.hidden = true;
+}
+
 /* ======================= STUDENT ======================= */
 const S = { code: null, sid: null, meta: {}, tMap: new Map(), mine: new Map(), marks: new Map(), bg: { type: 'grid', img: null }, unsubs: [], board: null, tool: null, seen: false, ready: false };
 function initStudentUI() {
@@ -4823,7 +4845,8 @@ async function studentJoin(code, name) {
   const prev = await DB.get(rp);
   if (prev && prev.renamed && prev.name) name = prev.name;
   S.name = name;
-  await DB.set(rp, { name, ava: KID.ava, online: true, hand: prev ? !!prev.hand : false, joined: prev && prev.joined || DB.now(), ...(prev && prev.renamed ? { renamed: true } : {}) });
+  const guest = prev ? !!prev.guest && !prev.renamed : JG.on;
+  await DB.set(rp, { name, ava: KID.ava, online: true, hand: prev ? !!prev.hand : false, joined: prev && prev.joined || DB.now(), ...(prev && prev.renamed ? { renamed: true } : {}), ...(guest ? { guest: true } : {}) });
   show('student'); initStudentUI(); history.replaceState(null, '', location.href.split('#')[0] + '#j-' + code);
   $('#stName').textContent = name; $('#stCode').textContent = code;
   DB.get(`sessions/${code}/tinfo`).then(ti => { ti = ti || {}; const nm = ti.name || ADMIN_NAME; $('#stTeacher').textContent = nm; $('#student .brand .ava').src = photoOf(nm, ti.photo); $('#student .brand .ava').alt = nm }).catch(() => {});
@@ -6324,6 +6347,7 @@ function kjClose() { const k = $('#kjoin'); if (!k || k.hidden) return; k.hidden
   const show1 = show; show = function (id) { show1(id); if (id === 'home') setTimeout(homeAnims, 50) };
 })();
 function stuAva(card, info) {
+  if (card.classList.contains('guest') !== !!info.guest) { card.classList.toggle('guest', !!info.guest); setTimeout(() => attSync(true), 300) }
   const av = card.querySelector('.sav'); if (!av) return; const k = info.ava == null ? 'n:' + (info.name || '').trim()[0] : 'a:' + info.ava;
   if (av.dataset.k === k) return; av.dataset.k = k;
   if (info.ava == null || isNaN(+info.ava)) { av.textContent = (info.name || '؟').trim()[0] || '؟'; av.style.removeProperty('--t') }
