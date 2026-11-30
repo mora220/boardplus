@@ -1133,6 +1133,17 @@ body.watching #tNew{opacity:.35;pointer-events:none}
 .jgnote button{border:0;background:none;color:var(--k-grape,#6c4ce6);font:800 14px inherit;text-decoration:underline;cursor:pointer;padding:0}
 .sc.guest .nm::after{content:"زائر";flex:none;margin-inline-start:6px;background:#fff1c9;color:#8a6100;border-radius:99px;padding:1px 8px;font-size:11px;font-weight:800}
 html[lang="en"] .sc.guest .nm::after{content:"Guest"}
+#qsOpts .opt.pick{transform:translateY(-3px);box-shadow:0 0 0 5px #fff,0 0 0 10px var(--k-grape,#6c4ce6),0 14px 26px -10px rgba(0,0,0,.45)}
+#qsOpts.picking .opt:not(.pick){opacity:.55}
+.qsok,.rok{display:flex;align-items:center;justify-content:center;gap:10px;width:min(560px,100%);margin:8px auto 0;min-height:60px;border:0;border-radius:20px;background:linear-gradient(#2fd08f,#17a86f);color:#fff;
+  font:800 24px var(--k-f1,var(--f-display,inherit));box-shadow:0 6px 0 #0f7d52,0 18px 30px -16px rgba(15,125,82,.8);cursor:pointer;animation:okIn .22s ease-out}
+.qsok:active,.rok:active{transform:translateY(4px);box-shadow:0 2px 0 #0f7d52}
+.qsok b,.rok b{background:rgba(255,255,255,.25);border-radius:12px;padding:0 12px}
+@keyframes okIn{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:none}}
+.race .rok{width:auto;margin:0 14px 10px;flex-shrink:0}
+.race .ropts.picking .ropt:not(.pick){opacity:.5}
+.race .ropt.pick{transform:translateY(-3px);box-shadow:0 0 0 4px #fff,0 0 0 8px rgba(255,255,255,.45),0 10px 0 rgba(0,0,0,.25)}
+@media (prefers-reduced-motion:reduce){.qsok,.rok{animation:none}}
 .selbox{position:absolute;z-index:3;border:2px dashed var(--red);background:rgba(224,36,47,.08);border-radius:4px;pointer-events:none}
 /* quiz */
 .qz{position:fixed;inset:0;z-index:30;background:var(--wall);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
@@ -3701,14 +3712,17 @@ function drawRaceS() {
   const kind = (sq.kind || [])[i] || 'mc', lim = +((sq.lim || [])[i]) || 30;
   if (RG.gid !== 'classic' && GMG[RG.gid]) return rgQuestion(el, top, i, kind, lim, key, n);
   el.innerHTML = top + `<div class="tbar"><i></i></div><div class="rqimg"><img alt="سؤال ${i + 1}"></div>
-    <div class="ropts${kind === 'tf' ? ' two' : ''}">${KIND_OPTS(kind).map((c, j) => `<button class="ropt o${j}" data-c="${c}" disabled>${optLabel(c, kind)}</button>`).join('')}</div>`;
+    <button type="button" class="rok" hidden></button><div class="ropts${kind === 'tf' ? ' two' : ''}">${KIND_OPTS(kind).map((c, j) => `<button class="ropt o${j}" data-c="${c}" disabled>${optLabel(c, kind)}</button>`).join('')}</div>`;
   const img = el.querySelector('img'), bar = el.querySelector('.tbar i'), btns = [...el.querySelectorAll('.ropt')];
   let sent = false; const send = c => { if (sent) return; sent = true; clearInterval(RACE.tick); btns.forEach(b => b.disabled = true); RACE.wait = i; DB.set(`sessions/${S.code}/sqa/${S.sid}/${i}`, { c }).catch(() => { RACE.wait = null; el.dataset.k = ''; drawRaceS() }) };
-  btns.forEach(b => b.onclick = () => send(b.dataset.c));
+  let pick = null; const ok = el.querySelector('.rok'), box = el.querySelector('.ropts');
+  const setPick = c => { pick = c; btns.forEach(b => b.classList.toggle('pick', b.dataset.c === c)); box.classList.toggle('picking', !!c); ok.hidden = !c; if (c) ok.innerHTML = `✓ تأكيد الإجابة <b>${optLabel(c, kind)}</b>` };
+  btns.forEach(b => b.onclick = () => { if (sent) return; if (pick === b.dataset.c) { ok.hidden = true; return send(pick) } setPick(b.dataset.c); try { KSFX.tap() } catch (e) {} });
+  ok.onclick = () => { if (pick && !sent) { ok.hidden = true; send(pick) } };
   raceImg(i).then(src => {
     if (el.dataset.k !== key) return; if (src) img.src = src; if (i + 1 < n) raceImg(i + 1);
     btns.forEach(b => b.disabled = false); const t0 = raceT0(i); FX.last = -1; gmSnd('whoosh');
-    RACE.tick = setInterval(() => { const left = 1 - (performance.now() - t0) / 1000 / lim; bar.style.transform = `scaleX(${Math.max(0, left)})`; FX.count(left * lim); if (left <= 0) send('') }, 100);
+    RACE.tick = setInterval(() => { const left = 1 - (performance.now() - t0) / 1000 / lim; bar.style.transform = `scaleX(${Math.max(0, left)})`; FX.count(left * lim); if (left <= 0) { ok.hidden = true; send(pick || '') } }, 100);
   });
 }
 function raceFeedback(v) {
@@ -4812,6 +4826,13 @@ function guestMode(on) {
     note.querySelector('#jgBack').onclick = () => { guestMode(false); classPicker($('#jCode').value.replace(/\D/g, '')) };
     inp.focus();
   } else if (note) note.hidden = true;
+}
+
+/* ======================= confirm the answer before sending ======================= */
+function stuSendAns(c) {
+  const q = S.quiz; if (!q || q.st !== 'q' || S.myAns || !c) return;
+  S.myAns = c; S.pick = null; paintStu(); try { KSFX.coin() } catch (e) {}
+  DB.set(`sessions/${S.code}/qa/${q.qid}/${S.sid}`, { c: S.myAns, at: DB.ts() }).catch(() => { S.myAns = null; paintStu(); toast('تعذر إرسال إجابتك، حاول مرة ثانية', true) });
 }
 
 /* ======================= STUDENT ======================= */
@@ -5972,7 +5993,7 @@ function stuQuiz(q) {
   if (prevSt === 'p') toast('▶ رجعنا للكويز!');
   $('#lbView').hidden = true; ov.hidden = false; ensureStuQBoard();
   if (q.qid !== S.qid) {
-    S.qid = q.qid; S.myAns = null; S.lt = null; S.res = ''; stuInk(q.qid); S.qBoard.set('bg', { type: 'plain', img: null });
+    S.qid = q.qid; S.myAns = null; S.pick = null; S.lt = null; S.res = ''; stuInk(q.qid); S.qBoard.set('bg', { type: 'plain', img: null });
     const qid = q.qid; loadImg(q.img).then(img => { if (S.qid === qid) S.qBoard.set('bg', { type: 'plain', img }) });
     SFX.chime();
     DB.get(`sessions/${S.code}/qa/${q.qid}/${S.sid}`).then(a => { if (a && S.qid === q.qid && !S.myAns) { S.myAns = a.c; paintStu() } });
@@ -6005,19 +6026,23 @@ function paintStu() {
     let cls = 'opt';
     if (q.st === 'r') cls += c === q.ans ? ' right' : (c === S.myAns ? ' wrong' : ' dim');
     else if (S.myAns) cls += c === S.myAns ? ' chosen' : ' dim';
+    else if (S.pick === c && !closed) cls += ' pick';
     return `<button class="${cls}" data-o="${c}" ${closed || S.myAns ? 'disabled' : ''} aria-label="الإجابة ${optLabel(c, k)}"><span class="ol">${optLabel(c, k)}</span></button>`;
   }).join('');
-  $('#qsMsg').innerHTML = q.st === 'r' ? S.res : S.myAns ? 'تم إرسال إجابتك ✓ انتظر إعلان الإجابة' : closed ? 'انتهى الوقت ⏱️' : 'اختر الإجابة الصحيحة';
+  const picking = !!S.pick && !S.myAns && !closed && q.st === 'q'; $('#qsOpts').classList.toggle('picking', picking);
+  $('#qsMsg').innerHTML = picking ? `<button type="button" class="qsok" id="qsOk">✓ تأكيد الإجابة <b>${optLabel(S.pick, k)}</b></button>` : q.st === 'r' ? S.res : S.myAns ? 'تم إرسال إجابتك ✓ انتظر إعلان الإجابة' : closed ? 'انتهى الوقت ⏱️' : 'اختر الإجابة، ثم اضغط تأكيد';
   const t = $('#qsTime'); if (q.st === 'r') { t.textContent = '✓'; t.classList.remove('low') }
 }
 $('#qsOpts').onclick = e => {
   const b = e.target.closest('button[data-o]'); const q = S.quiz; if (!b || b.disabled || !q || q.st !== 'q' || S.myAns || timeLeft(q) <= 0) return;
-  S.myAns = b.dataset.o; paintStu();
-  DB.set(`sessions/${S.code}/qa/${q.qid}/${S.sid}`, { c: S.myAns, at: DB.ts() }).catch(() => { S.myAns = null; paintStu(); toast('تعذر إرسال إجابتك، حاول مرة ثانية', true) });
+  if (S.pick === b.dataset.o) return stuSendAns(S.pick);
+  S.pick = b.dataset.o; paintStu();
 };
+$('#qsMsg').addEventListener('click', e => { if (e.target.closest('#qsOk') && S.pick) stuSendAns(S.pick) });
 setInterval(() => {
   const q = S.quiz; if (!q || q.st !== 'q' || $('#qzStu').hidden) return;
   const left = Math.ceil(timeLeft(q)), t = $('#qsTime'); t.textContent = left; t.classList.toggle('low', left <= 5);
+  if (left <= 0 && S.pick && !S.myAns) stuSendAns(S.pick);
   if (left !== S.lt) { const was = S.lt; S.lt = left; if (left >= 1 && left <= 5 && !S.myAns) SFX.tick(left <= 3); if (left === 0 && was > 0) paintStu() }
 }, 200);
 
