@@ -19,7 +19,7 @@ async function openAttLink() {
   if (!sh || !sh.k) await make(); else if ((ME.name || '') && sh.name !== ME.name) { sh.name = ME.name; DB.set(BANK() + '/share/att/name', ME.name) }
   modal(`<h3>🔗 رابط متابعة الغياب للإدارة</h3><div class="alnk">
     <p style="margin:0">أرسل هذا الرابط للإدارة، ويفتح بدون تسجيل دخول. يظهر لهم:</p>
-    <ul><li>كل حصة عملتها: الفصل واليوم والتاريخ ووقت الحصة</li><li>أسماء الغائبين في كل حصة</li><li>الأكثر غيابًا في الفترة المختارة</li></ul>
+    <ul><li>غياب اليوم: كل حصة عملتها بالفصل ووقت الحصة</li><li>أسماء الغائبين في كل حصة</li><li>ويقدروا يختاروا أي يوم تاني من التقويم</li></ul>
     <p class="muted" style="margin:0;font-size:13px">لا تظهر نقاط الطلاب ولا سبوراتهم. وأي تعديل تعمله في كشف الحضور يظهر في الرابط تلقائيًا.</p>
     <div class="lk" id="alU"></div>
     <div class="row"><button class="btn" id="alOff" type="button">⛔ إيقاف الرابط</button><span class="grow"></span><button class="btn" id="alWa" type="button">واتساب</button><button class="btn" id="alOpen" type="button">فتح</button><button class="btn pri" id="alCp" type="button">📋 نسخ الرابط</button></div></div>`, (v, close) => {

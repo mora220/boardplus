@@ -35,10 +35,6 @@ h1{font:800 clamp(26px,4vw,36px)/1.2 var(--f-d);margin:0}
 .stat b{display:block;font:800 34px/1.1 var(--f-d)}
 .stat span{color:var(--muted);font-weight:700;font-size:14px}
 .stat.ab b{color:var(--red)}
-.cols{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start}
-.day{margin:0 0 18px}
-.day h2{font:800 18px var(--f-d);margin:0 0 8px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
-.day h2 small{font:600 13px var(--f-b);color:var(--muted)}
 .ses{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px 16px;margin-bottom:10px}
 .ses .hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .tm{font:800 14px var(--f-b);background:var(--surface-2);border-radius:99px;padding:3px 12px;direction:rtl}
@@ -49,18 +45,23 @@ h1{font:800 clamp(26px,4vw,36px)/1.2 var(--f-d);margin:0}
 .nm{background:var(--red-2);color:var(--red);border-radius:10px;padding:3px 10px;font-weight:700;font-size:15px}
 .none{margin-top:10px;color:var(--ok);background:var(--ok-2);border-radius:10px;padding:5px 12px;font-weight:800;font-size:14px;display:inline-block}
 .free{margin-top:8px;color:var(--muted);font-size:14px}
-aside{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px 16px;position:sticky;top:16px}
-aside h3{font:800 17px var(--f-d);margin:0 0 8px}
-aside table{width:100%;border-collapse:collapse;font-size:15px}
-aside td{padding:6px 0;border-bottom:1px solid var(--line)}
-aside td:last-child{text-align:left;font-weight:800;color:var(--red);white-space:nowrap}
-aside small{color:var(--muted);display:block;font-size:12.5px}
 .empty,.err{background:var(--surface);border:1px dashed var(--line);border-radius:18px;padding:34px 20px;text-align:center;color:var(--muted)}
 .err b,.empty b{display:block;color:var(--ink);font:800 20px var(--f-d);margin-bottom:4px}
 .foot{color:var(--muted);font-size:13px;margin-top:24px;text-align:center}
-@media (max-width:820px){.cols{grid-template-columns:1fr}aside{position:static}}
-@media (max-width:560px){.seg{flex-wrap:nowrap;overflow-x:auto;max-width:100%}.seg button{padding:7px 10px;white-space:nowrap;font-size:13.5px}#pr{display:none}.stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.stat{padding:10px 12px}.stat b{font-size:26px}.stat span{font-size:12.5px}}
-@media print{body{background:#fff;color:#000;font-size:12px}.bar,.btn,.foot{display:none!important}.ses,.stat,aside{border-color:#bbb;break-inside:avoid}.cols{grid-template-columns:1fr 220px}aside{position:static}.wrap{padding:0}}
+.dnav{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:16px 0 10px}
+.dnav .btn{min-width:44px;font-size:18px}
+.dnav .btn:disabled{opacity:.4;cursor:default}
+.btn.pri{background:var(--grape);border-color:var(--grape);color:#fff;font-size:15px}
+.dpick{display:flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:4px 10px}
+.dpick input{font:700 16px var(--f-b);border:0;background:none;color:var(--ink);padding:4px 0}
+.dhead{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:6px 0 10px}
+.dhead h2{font:800 clamp(20px,3vw,26px)/1.3 var(--f-d);margin:0}
+.dhead small{color:var(--muted);font-weight:700}
+.recent{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px;color:var(--muted);font-size:14px;font-weight:700}
+.recent .chip{font-size:13px;padding:4px 12px}
+#cls{margin-bottom:14px}
+@media (max-width:560px){.stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.stat{padding:10px 12px}.stat b{font-size:26px}.stat span{font-size:12.5px}#pr{display:none}.dpick input{font-size:15px}}
+@media print{body{background:#fff;color:#000;font-size:12px}.dnav,.recent,#cls,.btn,.foot{display:none!important}.ses,.stat{border-color:#bbb;break-inside:avoid}.wrap{padding:0}}
 </style></head>
 <body><div class="wrap">
 <header>
@@ -82,41 +83,43 @@ const fD = new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', { weekday: 'lon
 const fH = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' });
 const fT = new Intl.DateTimeFormat('ar-SA-u-nu-latn', { hour: 'numeric', minute: '2-digit' });
 const fU = new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
-let DATA = null, per = 'w0', cls = '';
-try { const st = JSON.parse(localStorage.getItem('bp_attv') || '{}'); per = st.per || per; cls = st.cls || '' } catch (e) {}
-const save = () => { try { localStorage.setItem('bp_attv', JSON.stringify({ per, cls })) } catch (e) {} };
-function range() {
-  const d = new Date(); d.setHours(0, 0, 0, 0);
-  if (per === 'all') return [0, Infinity];
-  if (per === 'm') { const a = new Date(d.getFullYear(), d.getMonth(), 1); return [a.getTime(), new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime() - 1] }
-  const off = per === 'w1' ? -7 : 0, a = new Date(d); a.setDate(d.getDate() - d.getDay() + off);   // weeks start on Sunday
-  const b = new Date(a); b.setDate(a.getDate() + 7); return [a.getTime(), b.getTime() - 1];
-}
+let DATA = null, cls = '', day = new Date(); day.setHours(0, 0, 0, 0);
+try { cls = localStorage.getItem('bp_attc') || '' } catch (e) {}
+const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+const dayOf = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime() };
+const isToday = () => day.getTime() === dayOf(Date.now());
+function shift(n) { const d = new Date(day); d.setDate(d.getDate() + n); day = d; draw() }
 function draw() {
-  const app = $('#app'), all = DATA.r;
-  const classes = [...new Map(all.filter(r => r.c).map(r => [r.c, r.cn || 'فصل'])).entries()];
-  if (cls && cls !== 'free' && !classes.some(([id]) => id === cls)) cls = '';
-  const [a, b] = range();
-  const rs = all.filter(r => r.d >= a && r.d <= b && (!cls || (cls === 'free' ? !r.c : r.c === cls)));
-  const hasFree = all.some(r => !r.c);
-  const bar = `<div class="bar"><div class="seg" id="per">${[['w0', 'هذا الأسبوع'], ['w1', 'الأسبوع الماضي'], ['m', 'هذا الشهر'], ['all', 'الكل']].map(([k, t]) => `<button type="button" data-p="${k}" class="${per === k ? 'on' : ''}">${t}</button>`).join('')}</div>
-    ${classes.length + (hasFree ? 1 : 0) > 1 ? `<div class="chips" id="cls"><button type="button" class="chip${!cls ? ' on' : ''}" data-c="">كل الفصول</button>${classes.map(([id, n]) => `<button type="button" class="chip${cls === id ? ' on' : ''}" data-c="${esc(id)}">${esc(n)}</button>`).join('')}${hasFree ? `<button type="button" class="chip${cls === 'free' ? ' on' : ''}" data-c="free">دخول حر</button>` : ''}</div>` : ''}</div>`;
-  if (!rs.length) { app.innerHTML = bar + `<div class="empty"><b>لا توجد حصص في هذه الفترة</b>اختر فترة أخرى من الأعلى.</div>`; bind(); return }
+  const app = $('#app'), all = DATA.r, t0 = day.getTime(), t1 = t0 + 864e5 - 1;
+  const ofDay = all.filter(r => r.d >= t0 && r.d <= t1);
+  const classes = [...new Map(ofDay.filter(r => r.c).map(r => [r.c, r.cn || 'فصل'])).entries()], hasFree = ofDay.some(r => !r.c);
+  const okCls = !cls || (cls === 'free' ? hasFree : classes.some(([id]) => id === cls));
+  const rs = ofDay.filter(r => !okCls || !cls || (cls === 'free' ? !r.c : r.c === cls));
+  const recent = [...new Set(all.map(r => dayOf(r.d)))].filter(k => k !== t0).sort((x, y) => y - x).slice(0, 6);
+  const fS = new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', { weekday: 'short', day: 'numeric', month: 'numeric' });
+  const nav = `<div class="dnav"><button class="btn" type="button" data-sh="-1" aria-label="اليوم السابق">→</button>
+      <label class="dpick"><span>📅</span><input type="date" id="dp" value="${iso(day)}" max="${iso(new Date())}" aria-label="اختر اليوم"></label>
+      <button class="btn" type="button" data-sh="1" aria-label="اليوم التالي" ${isToday() ? 'disabled' : ''}>←</button>
+      ${isToday() ? '' : '<button class="btn pri" type="button" id="td">اليوم</button>'}</div>
+    <div class="dhead"><h2>${isToday() ? 'غياب اليوم' : 'غياب يوم'} ${fD.format(t0)}</h2><small>${fH.format(t0)}</small></div>
+    ${recent.length ? `<div class="recent"><span>أيام فيها حصص:</span>${recent.map(k => `<button type="button" class="chip" data-go="${k}">${fS.format(k)}</button>`).join('')}</div>` : ''}
+    ${classes.length + (hasFree ? 1 : 0) > 1 ? `<div class="chips" id="cls"><button type="button" class="chip${!cls || !okCls ? ' on' : ''}" data-c="">كل الفصول</button>${classes.map(([id, n]) => `<button type="button" class="chip${cls === id ? ' on' : ''}" data-c="${esc(id)}">${esc(n)}</button>`).join('')}${hasFree ? `<button type="button" class="chip${cls === 'free' ? ' on' : ''}" data-c="free">دخول حر</button>` : ''}</div>` : ''}`;
+  if (!rs.length) { app.innerHTML = nav + `<div class="empty"><b>لا توجد حصص في هذا اليوم</b>${isToday() ? 'لم تبدأ حصص اليوم بعد، أو اختر يومًا آخر من التقويم.' : 'اختر يومًا آخر من التقويم أو من الأيام التي فيها حصص.'}</div>`; bind(); return }
   const listed = rs.filter(r => r.ab), nab = listed.reduce((s, r) => s + r.ab.length, 0), nt = listed.reduce((s, r) => s + (r.nt || 0), 0);
   const stats = `<div class="stats"><div class="stat"><b>${rs.length}</b><span>${rs.length === 1 ? 'حصة' : 'حصص'}</span></div><div class="stat ab"><b>${nab}</b><span>حالة غياب</span></div><div class="stat"><b>${nt ? Math.round((nt - nab) / nt * 100) + '%' : '—'}</b><span>نسبة الحضور</span></div></div>`;
-  const days = new Map(); rs.forEach(r => { const d = new Date(r.d); d.setHours(0, 0, 0, 0); const k = d.getTime(); if (!days.has(k)) days.set(k, []); days.get(k).push(r) });
-  const list = [...days].map(([k, arr]) => `<section class="day"><h2>${fD.format(k)}<small>${fH.format(k)}</small></h2>${arr.sort((x, y) => x.d - y.d).map(r => `<article class="ses">
+  const list = rs.sort((x, y) => x.d - y.d).map(r => `<article class="ses">
       <div class="hd"><span class="tm">🕘 ${fT.format(r.d)}</span><span class="cn">${r.c ? esc(r.cn || 'فصل') : 'دخول حر'}</span><span class="cnt">${r.ab ? `حضر ${r.np} من ${r.nt}` : `حضر ${r.np}`}</span></div>
       ${r.ab ? (r.ab.length ? `<div class="abl"><span class="lab">الغائبون (${r.ab.length}):</span>${r.ab.map(n => `<span class="nm">${esc(n)}</span>`).join('')}</div>` : `<span class="none">✓ لا يوجد غياب</span>`) : `<p class="free">حصة بدون قائمة أسماء، لذلك لا يظهر الغياب.</p>`}
-    </article>`).join('')}</section>`).join('');
-  const cnt = new Map(); listed.forEach(r => r.ab.forEach(n => { const k = n + '\u0000' + r.c; const o = cnt.get(k) || { n, c: r.cn, x: 0 }; o.x++; cnt.set(k, o) }));
-  const top = [...cnt.values()].sort((x, y) => y.x - x.x || x.n.localeCompare(y.n, 'ar')).slice(0, 12);
-  const side = `<aside><h3>الأكثر غيابًا</h3>${top.length ? `<table>${top.map(o => `<tr><td>${esc(o.n)}${classes.length > 1 && !cls ? `<small>${esc(o.c)}</small>` : ''}</td><td>${o.x} ${o.x === 1 ? 'مرة' : o.x === 2 ? 'مرتان' : 'مرات'}</td></tr>`).join('')}</table>` : `<p class="free" style="margin:0">لا يوجد غياب في هذه الفترة 👏</p>`}</aside>`;
-  app.innerHTML = bar + stats + `<div class="cols"><div>${list}</div>${side}</div>`; bind();
+    </article>`).join('');
+  app.innerHTML = nav + stats + list; bind();
 }
 function bind() {
-  const p = $('#per'); if (p) p.onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; per = b.dataset.p; save(); draw() };
-  const c = $('#cls'); if (c) c.onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; cls = b.dataset.c; save(); draw() };
+  const app = $('#app');
+  app.querySelectorAll('[data-sh]').forEach(b => b.onclick = () => shift(+b.dataset.sh));
+  const td = $('#td'); if (td) td.onclick = () => { day = new Date(dayOf(Date.now())); draw() };
+  const dp = $('#dp'); if (dp) dp.onchange = () => { if (dp.value) { day = new Date(dp.value + 'T00:00'); draw() } };
+  app.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { day = new Date(+b.dataset.go); draw() });
+  const c = $('#cls'); if (c) c.onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; cls = b.dataset.c; try { localStorage.setItem('bp_attc', cls) } catch (x) {} draw() };
 }
 async function load() {
   const u = P.get('u'), k = P.get('k');
