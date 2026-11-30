@@ -391,7 +391,7 @@ export class Room extends DurableObject {
     if (url.pathname === '/init' && req.method === 'POST') {            // new class session (s rooms)
       if (getIn(this.tree, ['meta', 'active'])) return json({ error: 'exists' }, 409);
       const b = await req.json();
-      this.tree = { meta: { active: true, created: Date.now(), locked: false, bgType: 'grid', timerEnd: 0, owner: b.owner }, tinfo: clean(b.tinfo) || {} };
+      this.tree = { meta: { active: true, created: Date.now(), locked: false, bgType: 'plain', timerEnd: 0, owner: b.owner }, tinfo: clean(b.tinfo) || {} };
       this.markDirty([]); this.flush();
       return json({ ok: true });
     }

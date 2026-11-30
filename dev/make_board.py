@@ -453,6 +453,8 @@ import feat_confirm
 s = feat_confirm.apply(s, _r1)
 import feat_icons
 s = feat_icons.apply(s, _r1)
+import feat_review
+s = feat_review.apply(s, _r1)
 
 # sanity: no leftovers
 for bad in ['__AVATAR__', 'ADMIN_HASH', 'ADMIN_EMAIL', 'emailOf(', 'createUser', 'AVATAR_SRC', 'quizragab.html', "'teacher/q"]:

@@ -1157,11 +1157,15 @@ html[lang="en"] .sc.guest .nm::after{content:"Guest"}
 .tb [data-t="pen"]{--ic:#6c4ce6}.tb [data-t="cal"]{--ic:#b23a7a}.tb [data-t="smart"]{--ic:#0e9488}.tb [data-t="hl"]{--ic:#d99100}
 .tb [data-t="er"]{--ic:#e0566a}.tb [data-t="lasso"]{--ic:#2f7fd3}.tb [data-t="laser"]{--ic:#e0242f}.tb [data-t="text"]{--ic:#3b4a8c}
 .tb [data-i="undo"],.tb [data-i="redo"]{--ic:#5b6190}
-.tb [data-i="move"]{--ic:#2f7fd3}.tb [data-i="bg"]{--ic:#8a6cd8}.tb [data-i="clist"]{--ic:#0e8fb0}.tb [data-i="trophy"]{--ic:#1f9d55}
+.tb [data-i="move"]{--ic:#2f7fd3}.tb [data-i="bg"]{--ic:#8a6cd8}.tb [data-i="clist"]{--ic:#0e8fb0}.tb [data-i="trophy"],.tb [data-i="att"]{--ic:#1f9d55}
 .tb [data-i="show"]{--ic:#0e9f6e}.tb [data-i="ai"]{--ic:#7b3fc4}.tb [data-i="game"]{--ic:#e07b16}.tb [data-i="full"]{--ic:#4a5280}.tb [data-i="trash"]{--ic:#e0242f}
 .tb [data-i="hand"]{--ic:#e8a10f}.tb [data-i="img"],.tb [data-i="photo"]{--ic:#2f7fd3}
 .sc .nm{font-family:"Tajawal",var(--f-display),sans-serif;font-weight:800;font-size:15px;line-height:1.2}
 .sc .nm span{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.undobar{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:90;display:flex;align-items:center;gap:14px;background:#1d1a3a;color:#fff;border-radius:16px;padding:10px 12px 10px 18px;font:700 16px var(--f-body,inherit);box-shadow:0 18px 40px -16px rgba(0,0,0,.5);overflow:hidden;animation:okIn .2s ease-out}
+.undobar button{border:0;border-radius:12px;background:var(--k-sun,#ffc83d);color:#1d1a3a;font:800 16px inherit;padding:8px 16px;cursor:pointer}
+.undobar i{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--k-sun,#ffc83d);transform-origin:left;animation:ubar linear forwards}
+@keyframes ubar{to{transform:scaleX(0)}}
 .selbox{position:absolute;z-index:3;border:2px dashed var(--red);background:rgba(224,36,47,.08);border-radius:4px;pointer-events:none}
 /* quiz */
 .qz{position:fixed;inset:0;z-index:30;background:var(--wall);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
@@ -2338,7 +2342,7 @@ body{font-family:var(--f-body)}
     <symbol id="i-graph" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/><path d="M5 20c3-9 5-13 7-13s4 4 7 13" /></symbol>
     <symbol id="i-clist" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></symbol>
     <symbol id="i-curtain" viewBox="0 0 24 24"><path d="M3 3h18"/><path d="M5 3v14c2 0 3-3 3-7M19 3v14c-2 0-3-3-3-7"/><path d="M3 21h18" stroke-dasharray="2 2"/></symbol>
-    <symbol id="i-laser" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5" fill="currentColor"/><circle cx="12" cy="12" r="7.5" opacity=".45"/><path d="M12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5"/></symbol>
+    <symbol id="i-laser" viewBox="0 0 24 24"><path d="M3.2 17.6l6.6-6.6 3.2 3.2-6.6 6.6a2.26 2.26 0 01-3.2-3.2z"/><path d="M8.2 12.6l3.2 3.2"/><path d="M14.6 9.4l2.6-2.6" stroke-dasharray="1.6 2.2"/><circle cx="19.2" cy="4.8" r="2.3" fill="currentColor" stroke="none"/><path d="M19.2 .9v.9M23.1 4.8h-.9M21.9 2.1l-.6.6"/></symbol><symbol id="i-att" viewBox="0 0 24 24"><rect x="4.5" y="4" width="15" height="17.5" rx="2.6"/><rect x="8.8" y="2.3" width="6.4" height="3.6" rx="1.3"/><path d="M8 11.2l1.6 1.6 2.6-3M14.6 11h2.4M8 16.6l1.6 1.6 2.6-3M14.6 16.4h2.4"/></symbol>
     <symbol id="i-img" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-9 8"/></symbol>
     <symbol id="i-bg" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 4v16M15 4v16"/></symbol>
     <symbol id="i-hand" viewBox="0 0 24 24"><path d="M8 13V5.5a1.5 1.5 0 013 0V12"/><path d="M11 11.5V4a1.5 1.5 0 013 0v8"/><path d="M14 11V6a1.5 1.5 0 013 0v9a6 6 0 01-6 6h-1a6 6 0 01-5-2.7l-2.4-3.6a1.5 1.5 0 012.5-1.7L8 15"/></symbol>
@@ -2556,7 +2560,7 @@ function localDB() {
     },
     async newSession() {
       let code; for (let i = 0; i < 25; i++) { code = String(100000 + Math.floor(Math.random() * 900000)); if (!getAt(`sessions/${code}/meta`)) break }
-      await write([[`sessions/${code}/meta`, { active: true, created: Date.now(), locked: false, bgType: 'grid', timerEnd: 0, owner: 'demo' }], [`sessions/${code}/tinfo`, { name: ME.name, photo: ME.photo || '', lang: LANG }]]);
+      await write([[`sessions/${code}/meta`, { active: true, created: Date.now(), locked: false, bgType: 'plain', timerEnd: 0, owner: 'demo' }], [`sessions/${code}/tinfo`, { name: ME.name, photo: ME.photo || '', lang: LANG }]]);
       const st = getAt('stats') || {}, day = new Date().toISOString().slice(0, 10);
       await write([['stats/sessions', (st.sessions || 0) + 1], [`stats/days/${day}`, ((st.days || {})[day] || 0) + 1], [`stats/months/${day.slice(0, 7)}`, ((st.months || {})[day.slice(0, 7)] || 0) + 1]]);
       return code;
@@ -2978,7 +2982,7 @@ $('#joinCard').addEventListener('submit', async e => {
 $('#endBack').onclick = () => { history.replaceState(null, '', location.href.split('#')[0]); show('home') };
 
 /* ======================= TEACHER ======================= */
-const T = { code: null, meta: {}, pts: {}, qpts: {}, quiz: null, tMap: new Map(), bg: { type: 'grid', img: null }, st: new Map(), unsubs: [], focus: null };
+const T = { code: null, meta: {}, pts: {}, qpts: {}, quiz: null, tMap: new Map(), bg: { type: 'plain', img: null }, st: new Map(), unsubs: [], focus: null };
 let tBoard, fBoard, tTool, fTool;
 const TP = 480, TH = 300, TK = TP / W;                 // thumbnail size
 const baseThumb = document.createElement('canvas'); baseThumb.width = TP; baseThumb.height = TH;
@@ -3008,13 +3012,10 @@ function initTeacherUI() {
     extras: [
       { icon: 'move', label: 'تحريك: الصورة والكتابة والنصوص', onClick: () => imgEdit(!IE.on) },
       { icon: 'bg', label: 'خلفية السبورة', onClick: pickBg },
-      { icon: 'clist', label: 'فصولي وأسماء الطلاب', onClick: () => openClasses() },
-      { icon: 'trophy', label: 'كشف الحضور والمشاركة', color: '#1f9d55', onClick: openAttendance },
+      { icon: 'att', label: 'كشف الحضور والمشاركة', color: '#1f9d55', onClick: openAttendance },
       { icon: 'show', label: 'عرض للطلاب: صورة سؤال، صوت، فيديو، رابط، باوربوينت', color: '#0e9f6e', onClick: openShow },
-      { icon: 'ai', label: 'كويز فوري بالذكاء الاصطناعي', color: '#7b3fc4', onClick: () => openAI() },
-      { icon: 'game', label: 'ألعاب BoardPlus', color: '#e07b16', onClick: () => openGames() },
       { icon: 'full', label: 'ملء الشاشة', onClick: () => toggleFull() },
-      { icon: 'trash', label: 'مسح سبورتي', color: 'var(--red)', onClick: async () => { if (await ask('مسح سبورتك؟', 'سيُمسح كل ما كتبته وصورة السؤال من سبورتك وسبورات الطلاب.', 'مسح')) { DB.remove(base() + '/tStrokes'); DB.remove(base() + '/bgImg'); DB.remove(base() + '/imgs'); DB.remove(base() + '/meta/imgT'); tBoard.clearHist() } } }
+      { icon: 'trash', label: 'مسح سبورتي', color: 'var(--red)', onClick: () => clearMyBoard(base()) }
     ]
   });
   { const sp = document.createElement('span'); sp.className = 'sep'; $('#tTools').append(sp, $('#tPager')) }
@@ -3109,6 +3110,7 @@ function attach(code, watch) {
   const b = `sessions/${code}`;
   T.unsubs.push(DB.onValue(b + '/meta', m => {
     if (!m) return; T.meta = m;
+    if (!m.locked) { AU.first = null; AU.seen = new Set() }
     $('#tLock').classList.toggle('on', !!m.locked); $('#tLock').lastElementChild.textContent = m.locked ? 'فتح سبورات الطلاب' : 'قفل سبورات الطلاب'; $('#tLock').title = m.locked ? 'فتح سبورات الطلاب' : 'قفل سبورات الطلاب';
     if (T.bg.type !== m.bgType) { T.bg.type = m.bgType; baseChanged() }
     renderPager();
@@ -3186,7 +3188,7 @@ async function kick(sid) {
   const b = `sessions/${T.code}`; DB.remove(`${b}/roster/${sid}`); DB.remove(`${b}/sb/${sid}`); DB.remove(`${b}/mk/${sid}`);
 }
 function openFocus(sid) {
-  const s = T.st.get(sid); if (!s) return; T.focus = sid; fBoard.clearHist();
+  const s = T.st.get(sid); if (!s) return; reviewStep(sid); T.focus = sid; fBoard.clearHist();
   fBoard.set('s', s.strokes); fBoard.set('m', s.marks); fBoard.mark();
   $('#focus').hidden = false; fillFocusHead(); requestAnimationFrame(() => fBoard.resize());
 }
@@ -4856,8 +4858,35 @@ function stuSendAns(c) {
   DB.set(`sessions/${S.code}/qa/${q.qid}/${S.sid}`, { c: S.myAns, at: DB.ts() }).catch(() => { S.myAns = null; paintStu(); toast('تعذر إرسال إجابتك، حاول مرة ثانية', true) });
 }
 
+/* ======================= undo after clearing my board ======================= */
+function undoBar(msg, onUndo, ms = 12000) {
+  let b = $('#undoBar'); if (b) b.remove(); b = document.createElement('div'); b.id = 'undoBar'; b.className = 'undobar';
+  b.innerHTML = `<span>${msg}</span><button type="button">↩ ${EN ? 'Undo' : 'تراجع'}</button><i style="animation-duration:${ms}ms"></i>`; document.body.appendChild(b);
+  const tm = setTimeout(() => b.remove(), ms); b.querySelector('button').onclick = async () => { clearTimeout(tm); b.remove(); await onUndo() };
+}
+async function clearMyBoard(p) {
+  if (!(await ask('مسح سبورتك؟', 'سيُمسح كل ما كتبته وصورة السؤال من سبورتك وسبورات الطلاب. تقدر تتراجع بعد المسح.', 'مسح'))) return;
+  const keys = ['/tStrokes', '/bgImg', '/imgs', '/meta/imgT'];
+  const snap = await Promise.all(keys.map(k => DB.get(p + k).catch(() => null)));
+  keys.forEach(k => DB.remove(p + k)); tBoard.clearHist();
+  if (snap.some(v => v != null)) undoBar(EN ? 'Board cleared' : 'تم مسح السبورة', async () => {
+    await Promise.all(keys.map((k, i) => snap[i] != null ? DB.set(p + k, snap[i]) : null)); toast(EN ? 'Board restored ✓' : 'رجعت السبورة كما كانت ✓');
+  });
+}
+/* ======================= reopen the boards after the review round ======================= */
+const AU = { first: null, seen: new Set() };
+function reviewStep(sid) {
+  if (!T.meta || !T.meta.locked) { AU.first = null; AU.seen = new Set(); return }
+  if (!AU.first) { AU.first = sid; AU.seen = new Set([sid]); return }
+  if (sid === AU.first && AU.seen.size > 1) {
+    AU.first = null; AU.seen = new Set(); DB.update(`sessions/${T.code}/meta`, { locked: false });
+    toast(EN ? 'Back to the first board: the boards are open again for the students ✓' : 'رجعت لأول سبورة صححتها، فتم فتح السبورات للطلاب ✓'); return
+  }
+  AU.seen.add(sid);
+}
+
 /* ======================= STUDENT ======================= */
-const S = { code: null, sid: null, meta: {}, tMap: new Map(), mine: new Map(), marks: new Map(), bg: { type: 'grid', img: null }, unsubs: [], board: null, tool: null, seen: false, ready: false };
+const S = { code: null, sid: null, meta: {}, tMap: new Map(), mine: new Map(), marks: new Map(), bg: { type: 'plain', img: null }, unsubs: [], board: null, tool: null, seen: false, ready: false };
 function initStudentUI() {
   if (S.board) return;
   S.tool = makeToolbar($('#sTools'), {
@@ -5154,7 +5183,7 @@ async function openTeachers() {
     v.querySelector('.dlg').classList.add('wide');
     const $v = x => v.querySelector(x);
     const drawStats = () => {
-      const tiles = [[stats.teachers || Object.keys(list).length, 'معلم مسجل'], [(stats.days || {})[day] || 0, 'حصة اليوم'], [(stats.months || {})[mon] || 0, 'حصة هذا الشهر'], [stats.sessions || 0, 'كل الحصص']];
+      const tiles = [[stats.teachers || Object.keys(list).length, 'معلم مسجل'], [stats.sessions || 0, 'كل الحصص'], [(stats.months || {})[mon] || 0, 'حصة هذا الشهر'], [(stats.days || {})[day] || 0, 'حصة اليوم']];
       $v('#aStats').innerHTML = tiles.map(([n, l]) => `<div class="atile"><b class="num">${n}</b><span>${l}</span></div>`).join('');
     };
     const draw = () => {
