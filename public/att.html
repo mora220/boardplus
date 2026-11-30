@@ -37,6 +37,7 @@ h1{font:800 clamp(26px,4vw,36px)/1.2 var(--f-d);margin:0}
 .stat.ab b{color:var(--red)}
 .ses{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px 16px;margin-bottom:10px}
 .ses .hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pno{font:800 14px var(--f-b);background:var(--grape);color:#fff;border-radius:99px;padding:3px 12px}
 .tm{font:800 14px var(--f-b);background:var(--surface-2);border-radius:99px;padding:3px 12px;direction:rtl}
 .cn{font:800 18px var(--f-d)}
 .cnt{margin-inline-start:auto;color:var(--muted);font-weight:700;font-size:14px}
@@ -87,6 +88,7 @@ let DATA = null, cls = '', day = new Date(); day.setHours(0, 0, 0, 0);
 try { cls = localStorage.getItem('bp_attc') || '' } catch (e) {}
 const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
 const dayOf = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime() };
+const PER_N = ['الأولى', 'الثانية', 'الثالثة', 'الرابعة', 'الخامسة', 'السادسة', 'السابعة', 'الثامنة', 'التاسعة', 'العاشرة', 'الحادية عشرة', 'الثانية عشرة'];
 const isToday = () => day.getTime() === dayOf(Date.now());
 function shift(n) { const d = new Date(day); d.setDate(d.getDate() + n); day = d; draw() }
 function draw() {
@@ -107,8 +109,8 @@ function draw() {
   if (!rs.length) { app.innerHTML = nav + `<div class="empty"><b>لا توجد حصص في هذا اليوم</b>${isToday() ? 'لم تبدأ حصص اليوم بعد، أو اختر يومًا آخر من التقويم.' : 'اختر يومًا آخر من التقويم أو من الأيام التي فيها حصص.'}</div>`; bind(); return }
   const listed = rs.filter(r => r.ab), nab = listed.reduce((s, r) => s + r.ab.length, 0), nt = listed.reduce((s, r) => s + (r.nt || 0), 0);
   const stats = `<div class="stats"><div class="stat"><b>${rs.length}</b><span>${rs.length === 1 ? 'حصة' : 'حصص'}</span></div><div class="stat ab"><b>${nab}</b><span>حالة غياب</span></div><div class="stat"><b>${nt ? Math.round((nt - nab) / nt * 100) + '%' : '—'}</b><span>نسبة الحضور</span></div></div>`;
-  const list = rs.sort((x, y) => x.d - y.d).map(r => `<article class="ses">
-      <div class="hd"><span class="tm">🕘 ${fT.format(r.d)}</span><span class="cn">${r.c ? esc(r.cn || 'فصل') : 'دخول حر'}</span><span class="cnt">${r.ab ? `حضر ${r.np} من ${r.nt}` : `حضر ${r.np}`}</span></div>
+  const list = rs.sort((x, y) => (x.p || 99) - (y.p || 99) || x.d - y.d).map(r => `<article class="ses">
+      <div class="hd">${r.p ? `<span class="pno">الحصة ${PER_N[r.p - 1] || r.p}</span>` : ''}<span class="tm">🕘 ${fT.format(r.d)}</span><span class="cn">${r.c ? esc(r.cn || 'فصل') : 'دخول حر'}</span><span class="cnt">${r.ab ? `حضر ${r.np} من ${r.nt}` : `حضر ${r.np}`}</span></div>
       ${r.ab ? (r.ab.length ? `<div class="abl"><span class="lab">الغائبون (${r.ab.length}):</span>${r.ab.map(n => `<span class="nm">${esc(n)}</span>`).join('')}</div>` : `<span class="none">✓ لا يوجد غياب</span>`) : `<p class="free">حصة بدون قائمة أسماء، لذلك لا يظهر الغياب.</p>`}
     </article>`).join('');
   app.innerHTML = nav + stats + list; bind();

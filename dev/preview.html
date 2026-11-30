@@ -1109,6 +1109,13 @@ body.watching #tNew{opacity:.35;pointer-events:none}
 .alnk .lk{direction:ltr;text-align:left;font:600 13px/1.4 ui-monospace,monospace;background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;word-break:break-all;user-select:all}
 .alnk ul{margin:0;padding-inline-start:20px;color:var(--muted);font-size:14px;line-height:1.7}
 .alnk .row{flex-wrap:wrap}
+.perpick{display:flex;flex-direction:column;gap:6px;margin:4px 0 2px}
+.perpick>b{font-size:15px}
+.perpick .pers{display:flex;gap:5px}
+.perpick .pers button{min-width:38px;flex:1 1 0;max-width:52px;height:40px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);font:800 16px var(--f-display,inherit);cursor:pointer}
+.perpick .pers button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.perpick small{color:var(--muted)}
+.att th .pno{display:inline-block;margin-top:2px;background:var(--accent);color:#fff;border-radius:99px;padding:0 7px;font-size:11px}
 .selbox{position:absolute;z-index:3;border:2px dashed var(--red);background:rgba(224,36,47,.08);border-radius:4px;pointer-events:none}
 /* quiz */
 .qz{position:fixed;inset:0;z-index:30;background:var(--wall);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
@@ -3065,6 +3072,7 @@ function attach(code, watch) {
   T.unsubs.push(DB.onValue(b + '/show', v => T.showP && T.showP(v)));
   RACE.open = false; T.unsubs.push(...raceSub(b, true));
   T.unsubs.push(DB.onValue(b + '/clist', v => { T.clist = v || null; renderClsChip(); attSync() }));
+  T.unsubs.push(DB.onValue(b + '/per', v => { T.per = +v || 0; renderClsChip(); attSync() }));
   T.unsubs.push(DB.onValue(b + '/pts', v => { T.pts = v || {}; refreshScores() }));
   clearInterval(ATT.iv); ATT.iv = setInterval(() => attSync(), 30000);
   T.unsubs.push(DB.onValue(b + '/qpts', v => { T.qpts = v || {}; refreshScores() }));
@@ -3848,7 +3856,7 @@ function attSync(force) {
   if (ATT.code !== T.code) { ATT.code = T.code; ATT.last = ''; ATT.start = +(ls.get('rb_att_' + T.code) || 0) || now; ls.set('rb_att_' + T.code, ATT.start); ATT.man = null; const c0 = T.code; DB.get(`${BANK()}/att/${dKey(ATT.start)}_${c0}/man`).then(v => { if (v && ATT.code === c0) { ATT.man = { ...v, ...(ATT.man || {}) }; ATT.last = ''; attSync(true) } }).catch(() => {}) }
   const by = new Map(); T.st.forEach((s, sid) => { const n = String((s.info && s.info.name) || '').trim(); if (!n) return; by.set(n, Math.max(by.get(n) || 0, scoreOf(sid))) });
   const cl = T.clist && T.clist.names ? { id: T.clist.id || '', name: T.clist.name || '', names: T.clist.names } : null;
-  const rec = { d: ATT.start, code: T.code, cls: cl, s: [...by].map(([n, p]) => ({ n, p })), man: ATT.man || null };
+  const rec = { d: ATT.start, code: T.code, cls: cl, per: +T.per || null, s: [...by].map(([n, p]) => ({ n, p })), man: ATT.man || null };
   const js = JSON.stringify(rec); if (js === ATT.last) return; ATT.last = js;
   DB.set(`${BANK()}/att/${dKey(ATT.start)}_${T.code}`, rec).catch(() => { ATT.last = '' });
 }
@@ -3878,7 +3886,7 @@ async function openAttendance() {
     });
     return { rs, rows };
   };
-  const table = ({ rs, rows }, ed) => rs.length ? `<table class="att"><thead><tr><th>الاسم</th>${rs.map(r => `<th>${fmtD(r.d)}<br><small>${fmtT(r.d)}</small>${ed ? `<button class="attdel" data-del="${r.k}" title="حذف هذه الحصة">🗑</button>` : ''}</th>`).join('')}<th>الحضور</th><th>مجموع النقاط</th></tr></thead>
+  const table = ({ rs, rows }, ed) => rs.length ? `<table class="att"><thead><tr><th>الاسم</th>${rs.map(r => `<th>${fmtD(r.d)}<br><small>${fmtT(r.d)}</small>${r.per ? `<br><span class="pno">${EN ? 'P' : 'ح'}${r.per}</span>` : ''}${ed ? `<button class="attdel" data-del="${r.k}" title="حذف هذه الحصة">🗑</button>` : ''}</th>`).join('')}<th>الحضور</th><th>مجموع النقاط</th></tr></thead>
     <tbody>${rows.map(x => `<tr><td>${esc(x.n)}</td>${x.cells.map(c => `<td class="${c.c}"${ed && c.k ? ` data-k="${c.k}" data-n="${esc(c.n)}" title="اضغط لتغيير الحضور"` : ''}>${c.v}</td>`).join('')}<td class="tot">${x.pres}/${rs.length}</td><td class="tot">${x.tot}</td></tr>`).join('')}</tbody></table>`
     : `<p class="muted" style="padding:20px;text-align:center">لا توجد حصص في هذه الفترة</p>`;
   modal(`<h3>📊 كشف الحضور والمشاركة</h3>
@@ -3919,7 +3927,7 @@ async function openAttendance() {
     $v('#atL').onclick = openAttLink;
     $v('#atX').onclick = () => {
       const { rs, rows } = build(), q = x => `"${String(x).replace(/"/g, '""')}"`;
-      const csv = [['الاسم', ...rs.map(r => fmtD(r.d) + ' ' + fmtT(r.d)), 'الحضور', 'مجموع النقاط'].map(q).join(','), ...rows.map(x => [x.n, ...x.cells.map(c => c.v === '—' ? '' : c.v), `${x.pres}/${rs.length}`, x.tot].map(q).join(','))].join('\r\n');
+      const csv = [['الاسم', ...rs.map(r => fmtD(r.d) + ' ' + fmtT(r.d) + (r.per ? ' ح' + r.per : '')), 'الحضور', 'مجموع النقاط'].map(q).join(','), ...rows.map(x => [x.n, ...x.cells.map(c => c.v === '—' ? '' : c.v), `${x.pres}/${rs.length}`, x.tot].map(q).join(','))].join('\r\n');
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' })); a.download = `attendance_${iso(from)}_${iso(to)}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
     };
     draw();
@@ -3930,7 +3938,7 @@ async function openAttendance() {
 async function loadClasses() { return (await DB.get(BANK() + '/classes').catch(() => null)) || {} }
 function renderClsChip() {
   const b = $('#tCls'); if (!b) return; const c = T.clist && T.clist.names && T.clist.names.length ? T.clist : null;
-  b.classList.toggle('on', !!c); $('#tClsName').textContent = c ? `👥 ${c.name || 'الفصل'}` : '✍️ دخول حر';
+  b.classList.toggle('on', !!c); $('#tClsName').textContent = (c ? `👥 ${c.name || 'الفصل'}` : '✍️ دخول حر') + (T.per ? ` · ${EN ? 'P' : 'ح'}${T.per}` : '');
   b.title = c ? 'الطلاب يختارون أسماءهم من قائمة الفصل' : '✍️ دخول حر: الطالب يكتب اسمه';
 }
 const clsLocked = () => !!(T.st && T.st.size);       // once students are in, the lesson keeps its class (a new lesson for another class)
@@ -3950,13 +3958,15 @@ async function openClasses(opts = {}) {
     <div class="clsl">${ids.map(id => `<label class="clsi ${pick === id ? 'on' : ''}" data-id="${id}"><input type="radio" name="cls" value="${id}" ${pick === id ? 'checked' : ''}><b>${esc(all[id].name || 'الفصل')}</b><small>${(all[id].names || []).length} طالب</small>
         <button class="btn" type="button" data-ed="${id}">✏️ تعديل</button><button class="btn" type="button" data-del="${id}" title="حذف">${svgI('trash')}</button></label>`).join('')}
       <label class="clsi ${!pick ? 'on' : ''}" data-id=""><input type="radio" name="cls" value="" ${!pick ? 'checked' : ''}><b>✍️ دخول حر: الطالب يكتب اسمه</b></label></div>
+    ${perPickHTML(+T.per || 0)}
     <div class="row"><button class="btn" id="clsAdd">＋ إضافة فصل</button><span class="grow"></span><button class="btn" data-close>إلغاء</button><button class="btn pri" id="clsOk">تأكيد</button></div>`, (v, close) => {
+    let per = +T.per || 0; perBind(v, () => per, n => { per = n });
     v.querySelectorAll('.clsi').forEach(l => l.onclick = e => { if (e.target.closest('[data-ed],[data-del]')) return; if (clsLocked() && l.dataset.id !== curCls()) { e.preventDefault(); return toast('لا يمكن تغيير الفصل بعد دخول الطلاب. ابدأ حصة جديدة للفصل الآخر', true) } pick = l.dataset.id; v.querySelectorAll('.clsi').forEach(x => { x.classList.toggle('on', x === l); x.querySelector('input').checked = x === l }) });
     if (clsLocked()) v.querySelectorAll('.clsi').forEach(l => { if (l.dataset.id !== curCls()) { l.classList.add('lk'); l.querySelector('input').disabled = true } });
     v.querySelectorAll('[data-ed]').forEach(b => b.onclick = e => { e.preventDefault(); close(); editClass(b.dataset.ed, all[b.dataset.ed]) });
     v.querySelectorAll('[data-del]').forEach(b => b.onclick = async e => { e.preventDefault(); const id = b.dataset.del; close(); if (await ask('حذف الفصل؟', all[id].name || '', 'حذف')) { await DB.remove(`${BANK()}/classes/${id}`); if (T.clist && T.clist.id === id) await DB.remove(`sessions/${T.code}/clist`) } openClasses() });
     v.querySelector('#clsAdd').onclick = () => { close(); editClass(null) };
-    v.querySelector('#clsOk').onclick = async () => { close(); await applyClass(pick, all) };
+    v.querySelector('#clsOk').onclick = async () => { close(); await savePer(per); await applyClass(pick, all) };
   });
 }
 function editClass(id, c) {
@@ -4741,6 +4751,17 @@ async function openAttLink() {
       await DB.remove(BANK() + '/share/att'); toast('تم إيقاف الرابط'); close() };
   });
 }
+
+/* ======================= period number ======================= */
+const PER_N = ['الأولى', 'الثانية', 'الثالثة', 'الرابعة', 'الخامسة', 'السادسة', 'السابعة', 'الثامنة'];
+const perName = n => EN ? `Period ${n}` : `الحصة ${PER_N[n - 1] || n}`;
+const perPickHTML = cur => `<div class="perpick"><b>🔢 ${EN ? 'Which period?' : 'رقم الحصة في الجدول'}</b><div class="pers" id="perP">${PER_N.map((_, i) => `<button type="button" data-per="${i + 1}" class="${cur === i + 1 ? 'on' : ''}" title="${perName(i + 1)}">${i + 1}</button>`).join('')}</div>
+  <small>${EN ? 'Shown with the class in the attendance and on the school link.' : 'يظهر مع الفصل في كشف الحضور وفي رابط الإدارة.'}</small></div>`;
+function perBind(v, get, set) {
+  const box = v.querySelector('#perP'); if (!box) return;
+  box.onclick = e => { const b = e.target.closest('[data-per]'); if (!b) return; const n = +b.dataset.per; set(get() === n ? 0 : n); box.querySelectorAll('[data-per]').forEach(x => x.classList.toggle('on', +x.dataset.per === get())) };
+}
+async function savePer(n) { if (!T.code) return; n = +n || 0; if (n === (+T.per || 0)) return; if (n) await DB.set(`sessions/${T.code}/per`, n); else await DB.remove(`sessions/${T.code}/per`) }
 
 /* ======================= STUDENT ======================= */
 const S = { code: null, sid: null, meta: {}, tMap: new Map(), mine: new Map(), marks: new Map(), bg: { type: 'grid', img: null }, unsubs: [], board: null, tool: null, seen: false, ready: false };

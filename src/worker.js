@@ -107,7 +107,7 @@ function attReport(att, classes, sh) {  // who was absent in each class: names o
     const cid = str(r.cls && r.cls.id, 60), def = cid && classes && classes[cid];
     const roster = (def && Array.isArray(def.names) && def.names) || (r.cls && Array.isArray(r.cls.names) && r.cls.names) || null;
     const names = roster ? [...new Set(roster.map(n => str(n, 40)).filter(Boolean))] : null;
-    out.push({ d: +r.d, c: cid, cn: str((def && def.name) || (r.cls && r.cls.name), 60), ab: names ? names.filter(n => !pres.has(n)) : null, np: names ? names.filter(n => pres.has(n)).length : pres.size, nt: names ? names.length : null });
+    const per = +r.per; out.push({ d: +r.d, p: per >= 1 && per <= 12 ? Math.floor(per) : null, c: cid, cn: str((def && def.name) || (r.cls && r.cls.name), 60), ab: names ? names.filter(n => !pres.has(n)) : null, np: names ? names.filter(n => pres.has(n)).length : pres.size, nt: names ? names.length : null });
   }
   out.sort((a, b) => b.d - a.d);
   return { t: str(sh.name, 60), at: now, r: out.slice(0, 1500) };
