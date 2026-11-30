@@ -1111,6 +1111,10 @@ body.watching #tNew{opacity:.35;pointer-events:none}
 #lbView .myrank.mine .mp{margin-inline-start:6px;background:var(--k-sun,#ffc83d);border-radius:99px;padding:4px 14px;font-size:.85em;white-space:nowrap}
 @media (max-width:560px){.lbp .nm{font-size:15px}.lbp .pts{padding:3px 9px;font-size:13px}.lbp .blk b{font-size:38px}#lbView .myrank.mine{width:min(94%,420px);font-size:17px;padding:10px 14px}#lbView .myrank.mine small{font-size:13px}#lbView .myrank.mine>div{flex:1;min-width:0}}
 @media (prefers-reduced-motion:reduce){.lbp.go .blk,.lbp.go .who,.lbp .crown,.lbconf i,.lbp.go .blk::after{animation:none}}
+.alnk{display:flex;flex-direction:column;gap:12px}
+.alnk .lk{direction:ltr;text-align:left;font:600 13px/1.4 ui-monospace,monospace;background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;word-break:break-all;user-select:all}
+.alnk ul{margin:0;padding-inline-start:20px;color:var(--muted);font-size:14px;line-height:1.7}
+.alnk .row{flex-wrap:wrap}
 .selbox{position:absolute;z-index:3;border:2px dashed var(--red);background:rgba(224,36,47,.08);border-radius:4px;pointer-events:none}
 /* quiz */
 .qz{position:fixed;inset:0;z-index:30;background:var(--wall);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
@@ -3892,7 +3896,7 @@ async function openAttendance() {
       <select class="inp" id="atC">${[...classes].map(([id, n]) => `<option value="${id}">👥 ${esc(n)}</option>`).join('')}${hasFree || !classes.size ? '<option value="free">✍️ دخول حر</option>' : ''}</select></div>
     <p class="muted" style="margin:0;font-size:12.5px">اضغط على خانة الطالب لتغييره بين حاضر وغائب · 🗑 فوق التاريخ لحذف الحصة</p>
     <div id="atU"></div><div class="attwrap" id="atT"></div>
-    <div class="row"><button class="btn" data-close>إغلاق</button><button class="btn" id="atX">⬇ تنزيل Excel</button><button class="btn pri" id="atP">🖨 طباعة</button></div>`, (v, close) => {
+    <div class="row"><button class="btn" data-close>إغلاق</button><button class="btn" id="atL" title="رابط للإدارة يعرض الغائبين في كل حصة">🔗 رابط للإدارة</button><button class="btn" id="atX">⬇ تنزيل Excel</button><button class="btn pri" id="atP">🖨 طباعة</button></div>`, (v, close) => {
     v.querySelector('.dlg').classList.add('attdlg');
     const $v = q => v.querySelector(q);
     const draw = () => { $v('#atU').innerHTML = ATT.trash ? `<button class="btn" id="atUndo" type="button">↩ استرجاع آخر حصة محذوفة</button>` : ''; $v('#atA').value = iso(from); $v('#atB').value = iso(to); $v('#atC').value = cls; $v('#atT').innerHTML = table(build(), true) };
@@ -3921,6 +3925,7 @@ async function openAttendance() {
         <body><h2>${esc(title())}</h2><p>${esc(ME.name || '')}</p>${table(build(), false)}</body></html>`); d.close();
       setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print() } catch (e) {} setTimeout(() => f.remove(), 2000) }, 400);
     };
+    $v('#atL').onclick = openAttLink;
     $v('#atX').onclick = () => {
       const { rs, rows } = build(), q = x => `"${String(x).replace(/"/g, '""')}"`;
       const csv = [['الاسم', ...rs.map(r => fmtD(r.d) + ' ' + fmtT(r.d)), 'الحضور', 'مجموع النقاط'].map(q).join(','), ...rows.map(x => [x.n, ...x.cells.map(c => c.v === '—' ? '' : c.v), `${x.pres}/${rs.length}`, x.tot].map(q).join(','))].join('\r\n');
@@ -4722,6 +4727,28 @@ function renderPodium(pod, places, me) {
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) lbConfetti($('#lbView .qz-body'));
     try { setTimeout(() => KSFX.tada(), 1650); setTimeout(() => FX.cheer(1.2, .18), 1700) } catch (e) {}
   }
+}
+
+/* ======================= absence link for the school ======================= */
+const attLinkUrl = sh => `${location.origin}/att.html#u=${encodeURIComponent(ME.uid)}&k=${sh.k}`;
+async function openAttLink() {
+  let sh = await DB.get(BANK() + '/share/att').catch(() => null);
+  const make = async () => { const a = new Uint8Array(16); crypto.getRandomValues(a); const k = [...a].map(x => x.toString(36).padStart(2, '0')).join('').slice(0, 32).padEnd(32, '0');
+    sh = { k, name: String(ME.name || '').slice(0, 60), at: Date.now() }; await DB.set(BANK() + '/share/att', sh); return sh };
+  if (!sh || !sh.k) await make(); else if ((ME.name || '') && sh.name !== ME.name) { sh.name = ME.name; DB.set(BANK() + '/share/att/name', ME.name) }
+  modal(`<h3>🔗 رابط متابعة الغياب للإدارة</h3><div class="alnk">
+    <p style="margin:0">أرسل هذا الرابط للإدارة، ويفتح بدون تسجيل دخول. يظهر لهم:</p>
+    <ul><li>كل حصة عملتها: الفصل واليوم والتاريخ ووقت الحصة</li><li>أسماء الغائبين في كل حصة</li><li>الأكثر غيابًا في الفترة المختارة</li></ul>
+    <p class="muted" style="margin:0;font-size:13px">لا تظهر نقاط الطلاب ولا سبوراتهم. وأي تعديل تعمله في كشف الحضور يظهر في الرابط تلقائيًا.</p>
+    <div class="lk" id="alU"></div>
+    <div class="row"><button class="btn" id="alOff" type="button">⛔ إيقاف الرابط</button><span class="grow"></span><button class="btn" id="alWa" type="button">واتساب</button><button class="btn" id="alOpen" type="button">فتح</button><button class="btn pri" id="alCp" type="button">📋 نسخ الرابط</button></div></div>`, (v, close) => {
+    const $v = q => v.querySelector(q), show = () => { $v('#alU').textContent = attLinkUrl(sh) }; show();
+    $v('#alCp').onclick = () => copyText(attLinkUrl(sh));
+    $v('#alOpen').onclick = () => window.open(attLinkUrl(sh), '_blank', 'noopener');
+    $v('#alWa').onclick = () => window.open('https://wa.me/?text=' + encodeURIComponent(`متابعة الغياب في حصص ${ME.name || 'المعلم'}:\n${attLinkUrl(sh)}`), '_blank', 'noopener');
+    $v('#alOff').onclick = async () => { if (!(await ask('إيقاف الرابط؟', 'لن يفتح الرابط الحالي مع الإدارة. تقدر تعمل رابط جديد في أي وقت.', 'إيقاف'))) return;
+      await DB.remove(BANK() + '/share/att'); toast('تم إيقاف الرابط'); close() };
+  });
 }
 
 /* ======================= STUDENT ======================= */

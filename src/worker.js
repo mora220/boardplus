@@ -97,6 +97,22 @@ function gate(room, id, env) {          // who may open a room at all
   return '';
 }
 
+function attReport(att, classes, sh) {  // who was absent in each class: names only, no points, no other data
+  const now = Date.now(), out = [], str = (x, n) => String(x == null ? '' : x).trim().slice(0, n);
+  for (const r of Object.values(att || {})) {
+    if (!r || typeof r !== 'object' || !(+r.d) || now - r.d > 200 * 864e5) continue;
+    const m = (r.man && typeof r.man === 'object') ? r.man : {}, pres = new Set();
+    (Array.isArray(r.s) ? r.s : []).forEach(x => { const n = str(x && x.n, 40); if (n && m[n] !== 0) pres.add(n) });
+    Object.keys(m).forEach(n => { if (m[n] === 1) pres.add(str(n, 40)) });
+    const cid = str(r.cls && r.cls.id, 60), def = cid && classes && classes[cid];
+    const roster = (def && Array.isArray(def.names) && def.names) || (r.cls && Array.isArray(r.cls.names) && r.cls.names) || null;
+    const names = roster ? [...new Set(roster.map(n => str(n, 40)).filter(Boolean))] : null;
+    out.push({ d: +r.d, c: cid, cn: str((def && def.name) || (r.cls && r.cls.name), 60), ab: names ? names.filter(n => !pres.has(n)) : null, np: names ? names.filter(n => pres.has(n)).length : pres.size, nt: names ? names.length : null });
+  }
+  out.sort((a, b) => b.d - a.d);
+  return { t: str(sh.name, 60), at: now, r: out.slice(0, 1500) };
+}
+
 const FILE_MAX = 40 * 1024 * 1024, ROOM_FILES_MAX = 150 * 1024 * 1024, FILE_CHUNK = 1024 * 1024;   // files teachers show to students
 
 /* ---------------- Worker entry ---------------- */
@@ -140,6 +156,15 @@ export default {
         const len = +(req.headers.get('content-length') || 0); if (len > FILE_MAX) return json({ error: 'big' }, 413);
         const h = identHeaders(null, room, id, env); h.set('X-Name', (url.searchParams.get('name') || 'file').slice(0, 120)); h.set('X-Type', (url.searchParams.get('type') || 'application/octet-stream').slice(0, 100));
         return roomStub(env, room).fetch(new Request('https://room/upload', { method: 'POST', headers: h, body: await req.arrayBuffer() }));
+      }
+      if (url.pathname === '/api/att') {                                   // read-only absence report the teacher shares with the school (by secret link)
+        const u = url.searchParams.get('u') || '', k = url.searchParams.get('k') || '';
+        if (!/^[A-Za-z0-9_-]{1,128}$/.test(u) || !/^[a-z0-9]{24,48}$/.test(k)) return json({ error: 'not found' }, 404);
+        const st = roomStub(env, 'b:' + u), h = new Headers({ 'X-Room': 'b:' + u });
+        const g = async p => ((await (await st.fetch(new Request('https://room/get?path=' + p, { headers: h }))).json()) || {}).v;
+        const sh = await g('share/att'); if (!sh || sh.k !== k) return json({ error: 'not found' }, 404);
+        const [att, classes] = await Promise.all([g('att'), g('classes')]);
+        return json(attReport(att, classes, sh));
       }
       if (url.pathname.startsWith('/api/file/')) {                         // /api/file/<code>/<id>/<name>  (public by unguessable id)
         const [code, fid] = url.pathname.split('/').slice(3);
