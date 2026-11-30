@@ -10,8 +10,8 @@ GAMES_CSS = open(os.path.join(HERE, 'rgames.css'), encoding='utf-8').read()
 
 CSS = r"""
 .rg-world{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;user-select:none;-webkit-user-select:none;color:#fff}
-.rg-q{position:relative;z-index:3;flex:0 0 38%;min-height:0;display:grid;place-items:center;padding:8px 12px 4px}
-.rg-q img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;border-radius:14px;box-shadow:0 10px 26px -10px rgba(0,0,0,.6);background:#fff}
+.rg-q{position:relative;z-index:3;flex:0 0 38%;min-height:0;overflow:hidden}
+.rg-q img{position:absolute;top:50%;left:50%;translate:-50% -50%;display:block;max-width:calc(100% - 24px);max-height:calc(100% - 12px);width:auto;height:auto;border-radius:14px;box-shadow:0 10px 26px -10px rgba(0,0,0,.6);background:#fff}
 .rg-world .gm-arena{flex:1 1 0;min-height:220px}
 .gx-opt.rgl{justify-content:center;font:900 clamp(26px,5vw,40px)/1.2 var(--f-display)}
 .gx-opt.rgl .val{flex:none;text-align:center}
