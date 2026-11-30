@@ -4,3 +4,4 @@ node_modules/
 dev/*.log
 dev/.worker.mjs
 dev/*.db
+dev/__pycache__/
