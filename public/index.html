@@ -927,9 +927,9 @@ body.watching #tNew{opacity:.35;pointer-events:none}
 .rqh .rbtn{background:#eef2fb;color:#16233d}
 .rqh .rbtn.pri{background:#2f5bd3;color:#fff}.rqh .rbtn.red{background:#e0244f;color:#fff}
 .rqh .rbtn:disabled{opacity:.4}
-.rqb{position:relative;flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:16px;padding:58px 16px 16px}
-.rqimg{display:grid;place-items:center;min-height:0}
-.rqimg img{max-width:100%;max-height:100%;border-radius:14px;background:#fff;box-shadow:0 10px 30px -12px rgba(0,0,0,.35)}
+.rqb{position:relative;flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 250px;grid-template-rows:minmax(0,1fr);gap:16px;padding:58px 16px 16px}
+.rqimg{position:relative;min-height:0;height:100%;overflow:hidden}
+.rqimg img{position:absolute;top:50%;left:50%;translate:-50% -50%;display:block;width:auto;height:auto;max-width:100%;max-height:100%;border-radius:14px;background:#fff;box-shadow:0 10px 30px -12px rgba(0,0,0,.35)}
 .rqopts{display:flex;flex-direction:column;gap:10px;justify-content:center}
 .rqo{display:grid;grid-template-columns:44px 1fr 34px;align-items:center;gap:8px;background:#fff;border:1.5px solid #d6dff0;border-radius:14px;padding:8px 10px}
 .rqo b{font:900 26px var(--f-display);text-align:center}
@@ -943,7 +943,7 @@ body.watching #tNew{opacity:.35;pointer-events:none}
 .rqbar .isep{width:1px;background:var(--line);margin:4px 3px}
 .rqbar .isz{width:30px}.rqbar .isz i{display:block;margin:auto;border-radius:50%;background:currentColor}
 .rqbar button.off{opacity:.45}
-@media (max-width:820px){.rqb{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}.rqopts{flex-direction:row;flex-wrap:wrap}.rqo{flex:1;min-width:130px}}
+@media (max-width:820px){.rqb{grid-template-columns:1fr;grid-template-rows:minmax(160px,1fr) auto}.rqopts{flex-direction:row;flex-wrap:wrap}.rqo{flex:1;min-width:130px}}
 #raceT.tugon{overflow-y:auto;overflow-x:hidden}
 #raceT.tugon .tug{position:relative;inset:auto;flex:0 0 auto;height:max(56vh,360px)}
 #raceT.tugon .an{position:relative;inset:auto;flex:1 0 auto;overflow:visible}
