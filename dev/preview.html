@@ -1207,11 +1207,13 @@ html[lang="en"] .sc.guest .nm::after{content:"Guest"}
 .fb-bug .tm{color:#fff;gap:8px;direction:rtl}
 .fb-bug .tm.r{background:linear-gradient(#e63946,#b81d2a)}.fb-bug .tm.b{background:linear-gradient(#2f6fe0,#1b4bb0)}
 .fb-bug .sc i{font-style:normal;opacity:.5}
+.fb-bug .sc{flex-direction:row!important;flex-wrap:nowrap}.fb-bug .sc b,.fb-bug .sc i{display:inline;margin:0}
 .fb-bug .sc{direction:rtl;background:#fff;color:#141a33;font-size:24px;min-width:74px;justify-content:center;gap:6px;font-variant-numeric:tabular-nums}
 .fb-bug .ck{background:#141a33;color:#9fe870;font-size:18px;min-width:60px;justify-content:center;font-variant-numeric:tabular-nums}
 .fb-bug .sc.pop{animation:fbPop .7s ease-out}
 @keyframes fbPop{30%{transform:scale(1.35);background:#ffd23f}}
-.fb-side{position:absolute;top:14px;right:16px;display:flex;gap:8px;z-index:3}
+.fb-side{position:absolute;top:14px;right:16px;display:flex;gap:8px;z-index:60}
+#raceT.fbfull .fbw{height:100%}#raceT.fbfull .an{display:none}
 .fb-side .rbtn{padding:8px 14px}
 .fb-feed{position:absolute;left:16px;bottom:14px;display:flex;flex-direction:column-reverse;gap:6px;z-index:3;pointer-events:none}
 .fb-feed i{font-style:normal;color:#fff;font:800 15px var(--k-f1,inherit);padding:5px 12px;border-radius:99px;background:rgba(20,26,51,.72);border-inline-start:5px solid var(--c);animation:fbIn .3s ease-out;white-space:nowrap}
@@ -3747,7 +3749,7 @@ async function endRace() {
   await DB.update(b + '/sq', { st: 'end' }); SFX.applause(); confetti();
 }
 function closeRace() {
-  footStop();
+  footStop(); { const e = document.getElementById('raceT'); if (e && e.classList.contains('fbfull')) { e.classList.remove('fbfull'); try { document.fullscreenElement && document.exitFullscreen() } catch (x) {} } }
   const b = `sessions/${T.code}`; RACE.open = false; raceEl('raceT').hidden = true;
   if (RACE.sq && RACE.sq.st === 'end') ['sq', 'sqi', 'sqk', 'sqa'].forEach(p => DB.remove(`${b}/${p}`));
   drawRaceFab();
@@ -5090,6 +5092,11 @@ function footBuild(el, sq) {
   }).catch(() => { const l = el.querySelector('.fb-load'); if (l) l.textContent = 'تعذّر تحميل الملعب — تحقق من الإنترنت' });
   FX.whistle(.8); setTimeout(() => FX.cheer(1.8, .3), 300);
 }
+function footFull(el, on) {
+  el.classList.toggle('fbfull', on); const b = el.querySelector('#fbFull'); if (b) b.textContent = on ? '🗗 تصغير' : '⛶ ملء الشاشة';
+  try { if (on && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {}) } catch (e) {}
+}
+addEventListener('fullscreenchange', () => { const el = document.getElementById('raceT'); if (!document.fullscreenElement && el && el.classList.contains('fbfull')) { el.classList.remove('fbfull'); const b = el.querySelector('#fbFull'); if (b) b.textContent = '⛶ ملء الشاشة' } });
 function footFeed(t, txt) {
   const f = $('#fbFeed'); if (!f) return; const i = document.createElement('i'); i.style.setProperty('--c', TEAMS[t].c); i.textContent = txt; f.prepend(i);
   while (f.children.length > 4) f.lastChild.remove(); setTimeout(() => i.remove(), 6000);
@@ -5109,7 +5116,10 @@ function drawFootT(el) {
   if (FB.g) { FB.g.setGoals(gl); FB.g.clock(Math.min(90, Math.round(done / total * 90))); if (end) { const g0 = FB.g, fin = () => { if (FB.g !== g0 || g0.done()) return; g0.final(sq.win || footWin(sq), gl); setTimeout(fin, 500) }; fin() } }
   const sc = $('#fbStat'); if (sc) sc.innerHTML = `<span style="color:#ffb3b9">✓ ${st.S.r.ok}</span><span style="color:#a9c6ff">✓ ${st.S.b.ok}</span><span>👥 ${st.S.r.sz} × ${st.S.b.sz}</span>`;
   $('#tgAn').innerHTML = anHTML(sq, RACE.a); { const rv = el.querySelector('.rq-view'); if (rv && rv._upd) rv._upd() }
-  $('#tgAct').innerHTML = end ? '' : '<button class="rbtn red" id="rcEnd">⏹ إنهاء المباراة</button><button class="rbtn" id="rcHide">إغلاق مؤقت</button>';
+  const full = el.classList.contains('fbfull');
+  $('#tgAct').innerHTML = `<button class="rbtn" id="fbFull">${full ? '🗗 تصغير' : '⛶ ملء الشاشة'}</button>` + (end ? '<button class="rbtn red" id="fbExit">✕ خروج</button>' : '<button class="rbtn" id="rcHide">إغلاق مؤقت</button><button class="rbtn red" id="rcEnd">⏹ إنهاء المباراة</button>');
+  el.querySelector('#fbFull').onclick = () => footFull(el, !el.classList.contains('fbfull'));
+  { const x = el.querySelector('#fbExit'); if (x) x.onclick = () => { footFull(el, false); closeRace() } }
   const c = el.querySelector('#rcEnd'); if (c) c.onclick = () => footFinish(false);
   const h = el.querySelector('#rcHide'); if (h) h.onclick = () => { RACE.open = false; el.hidden = true; drawRaceFab() };
   if (!end) { if (st.all) setTimeout(() => { if (RACE.sq === sq && sq.st === 'run' && tugState(sq, RACE.a).all) footFinish(true) }, 2500) }
