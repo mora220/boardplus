@@ -1162,10 +1162,7 @@ html[lang="en"] .sc.guest .nm::after{content:"Guest"}
 .tb [data-i="hand"]{--ic:#e8a10f}.tb [data-i="img"],.tb [data-i="photo"]{--ic:#2f7fd3}
 .sc .nm{font-family:"Tajawal",var(--f-display),sans-serif;font-weight:800;font-size:15px;line-height:1.2}
 .sc .nm span{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
-.undobar{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:90;display:flex;align-items:center;gap:14px;background:#1d1a3a;color:#fff;border-radius:16px;padding:10px 12px 10px 18px;font:700 16px var(--f-body,inherit);box-shadow:0 18px 40px -16px rgba(0,0,0,.5);overflow:hidden;animation:okIn .2s ease-out}
-.undobar button{border:0;border-radius:12px;background:var(--k-sun,#ffc83d);color:#1d1a3a;font:800 16px inherit;padding:8px 16px;cursor:pointer}
-.undobar i{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--k-sun,#ffc83d);transform-origin:left;animation:ubar linear forwards}
-@keyframes ubar{to{transform:scaleX(0)}}
+
 .owlt{position:fixed;left:22px;bottom:22px;z-index:60;display:flex;align-items:center;gap:6px;background:#fff;border-radius:28px;padding:10px 18px 10px 10px;
   box-shadow:0 24px 50px -22px rgba(54,32,160,.55),0 0 0 3px color-mix(in srgb,var(--k-grape,#7c5cff) 25%,transparent);touch-action:none;user-select:none;cursor:grab;direction:rtl}
 .owlt .ow{width:108px;height:108px;flex:none;pointer-events:none}
@@ -2471,22 +2468,6 @@ const ACTIVE = new Set();           // stroke ids being drawn on this device
 const svgI = (id, cls = 'ico') => `<svg class="${cls}"><use href="#i-${id}"/></svg>`;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-/* ===== inside صقر (Saqr): the teacher is already signed in there, Saqr hands us its login token ===== */
-const EMBED = /[?&]embed=saqr\b/.test(location.search) && window.parent !== window;
-const SAQR_ORIGINS = ['https://mora220.github.io', 'http://localhost:8765'];
-const EXT = { tok: '', at: 0, waits: [] };
-function extToken(force) {
-  if (!force && EXT.tok && Date.now() - EXT.at < 45 * 60e3) return Promise.resolve(EXT.tok);
-  return new Promise(res => { EXT.waits.push(res); try { parent.postMessage({ type: 'bp-need-token' }, '*') } catch (e) {} setTimeout(() => res(EXT.tok), 9000) });
-}
-if (EMBED) {
-  document.documentElement.classList.add('in-saqr');
-  addEventListener('message', e => {
-    if (!SAQR_ORIGINS.includes(e.origin)) return; const d = e.data || {};
-    if (d.type === 'saqr-token' && d.token) { EXT.tok = d.token; EXT.at = Date.now(); EXT.waits.splice(0).forEach(f => f(d.token)) }
-  });
-}
-
 /* ======================= data layer ======================= */
 function cloudRT() {
   const route = p => {
@@ -2498,8 +2479,7 @@ function cloudRT() {
   };
   const R = p => { const [r, x] = route(p); return [RT.room(r), x] };
   let fa = null;
-  if (EMBED) RT.setToken(() => extToken());
-  else if (FIREBASE_CONFIG.apiKey && window.firebase) {
+  if (FIREBASE_CONFIG.apiKey && window.firebase) {
     firebase.initializeApp(FIREBASE_CONFIG); fa = firebase.auth();
     RT.setToken(async () => fa.currentUser ? fa.currentUser.getIdToken() : '');
     fa.getRedirectResult().catch(() => {});
@@ -2518,10 +2498,9 @@ function cloudRT() {
     connected: cb => RT.onConnected(cb),
     now: () => RT.now(),
     ts: () => RT.TS(),
-    authReady: EMBED ? extToken().then(t => t ? { uid: 'saqr' } : null) : fa ? new Promise(res => { const u = fa.onAuthStateChanged(x => { u(); res(x ? { uid: x.uid } : null) }) }) : Promise.resolve(devUser()),
-    user: () => EMBED ? (EXT.tok ? { uid: 'saqr' } : null) : fa ? (fa.currentUser ? { uid: fa.currentUser.uid } : null) : devUser(),
+    authReady: fa ? new Promise(res => { const u = fa.onAuthStateChanged(x => { u(); res(x ? { uid: x.uid } : null) }) }) : Promise.resolve(devUser()),
+    user: () => fa ? (fa.currentUser ? { uid: fa.currentUser.uid } : null) : devUser(),
     async signIn() {
-      if (EMBED) { const t = await extToken(true); if (t) return { uid: 'saqr' }; throw { code: 'ERR' } }
       if (fa) {
         const p = new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });
         try { const c = await fa.signInWithPopup(p); return { uid: c.user.uid } }
@@ -2534,7 +2513,7 @@ function cloudRT() {
       }
       throw { code: 'no-config' };
     },
-    signOut: () => { ss.del('bu_dev'); if (EMBED) { try { parent.postMessage({ type: 'bp-close' }, '*') } catch (e) {} return Promise.resolve() } return fa ? fa.signOut() : Promise.resolve() },
+    signOut: () => { ss.del('bu_dev'); return fa ? fa.signOut() : Promise.resolve() },
     me: () => RT.api('me'),
     newSession: async () => (await RT.api('session', { lang: LANG })).code
   };
@@ -4894,20 +4873,14 @@ function stuSendAns(c) {
   DB.set(`sessions/${S.code}/qa/${q.qid}/${S.sid}`, { c: S.myAns, at: DB.ts() }).catch(() => { S.myAns = null; paintStu(); toast('تعذر إرسال إجابتك، حاول مرة ثانية', true) });
 }
 
-/* ======================= undo after clearing my board ======================= */
-function undoBar(msg, onUndo, ms = 12000) {
-  let b = $('#undoBar'); if (b) b.remove(); b = document.createElement('div'); b.id = 'undoBar'; b.className = 'undobar';
-  b.innerHTML = `<span>${msg}</span><button type="button">↩ ${EN ? 'Undo' : 'تراجع'}</button><i style="animation-duration:${ms}ms"></i>`; document.body.appendChild(b);
-  const tm = setTimeout(() => b.remove(), ms); b.querySelector('button').onclick = async () => { clearTimeout(tm); b.remove(); await onUndo() };
-}
+/* ======================= clearing my board can be undone with the usual undo button ======================= */
 async function clearMyBoard(p) {
-  if (!(await ask('مسح سبورتك؟', 'سيُمسح كل ما كتبته وصورة السؤال من سبورتك وسبورات الطلاب. تقدر تتراجع بعد المسح.', 'مسح'))) return;
+  if (!(await ask('مسح سبورتك؟', 'سيُمسح كل ما كتبته وصورة السؤال من سبورتك وسبورات الطلاب. تقدر ترجعه بزر التراجع.', 'مسح'))) return;
   const keys = ['/tStrokes', '/bgImg', '/imgs', '/meta/imgT'];
   const snap = await Promise.all(keys.map(k => DB.get(p + k).catch(() => null)));
-  keys.forEach(k => DB.remove(p + k)); tBoard.clearHist();
-  if (snap.some(v => v != null)) undoBar(EN ? 'Board cleared' : 'تم مسح السبورة', async () => {
-    await Promise.all(keys.map((k, i) => snap[i] != null ? DB.set(p + k, snap[i]) : null)); toast(EN ? 'Board restored ✓' : 'رجعت السبورة كما كانت ✓');
-  });
+  const wipe = () => keys.forEach(k => DB.remove(p + k));
+  wipe();
+  if (snap.some(v => v != null)) tBoard.record({ undo: () => { keys.forEach((k, i) => { if (snap[i] != null) DB.set(p + k, snap[i]) }) }, redo: wipe });
 }
 /* ======================= reopen the boards after the review round ======================= */
 const AU = { first: null, seen: new Set() };
@@ -4955,21 +4928,21 @@ setInterval(() => {
     if (!end) { if (OT.end && !OT.done) { const el = $('#owlT'); if (el) el.hidden = true; OT.end = 0 } return }
     const el = owlCard();
     if (end !== OT.end) {
-      OT.end = end; OT.total = Math.max(1, (end - DB.now()) / 1000); OT.h10 = OT.total <= 10.5; OT.done = false; OT.bk = Math.ceil(OT.total / 10); clearTimeout(OT.hideT);
+      OT.end = end; OT.total = Math.max(1, (end - DB.now()) / 1000); OT.h10 = OT.total <= 10.5; OT.done = false; OT.bk = Math.ceil(OT.total / 25); clearTimeout(OT.hideT);
       el.hidden = false; el.classList.remove('low', 'done'); owlSay(el, ''); kidLottie(el.querySelector('.ow'), 'owl'); owlHoot(2);
     }
     const left = Math.max(0, (end - DB.now()) / 1000), s = Math.ceil(left);
     el.querySelector('.rg b').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
     el.querySelector('.pr').style.strokeDashoffset = 339.3 * (1 - left / OT.total);
     el.classList.toggle('low', left > 0 && left <= 10);
-    const bk = Math.ceil(left / 10); if (left > 0 && bk < OT.bk) { OT.bk = bk; owlHoot(2) }                      // the owl hoots every ten seconds
+    const bk = Math.ceil(left / 25); if (left > 0 && bk < OT.bk) { OT.bk = bk; owlHoot(2) }                      // the owl hoots every 25 seconds
     if (left <= 10 && left > 0 && !OT.h10) { OT.h10 = true; owlSay(el, EN ? '10 seconds left!' : 'باقي ١٠ ثواني!') }
     if (left <= 0 && !OT.done) { OT.done = true; el.classList.add('done'); el.classList.remove('low'); owlHoot(3, .24); owlSay(el, EN ? "Time's up! ⏰" : 'انتهى الوقت! ⏰'); OT.hideT = setTimeout(() => { el.hidden = true; OT.end = 0 }, 4500) }
   } else if (role === 's' && S.code) {                                           // students: the owl's voice only
     const end = +(S.meta && S.meta.timerEnd) || 0; if (!end) { OT.sEnd = 0; return }
-    if (end !== OT.sEnd) { OT.sEnd = end; OT.sDone = false; OT.sBk = Math.ceil((end - DB.now()) / 10000); owlHoot(2, .16) }
+    if (end !== OT.sEnd) { OT.sEnd = end; OT.sDone = false; OT.sBk = Math.ceil((end - DB.now()) / 25000); owlHoot(2, .16) }
     const left = (end - DB.now()) / 1000;
-    const bk = Math.ceil(left / 10); if (left > 0 && bk < OT.sBk) { OT.sBk = bk; owlHoot(2, .14) }
+    const bk = Math.ceil(left / 25); if (left > 0 && bk < OT.sBk) { OT.sBk = bk; owlHoot(2, .14) }
     if (left <= 0 && !OT.sDone) { OT.sDone = true; owlHoot(3, .18) }
   }
 }, 250);
@@ -6527,11 +6500,6 @@ try { Promise.all(['600 40px "IBM Plex Sans Arabic"', '700 40px "IBM Plex Sans A
     const nm = ls.get('rb_name');
     if (nm && ls.get('rb_sid_' + m[1])) { studentJoin(m[1], nm).catch(() => {}); return }
     setTimeout(() => $('#jName').focus(), 50); return;
-  }
-  if (EMBED) {                         // opened from صقر: straight to the teacher board with the Saqr account
-    $('#home') && ($('#home').style.visibility = 'hidden');
-    DB.authReady.then(async u => { try { await resolveUser(u); ss.set('rb_admin', '1'); if ($('#home')) $('#home').style.visibility = ''; teacherStart() } catch (e) { if ($('#home')) $('#home').style.visibility = ''; toast(e && e.code === 'pending' ? 'حسابك بانتظار موافقة إدارة BoardPlus' : 'تعذر الدخول من صقر — حاول مرة ثانية', true) } });
-    return;
   }
   if (ss.get('rb_admin') === '1') { DB.authReady.then(async u => { try { await resolveUser(u); teacherStart() } catch (e) { ss.del('rb_admin'); DB.signOut(); $('#toTeacher').click() } }); return }
   if (location.hash === '#teacher') $('#toTeacher').click();

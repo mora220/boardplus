@@ -11,28 +11,17 @@ LASER_NEW = ('<symbol id="i-laser" viewBox="0 0 24 24"><path d="M3.2 17.6l6.6-6.
              '<symbol id="i-att" viewBox="0 0 24 24"><rect x="4.5" y="4" width="15" height="17.5" rx="2.6"/><rect x="8.8" y="2.3" width="6.4" height="3.6" rx="1.3"/>'
              '<path d="M8 11.2l1.6 1.6 2.6-3M14.6 11h2.4M8 16.6l1.6 1.6 2.6-3M14.6 16.4h2.4"/></symbol>')
 
-CSS = r"""
-.undobar{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:90;display:flex;align-items:center;gap:14px;background:#1d1a3a;color:#fff;border-radius:16px;padding:10px 12px 10px 18px;font:700 16px var(--f-body,inherit);box-shadow:0 18px 40px -16px rgba(0,0,0,.5);overflow:hidden;animation:okIn .2s ease-out}
-.undobar button{border:0;border-radius:12px;background:var(--k-sun,#ffc83d);color:#1d1a3a;font:800 16px inherit;padding:8px 16px;cursor:pointer}
-.undobar i{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--k-sun,#ffc83d);transform-origin:left;animation:ubar linear forwards}
-@keyframes ubar{to{transform:scaleX(0)}}
-"""
+CSS = ""
 
 JS = r"""
-/* ======================= undo after clearing my board ======================= */
-function undoBar(msg, onUndo, ms = 12000) {
-  let b = $('#undoBar'); if (b) b.remove(); b = document.createElement('div'); b.id = 'undoBar'; b.className = 'undobar';
-  b.innerHTML = `<span>${msg}</span><button type="button">↩ ${EN ? 'Undo' : 'تراجع'}</button><i style="animation-duration:${ms}ms"></i>`; document.body.appendChild(b);
-  const tm = setTimeout(() => b.remove(), ms); b.querySelector('button').onclick = async () => { clearTimeout(tm); b.remove(); await onUndo() };
-}
+/* ======================= clearing my board can be undone with the usual undo button ======================= */
 async function clearMyBoard(p) {
-  if (!(await ask('مسح سبورتك؟', 'سيُمسح كل ما كتبته وصورة السؤال من سبورتك وسبورات الطلاب. تقدر تتراجع بعد المسح.', 'مسح'))) return;
+  if (!(await ask('مسح سبورتك؟', 'سيُمسح كل ما كتبته وصورة السؤال من سبورتك وسبورات الطلاب. تقدر ترجعه بزر التراجع.', 'مسح'))) return;
   const keys = ['/tStrokes', '/bgImg', '/imgs', '/meta/imgT'];
   const snap = await Promise.all(keys.map(k => DB.get(p + k).catch(() => null)));
-  keys.forEach(k => DB.remove(p + k)); tBoard.clearHist();
-  if (snap.some(v => v != null)) undoBar(EN ? 'Board cleared' : 'تم مسح السبورة', async () => {
-    await Promise.all(keys.map((k, i) => snap[i] != null ? DB.set(p + k, snap[i]) : null)); toast(EN ? 'Board restored ✓' : 'رجعت السبورة كما كانت ✓');
-  });
+  const wipe = () => keys.forEach(k => DB.remove(p + k));
+  wipe();
+  if (snap.some(v => v != null)) tBoard.record({ undo: () => { keys.forEach((k, i) => { if (snap[i] != null) DB.set(p + k, snap[i]) }) }, redo: wipe });
 }
 /* ======================= reopen the boards after the review round ======================= */
 const AU = { first: null, seen: new Set() };
