@@ -4919,21 +4919,21 @@ setInterval(() => {
     if (!end) { if (OT.end && !OT.done) { const el = $('#owlT'); if (el) el.hidden = true; OT.end = 0 } return }
     const el = owlCard();
     if (end !== OT.end) {
-      OT.end = end; OT.total = Math.max(1, (end - DB.now()) / 1000); OT.h10 = OT.total <= 10.5; OT.done = false; OT.bk = Math.ceil(OT.total / 25); clearTimeout(OT.hideT);
+      OT.end = end; OT.total = Math.max(1, (end - DB.now()) / 1000); OT.h10 = OT.total <= 10.5; OT.done = false; OT.bk = Math.ceil(OT.total / 20); clearTimeout(OT.hideT);
       el.hidden = false; el.classList.remove('low', 'done'); owlSay(el, ''); kidLottie(el.querySelector('.ow'), 'owl'); owlHoot(2);
     }
     const left = Math.max(0, (end - DB.now()) / 1000), s = Math.ceil(left);
     el.querySelector('.rg b').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
     el.querySelector('.pr').style.strokeDashoffset = 339.3 * (1 - left / OT.total);
     el.classList.toggle('low', left > 0 && left <= 10);
-    const bk = Math.ceil(left / 25); if (left > 0 && bk < OT.bk) { OT.bk = bk; owlHoot(2) }                      // the owl hoots every 25 seconds
+    const bk = Math.ceil(left / 20); if (left > 0 && bk < OT.bk) { OT.bk = bk; owlHoot(2) }                      // the owl hoots every 20 seconds
     if (left <= 10 && left > 0 && !OT.h10) { OT.h10 = true; owlSay(el, EN ? '10 seconds left!' : 'باقي ١٠ ثواني!') }
     if (left <= 0 && !OT.done) { OT.done = true; el.classList.add('done'); el.classList.remove('low'); owlHoot(3, .24); owlSay(el, EN ? "Time's up! ⏰" : 'انتهى الوقت! ⏰'); OT.hideT = setTimeout(() => { el.hidden = true; OT.end = 0 }, 4500) }
   } else if (role === 's' && S.code) {                                           // students: the owl's voice only
     const end = +(S.meta && S.meta.timerEnd) || 0; if (!end) { OT.sEnd = 0; return }
-    if (end !== OT.sEnd) { OT.sEnd = end; OT.sDone = false; OT.sBk = Math.ceil((end - DB.now()) / 25000); owlHoot(2, .16) }
+    if (end !== OT.sEnd) { OT.sEnd = end; OT.sDone = false; OT.sBk = Math.ceil((end - DB.now()) / 20000); owlHoot(2, .16) }
     const left = (end - DB.now()) / 1000;
-    const bk = Math.ceil(left / 25); if (left > 0 && bk < OT.sBk) { OT.sBk = bk; owlHoot(2, .14) }
+    const bk = Math.ceil(left / 20); if (left > 0 && bk < OT.sBk) { OT.sBk = bk; owlHoot(2, .14) }
     if (left <= 0 && !OT.sDone) { OT.sDone = true; owlHoot(3, .18) }
   }
 }, 250);
