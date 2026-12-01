@@ -35,6 +35,17 @@ CSS = r"""
 .fb-ban small{display:block;margin-top:10px;font:800 clamp(18px,2.4vw,30px) var(--k-f1,inherit);color:#fff;text-shadow:0 3px 10px rgba(0,0,0,.6)}
 @keyframes fbBan{0%{opacity:0;transform:scale(2.2)}12%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:scale(1.05)}}
 .fbw .tg-win{z-index:6}
+#raceS.fbs{background:repeating-linear-gradient(90deg,#2f8a34 0 12.5%,#37963b 12.5% 25%)}
+#raceS.fbs::before{content:"";position:absolute;inset:12px;border:3px solid rgba(255,255,255,.35);border-radius:6px;pointer-events:none;background:radial-gradient(circle at 50% 50%,transparent 0 58px,rgba(255,255,255,.35) 58px 61px,transparent 61px),linear-gradient(90deg,transparent calc(50% - 1.5px),rgba(255,255,255,.35) calc(50% - 1.5px) calc(50% + 1.5px),transparent calc(50% + 1.5px))}
+#raceS.fbs>*{position:relative}
+.fbsb{display:inline-flex;direction:rtl;border-radius:10px;overflow:hidden;font:900 18px/1 var(--k-f1,inherit);box-shadow:0 4px 10px -4px rgba(0,0,0,.4)}
+.fbsb i{font-style:normal;color:#fff;padding:7px 11px}.fbsb i.r{background:#e63946}.fbsb i.b{background:#2f6fe0}
+.tgm.fbm{background:linear-gradient(90deg,#fff 0 3px,#2f8a34 3px calc(100% - 3px),#fff calc(100% - 3px))!important}
+.fbgoal{position:absolute!important;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:rgba(10,20,40,.62);animation:fbIn .25s ease-out}
+.fbgoal b{font:900 64px/1 var(--k-f1,inherit);color:#fff;text-shadow:0 0 30px var(--c,#fff);animation:fbPop .8s ease-out}
+.fbgoal.r{--c:#e63946}.fbgoal.b{--c:#2f6fe0}
+.fbgoal small{font:800 26px var(--k-f1,inherit);color:#fff}
+.fbgoal span{font:800 22px var(--k-f1,inherit);color:#fff;background:rgba(255,255,255,.15);padding:6px 16px;border-radius:12px;direction:ltr}
 @media (prefers-reduced-motion:reduce){.fb-ban{animation:none}}
 """
 
@@ -55,7 +66,7 @@ async function footFinish(auto) {
   if (RACE.sq === sq && sq.st === 'run') tugFinish(footWin(sq), true);
 }
 function footBuild(el, sq) {
-  footStop(); el.classList.add('tugon', 'fbon'); el.dataset.tug = sq.id; FB.id = sq.id; FB.seen = null; FB.asg.clear();
+  footStop(); el.classList.add('tugon', 'fbon'); el.dataset.tug = sq.id; FB.id = sq.id; TUG.ending = false; FB.seen = null; FB.asg.clear();
   el.innerHTML = `<div class="tug fbw" id="fbS"><div class="fb-load">⚽ يجهّز الملعب…</div>
     <div class="fb-bug"><span class="tm r">${TEAMS.r.e} ${TEAMS.r.n}</span><span class="sc" id="fbSc"><b>0</b><i>-</i><b>0</b></span><span class="tm b">${TEAMS.b.n} ${TEAMS.b.e}</span><span class="ck" id="fbCk">0'</span></div>
     <div class="fb-side" id="tgAct"></div><div class="fb-feed" id="fbFeed"></div><div class="fb-com" id="fbCom">صافرة البداية… المباراة بدأت!</div><div class="fb-stat" id="fbStat"></div><div id="tgFx"></div></div><div class="an" id="tgAn"></div>`;
@@ -90,13 +101,13 @@ function drawFootT(el) {
   const h = el.querySelector('#rcHide'); if (h) h.onclick = () => { RACE.open = false; el.hidden = true; drawRaceFab() };
   if (!end) { if (st.all) setTimeout(() => { if (RACE.sq === sq && sq.st === 'run' && tugState(sq, RACE.a).all) footFinish(true) }, 2500) }
   else if (!el.querySelector('.tg-win')) {
-    const show = () => {
-      if (FB.g && !FB.g.done()) return setTimeout(show, 600);
+    const t0 = Date.now(), show = () => {
+      if (FB.g && !FB.g.done() && Date.now() - t0 < 14000) return setTimeout(show, 600);
       if (RACE.sq !== sq || el.querySelector('.tg-win') || !el.querySelector('#fbS')) return;
       const tot = raceTotals(RACE.a), t5 = denseRank(tot.filter(x => x.pts > 0).map(x => ({ ...x, t: x.pts }))).filter(x => x.pl <= 5), w = sq.win || footWin(sq), g = footGoals(sq, tugState(sq, RACE.a));
       const ov = document.createElement('div'); ov.className = 'tg-win';
       ov.innerHTML = `<div class="cup">${w === 'd' ? '🤝' : '🏆'}</div><h1 class="${w}">${w === 'd' ? 'تعادل! الفريقان أبطال' : `فاز ${TEAMS[w].n}! ${TEAMS[w].e}`}</h1>
-        <div class="sc">⚽ ${TEAMS.r.e} ${g.r} - ${g.b} ${TEAMS.b.e}</div>
+        <div class="sc" style="color:#141a33;direction:ltr;font-weight:900">⚽ ${TEAMS.r.e} ${g.r} - ${g.b} ${TEAMS.b.e}</div>
         ${t5.length ? `<div class="t5">${t5.map(x => `<div><span>${medal(x.pl - 1)}</span><i class="dot" style="background:${(TEAMS[team[x.sid]] || {}).c || '#999'}"></i><b>${esc(names(x.sid))}</b><span class="pts">${x.pts.toLocaleString()}</span></div>`).join('')}</div>` : ''}
         <div style="display:flex;gap:10px"><button class="rbtn" id="tgHard" style="background:#e0244f">📉 الأسئلة الأقل إجابة صحيحة</button><button class="rbtn" id="tgOk">إغلاق</button></div>`;
       el.querySelector('#fbS').appendChild(ov); ov.querySelector('#tgOk').onclick = closeRace;
@@ -318,15 +329,24 @@ function footEngine(host, sq) {
     setGoals(gl) { ['r', 'b'].forEach(t => { if (gl[t] > G.want[t]) { G.want[t] = gl[t]; G.scorer[t] = G.last[t]; if (G.phase === 'play' && (!B.owner || B.owner.t !== t)) { const p = P.filter(q => q.t === t && q.role === 'fw').sort((a, b) => Math.abs(oppGoalX(t) - a.x) - Math.abs(oppGoalX(t) - b.x))[0]; if (p) { B.fl = null; giveTo(p); G.next = now() + .8 } } } }) },
     clock(m) { G.minute = m; const c = host.querySelector('#fbCk'); if (c) c.textContent = m + "'" },
     done: () => G.phase === 'end',
-    final(w, gl) { if (G.phase === 'end') return; if ((G.want.r > G.shown.r || G.want.b > G.shown.b) && !G.hold) { G.hold = now(); } if (G.hold && now() - G.hold < 10 && (G.want.r > G.shown.r || G.want.b > G.shown.b)) return; G.shown = { ...gl }; scoreBug(true); G.phase = 'end'; G.end = w; G.ts = 1; B.owner = null; B.fl = null; FX.whistle(.6); setTimeout(() => FX.whistle(.6), 700); setTimeout(() => FX.whistle(1), 1400);
+    final(w, gl) { if (G.phase === 'end') return; if ((G.want.r > G.shown.r || G.want.b > G.shown.b) && !G.hold) { G.hold = performance.now(); } if (G.hold && performance.now() - G.hold < 8000 && (G.want.r > G.shown.r || G.want.b > G.shown.b)) return; G.shown = { ...gl }; scoreBug(true); G.phase = 'end'; G.end = w; G.ts = 1; B.owner = null; B.fl = null; FX.whistle(.6); setTimeout(() => FX.whistle(.6), 700); setTimeout(() => FX.whistle(1), 1400);
       banner(w === 'd' ? 'x' : w, 'نهاية المباراة', w === 'd' ? 'تعادل!' : `فاز ${TEAMS[w].n} ${gl.r} - ${gl.b}`); roar(.15, 5); const c = host.querySelector('#fbCk'); if (c) c.textContent = '90\'' },
     stop() { alive = false; cancelAnimationFrame(raf); ro.disconnect(); try { crowd && crowd.s.stop() } catch (e) {} scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { m.map && m.map.dispose(); m.dispose() }) }); R.dispose(); R.domElement.remove() },
   };
 }
 /* the student */
 function footTop(sq) {
-  const tm = (sq.team || {})[S.sid], g = footGoals(sq, tugState(sq, RACE.a));
-  return `<span class="pill2 tgp ${tm || ''}">${tm ? TEAMS[tm].e + ' <span class="rgn">' + TEAMS[tm].n + '</span>' : '⏳'}</span><span class="pill2" style="direction:ltr">⚽ ${TEAMS.r.e} ${g.r} - ${g.b} ${TEAMS.b.e}</span>`;
+  const tm = (sq.team || {})[S.sid], st = tugState(sq, RACE.a), g = footGoals(sq, st); footGoalPop(sq, g, tm);
+  return `<span class="pill2 tgp ${tm || ''}">${tm ? TEAMS[tm].e + ' <span class="rgn">' + TEAMS[tm].n + '</span>' : '⏳'}</span><span class="fbsb"><i class="r">${g.r}</i><i class="b">${g.b}</i></span><span class="tgm fbm" title="الكرة"><b style="left:${50 + st.off * 42}%">⚽</b></span>`;
+}
+function footGoalPop(sq, g, tm) {
+  const k = sq.id, prev = FB.sg && FB.sg.k === k ? FB.sg : null; FB.sg = { k, r: g.r, b: g.b }; if (!prev || sq.st === 'end') return;
+  ['r', 'b'].forEach(t => { if (g[t] > prev[t]) setTimeout(() => {
+    const el = raceEl('raceS'); if (!el || el.hidden) return; const mine = tm === t, d = document.createElement('div'); d.className = 'fbgoal ' + t;
+    d.innerHTML = `<b>⚽ هـدف!</b><small>${mine ? 'لفريقك! 🎉' : `لـ${TEAMS[t].n} ${TEAMS[t].e}`}</small><span>${TEAMS.r.e} ${g.r} - ${g.b} ${TEAMS.b.e}</span>`;
+    el.appendChild(d); setTimeout(() => d.remove(), 2600);
+    if (mine) { try { FX.cheer(1.8, .3); confetti() } catch (e) {} } else { try { FX.aww() } catch (e) {} }
+  }, 60) });
 }
 function footHello(sq) {
   const tm = (sq.team || {})[S.sid];
@@ -356,4 +376,7 @@ def apply(s, rep):
     s = rep(s, "function tugResult(sq) {\n", "function tugResult(sq) {\n  if (sq.vis === 'foot') return footResult(sq);\n")
     s = rep(s, "function closeRace() {\n", "function closeRace() {\n  footStop();\n")
     s = rep(s, "  if (sq.mode === 'tug') return drawTugT(el);\n  el.classList.remove('tugon');", "  if (sq.mode === 'tug') return drawTugT(el);\n  if (FB.g) footStop(); el.classList.remove('tugon', 'fbon');")
+    s = rep(s, "el.classList.toggle('tg-r', tm === 'r'); el.classList.toggle('tg-b', tm === 'b') }", "el.classList.toggle('tg-r', tm === 'r'); el.classList.toggle('tg-b', tm === 'b'); el.classList.toggle('fbs', sq.vis === 'foot') }")
+    s = rep(s, "  d.innerHTML = v.ok ? `✓ صح!<small>", "  const fbv = RACE.sq && RACE.sq.vis === 'foot'; if (fbv && v.ok) { try { SFX.tone(95, 0, .09, .22, 'sine') } catch (e) {} }\n  d.innerHTML = v.ok ? `${fbv ? '⚽ تمريرة ناجحة!' : '✓ صح!'}<small>")
+    s = rep(s, "${v.c ? '✗ خطأ' : '⏰ انتهى الوقت'}", "${v.c ? (RACE.sq && RACE.sq.vis === 'foot' ? '❌ ضاعت الكرة' : '✗ خطأ') : '⏰ انتهى الوقت'}")
     return s
