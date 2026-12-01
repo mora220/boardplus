@@ -459,6 +459,8 @@ import feat_owltimer
 s = feat_owltimer.apply(s, _r1)
 import feat_tugpro
 s = feat_tugpro.apply(s, _r1)
+import feat_foot
+s = feat_foot.apply(s, _r1)
 
 # sanity: no leftovers
 for bad in ['__AVATAR__', 'ADMIN_HASH', 'ADMIN_EMAIL', 'emailOf(', 'createUser', 'AVATAR_SRC', 'quizragab.html', "'teacher/q"]:
