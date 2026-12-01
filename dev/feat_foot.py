@@ -38,6 +38,9 @@ CSS = r"""
 #raceS.fbs{background:repeating-linear-gradient(90deg,#2f8a34 0 12.5%,#37963b 12.5% 25%)}
 #raceS.fbs::before{content:"";position:absolute;inset:12px;border:3px solid rgba(255,255,255,.35);border-radius:6px;pointer-events:none;background:radial-gradient(circle at 50% 50%,transparent 0 58px,rgba(255,255,255,.35) 58px 61px,transparent 61px),linear-gradient(90deg,transparent calc(50% - 1.5px),rgba(255,255,255,.35) calc(50% - 1.5px) calc(50% + 1.5px),transparent calc(50% + 1.5px))}
 #raceS.fbs>*{position:relative}
+#raceS .fbslot{flex:0 0 34vh;min-height:150px;position:relative;margin:4px 10px 6px;border-radius:16px;overflow:hidden;box-shadow:0 8px 20px -8px rgba(0,0,0,.5);background:#0b1530}
+.fbstu{position:absolute;inset:0}.fbstu canvas{display:block;width:100%!important;height:100%!important}
+.fbstu .fb-ban b{font-size:44px;-webkit-text-stroke:2px var(--c)}.fbstu .fb-ban small{font-size:18px}
 .fbsb{display:inline-flex;direction:rtl;border-radius:10px;overflow:hidden;font:900 18px/1 var(--k-f1,inherit);box-shadow:0 4px 10px -4px rgba(0,0,0,.4)}
 .fbsb i{font-style:normal;color:#fff;padding:7px 11px}.fbsb i.r{background:#e63946}.fbsb i.b{background:#2f6fe0}
 .tgm.fbm{background:linear-gradient(90deg,#fff 0 3px,#2f8a34 3px calc(100% - 3px),#fff calc(100% - 3px))!important}
@@ -117,10 +120,10 @@ function drawFootT(el) {
   }
 }
 
-function footEngine(host, sq) {
+function footEngine(host, sq, opt = {}) {
   const T3 = THREE, X = 52.5, Z = 34, rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const R = new T3.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  R.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75)); R.shadowMap.enabled = true; R.shadowMap.type = T3.PCFSoftShadowMap;
+  R.setPixelRatio(opt.lite ? Math.min(devicePixelRatio || 1, 1.25) : Math.min(devicePixelRatio || 1, 1.75)); R.shadowMap.enabled = !opt.lite; R.shadowMap.type = T3.PCFSoftShadowMap;
   R.outputEncoding = T3.sRGBEncoding; R.toneMapping = T3.ACESFilmicToneMapping; R.toneMappingExposure = .92;
   host.prepend(R.domElement);
   const scene = new T3.Scene(), cam = new T3.PerspectiveCamera(27, 1, .5, 700);
@@ -128,7 +131,7 @@ function footEngine(host, sq) {
   scene.background = cnv(4, 512, (x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#060b1f'); g.addColorStop(.55, '#15244d'); g.addColorStop(.8, '#3a3b6e'); g.addColorStop(1, '#6b5a7a'); x.fillStyle = g; x.fillRect(0, 0, w, h) });
   scene.fog = new T3.Fog(0x15244d, 170, 420);
   scene.add(new T3.HemisphereLight(0xdbe8ff, 0x23401c, .62));
-  const sun = new T3.DirectionalLight(0xfff6e8, 1.25); sun.position.set(-35, 95, 45); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  const sun = new T3.DirectionalLight(0xfff6e8, 1.25); sun.position.set(-35, 95, 45); sun.castShadow = !opt.lite; sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -72, right: 72, top: 48, bottom: -48, near: 20, far: 260 }); sun.shadow.bias = -.0005; scene.add(sun);
   const fill = new T3.DirectionalLight(0xbcd2ff, .35); fill.position.set(50, 60, -60); scene.add(fill);
   // pitch: mown stripes, grain and real markings
@@ -174,7 +177,7 @@ function footEngine(host, sq) {
   const standMat = new T3.MeshStandardMaterial({ color: 0x2a2f45, roughness: .9 }), seats = [];
   const stand = (len, cx, cz, ry) => {
     const g = new T3.Group();
-    for (let k = 0; k < 9; k++) { const s = new T3.Mesh(new T3.BoxGeometry(len, 1.2, 2.4), standMat); s.position.set(0, .6 + k * 1.2, -k * 2.4); s.receiveShadow = true; g.add(s); for (let i = -len / 2 + .6; i < len / 2 - .4; i += .75) seats.push({ g, x: i + rnd(-.1, .1), y: 1.2 + k * 1.2, z: -k * 2.4 + .3 }) }
+    for (let k = 0; k < (opt.lite ? 6 : 9); k++) { const s = new T3.Mesh(new T3.BoxGeometry(len, 1.2, 2.4), standMat); s.position.set(0, .6 + k * 1.2, -k * 2.4); s.receiveShadow = true; g.add(s); for (let i = -len / 2 + .6; i < len / 2 - .4; i += opt.lite ? 1.3 : .75) seats.push({ g, x: i + rnd(-.1, .1), y: 1.2 + k * 1.2, z: -k * 2.4 + .3 }) }
     const roof = new T3.Mesh(new T3.BoxGeometry(len + 2, .5, 26), new T3.MeshStandardMaterial({ color: 0x1b1f30 })); roof.position.set(0, 21, -11); g.add(roof);
     g.position.set(cx, 0, cz); g.rotation.y = ry; scene.add(g); g.updateMatrixWorld(); return g;
   };
@@ -240,6 +243,7 @@ function footEngine(host, sq) {
   // decisions of the player on the ball
   function decide(p) {
     const gx = oppGoalX(p.t), dist = Math.abs(gx - p.x), mine = G.want[p.t] > G.shown[p.t];
+    if (p === ME && !mine && now() - meT < 3.2) { G.next = now() + .5; return }
     if (mine && dist < 30) return shoot(p, true);
     const mates = P.filter(q => q.t === p.t && q !== p && q.role !== 'gk'), ahead = mates.filter(q => (q.x - p.x) * p.dir > 3);
     if (mine) { if (ahead.length && Math.random() < .75) { const q = ahead.sort((a, b) => Math.abs(gx - a.x) - Math.abs(gx - b.x))[0]; footCom(`${TEAMS[p.t].n} يبني هجمة خطيرة…`); return giveTo(q) } G.next = now() + rnd(.4, .8); return }
@@ -266,7 +270,7 @@ function footEngine(host, sq) {
     FX.whistle(.35); try { FX.cheer(3.2, .42); SFX.applause() } catch (e) {} roar(.16, 4.5); G.cel = { t, until: now() + 4.2 };
   }
   // per-frame movement
-  function step(dt) {
+  let step = function (dt) {
     const t = now();
     if (G.phase === 'goal' && t > G.until) { G.cel = null; kickoff(G.shown.r + G.shown.b ? (G.lastGoal === 'r' ? 'b' : 'r') : 'r') }
     if (G.phase === 'end') { }
@@ -277,7 +281,7 @@ function footEngine(host, sq) {
     // owner logic and tackles
     if (G.phase === 'play' && B.owner && t > G.next) decide(B.owner);
     if (G.phase === 'play' && B.owner && B.owner.role !== 'gk') {
-      const o = B.owner, mine = G.want[o.t] > G.shown[o.t];
+      const o = B.owner, mine = G.want[o.t] > G.shown[o.t] || (o === ME && now() - meT < 3.2);
       for (const p of P) if (p.t !== o.t && p.role !== 'gk' && Math.hypot(p.x - o.x, p.z - o.z) < 1.25 && !mine && Math.random() < dt * (G.want[p.t] > G.shown[p.t] ? 4 : G.push[p.t] > 0 ? 3 : .55)) { B.owner = p; G.next = t + rnd(.5, 1.2); footCom(`${TEAMS[p.t].n} يقطع الكرة!`); sfxKick(); break }
     }
     // players
@@ -309,24 +313,39 @@ function footEngine(host, sq) {
     ball.position.set(B.x, B.y, B.z); const bs = B.owner ? Math.hypot(B.owner.vx, B.owner.vz) : B.fl ? 18 : 0; ball.rotation.x += bs * dt / .22 * .6; ball.rotation.z += bs * dt * .3;
     // crowd
     const loud = G.phase === 'goal' || G.phase === 'end' ? 1 : G.phase === 'shot' ? .5 : .12;
-    for (let i = 0; i < NC; i += (loud > .4 ? 1 : 3)) { const b0 = base[i], j = Math.max(0, Math.sin(t * (6 + (i % 7)) + i)) * .35 * loud * ((i % 5) / 4 + .2); M4.makeTranslation(b0.x, b0.y + j, b0.z); body.setMatrixAt(i, M4); M4.makeTranslation(b0.x, b0.y + .55 + j, b0.z); head.setMatrixAt(i, M4) }
-    body.instanceMatrix.needsUpdate = true; head.instanceMatrix.needsUpdate = true;
+    if (!opt.lite || (CR = (CR + 1) % 3) === 0) { for (let i = 0; i < NC; i += (loud > .4 ? 1 : 3)) { const b0 = base[i], j = Math.max(0, Math.sin(t * (6 + (i % 7)) + i)) * .35 * loud * ((i % 5) / 4 + .2); M4.makeTranslation(b0.x, b0.y + j, b0.z); body.setMatrixAt(i, M4); M4.makeTranslation(b0.x, b0.y + .55 + j, b0.z); head.setMatrixAt(i, M4) }
+    body.instanceMatrix.needsUpdate = true; head.instanceMatrix.needsUpdate = true; }
     // camera: broadcast view; behind the goal for shots and goals
     if (G.phase === 'shot' && G.attack || (G.phase === 'goal' && t < G.until - 2.6)) { const gx = oppGoalX(G.attack ? G.attack.t : G.cel.t), s = Math.sign(gx); camPos.lerp(V3.set(gx + s * 14, 7.5, bz * .3 + 13 * -s), Math.min(1, dt * 2.5)); camLook.lerp(V3.set(B.x, 1, B.z), Math.min(1, dt * 5)) }
+    else if (ME) { const fx = B.owner === ME || G.phase !== 'play' ? bx : (ME.x * .6 + bx * .4), fz = B.owner === ME || G.phase !== 'play' ? bz : (ME.z * .6 + bz * .4); camPos.lerp(V3.set(fx - ME.dir * 4, 13, fz + 24), Math.min(1, dt * 2)); camLook.lerp(V3.set(fx + ME.dir * 3, 0, fz - 1), Math.min(1, dt * 3)) }
     else { camPos.lerp(V3.set(clamp(bx * .8, -40, 40), 24, 54 + Math.abs(bz) * .1), Math.min(1, dt * 1.6)); camLook.lerp(V3.set(clamp(bx * .9, -45, 45), 0, bz * .35 - 1), Math.min(1, dt * 2.2)) }
     cam.position.copy(camPos); cam.lookAt(camLook);
   }
-  let raf = 0, alive = true;
+  let raf = 0, alive = true, FR = 0, CR = 0;
   function frame() {
     if (!alive) return; raf = requestAnimationFrame(frame);
+    if (opt.lite && (FR = (FR + 1) % 2)) return;                               // phones: 30 fps is enough
+    if (document.hidden) { T0 = performance.now(); return }
     const n = performance.now(), dt = Math.min(.1, (n - T0) / 1000); T0 = n; const sdt = dt * G.ts; simT += sdt;
     step(sdt); R.render(scene, cam);
   }
+  // the student's own player: a ring under the feet and his name above
+  let ME = null, meRing = null, meTag = null, meT = -99;
+  if (opt.me) {
+    ME = P.find(p => p.t === opt.me.t && p.role === 'fw');
+    meRing = new T3.Mesh(new T3.RingGeometry(.75, 1, 32), new T3.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: .95, side: T3.DoubleSide, depthWrite: false })); meRing.rotation.x = -Math.PI / 2; scene.add(meRing);
+    const tg = cnv(512, 128, (x, w, h) => { x.fillStyle = 'rgba(20,26,51,.85)'; x.beginPath(); x.roundRect ? x.roundRect(8, 18, w - 16, h - 36, 40) : x.rect(8, 18, w - 16, h - 36); x.fill(); x.fillStyle = '#ffd23f'; x.font = "800 58px 'Baloo Bhaijaan 2', sans-serif"; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('⭐ ' + (opt.me.name || 'أنت'), w / 2, h / 2 + 4) });
+    meTag = new T3.Sprite(new T3.SpriteMaterial({ map: tg, depthTest: false })); meTag.scale.set(4.2, 1.05, 1); scene.add(meTag);
+  }
+  const stepBase = step;
+  step = dt => { stepBase(dt); if (ME) { meRing.position.set(ME.x, .03, ME.z); meRing.scale.setScalar(1 + Math.sin(simT * 5) * .08); meTag.position.set(ME.x, 2.9, ME.z) } };
   kickoff('r'); frame();
   return {
-    answer(t, name) { G.last[t] = name; G.push[t] = 2; setTimeout(() => G.push[t] = Math.max(0, G.push[t] - 1), 2500); setTimeout(() => G.push[t] = 0, 5000);
+    answer(t, name, mine) { if (mine && ME) { meT = now(); G.last[t] = name; G.push[t] = 2; setTimeout(() => G.push[t] = 0, 4000); if (G.phase === 'play' && B.owner !== ME) { B.fl = null; giveTo(ME); G.next = now() + 1.1 } return }
+      G.last[t] = name; G.push[t] = 2; setTimeout(() => G.push[t] = Math.max(0, G.push[t] - 1), 2500); setTimeout(() => G.push[t] = 0, 5000);
       if (G.phase === 'play' && (!B.owner || B.owner.t !== t) && !B.fl) { const p = near(t, B.x, B.z); if (p && Math.hypot(p.x - B.x, p.z - B.z) < 14) { giveTo(p); G.next = now() + .9; footCom(`${name} يفتك الكرة لـ${TEAMS[t].n}!`) } else footCom(`${TEAMS[t].n} يضغط بقوة…`) } },
-    setGoals(gl) { ['r', 'b'].forEach(t => { if (gl[t] > G.want[t]) { G.want[t] = gl[t]; G.scorer[t] = G.last[t]; if (G.phase === 'play' && (!B.owner || B.owner.t !== t)) { const p = P.filter(q => q.t === t && q.role === 'fw').sort((a, b) => Math.abs(oppGoalX(t) - a.x) - Math.abs(oppGoalX(t) - b.x))[0]; if (p) { B.fl = null; giveTo(p); G.next = now() + .8 } } } }) },
+    lose() { if (ME && B.owner === ME && G.phase === 'play') { const p = near(ME.t === 'r' ? 'b' : 'r', ME.x, ME.z); if (p) { B.owner = p; G.next = now() + 1; sfxKick() } } },
+    setGoals(gl) { ['r', 'b'].forEach(t => { if (gl[t] > G.want[t]) { G.want[t] = gl[t]; G.scorer[t] = G.last[t]; if (ME && ME.t === t && now() - meT < 6 && G.phase === 'play') { if (B.owner !== ME) { B.fl = null; giveTo(ME) } G.next = now() + .5 } else if (G.phase === 'play' && (!B.owner || B.owner.t !== t)) { const p = P.filter(q => q.t === t && q.role === 'fw').sort((a, b) => Math.abs(oppGoalX(t) - a.x) - Math.abs(oppGoalX(t) - b.x))[0]; if (p) { B.fl = null; giveTo(p); G.next = now() + .8 } } } }) },
     clock(m) { G.minute = m; const c = host.querySelector('#fbCk'); if (c) c.textContent = m + "'" },
     done: () => G.phase === 'end',
     final(w, gl) { if (G.phase === 'end') return; if ((G.want.r > G.shown.r || G.want.b > G.shown.b) && !G.hold) { G.hold = performance.now(); } if (G.hold && performance.now() - G.hold < 8000 && (G.want.r > G.shown.r || G.want.b > G.shown.b)) return; G.shown = { ...gl }; scoreBug(true); G.phase = 'end'; G.end = w; G.ts = 1; B.owner = null; B.fl = null; FX.whistle(.6); setTimeout(() => FX.whistle(.6), 700); setTimeout(() => FX.whistle(1), 1400);
@@ -334,9 +353,22 @@ function footEngine(host, sq) {
     stop() { alive = false; cancelAnimationFrame(raf); ro.disconnect(); try { crowd && crowd.s.stop() } catch (e) {} scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { m.map && m.map.dispose(); m.dispose() }) }); R.dispose(); R.domElement.remove() },
   };
 }
-/* the student */
+/* the student: his own live match, his player follows his answers */
+function footStopS() { if (FB.s) { try { FB.s.stop() } catch (e) {} } FB.s = null; FB.sid = null; FB.sseen = null }
+function footMount(el, sq) {
+  const slot = el.querySelector('.fbslot'), tm = (sq.team || {})[S.sid]; if (!slot || !tm) return;
+  if (!FB.sh) { FB.sh = document.createElement('div'); FB.sh.className = 'fbstu' }
+  slot.appendChild(FB.sh);
+  if (FB.sid !== sq.id) { footStopS(); FB.sid = sq.id; loadThree().then(() => { if (FB.sid !== sq.id || FB.s) return; try { FB.s = footEngine(FB.sh, sq, { lite: true, me: { t: tm, name: S.name || '' } }); footStuSync(sq) } catch (e) { console.error(e) } }).catch(() => {}) }
+}
+const footSlot = sq => sq.vis === 'foot' && (sq.team || {})[S.sid] ? '<div class="fbslot"></div>' : '';
+function footStuSync(sq) {
+  if (!FB.s || FB.sid !== sq.id) return; const team = sq.team || {}, seen = FB.sseen; FB.sseen = new Set();
+  for (const [sid, m] of Object.entries(RACE.a || {})) for (const [j, v] of Object.entries(m || {})) if (/^\d+$/.test(j) && v) { const k = sid + ':' + j; FB.sseen.add(k); if (seen && !seen.has(k) && v.ok && team[sid] && sid !== S.sid && sq.st !== 'end') FB.s.answer(team[sid], '', false) }
+  const gl = footGoals(sq, tugState(sq, RACE.a)); FB.s.setGoals(gl); if (sq.st === 'end') FB.s.final(sq.win || 'd', gl);
+}
 function footTop(sq) {
-  const tm = (sq.team || {})[S.sid], st = tugState(sq, RACE.a), g = footGoals(sq, st); footGoalPop(sq, g, tm);
+  const tm = (sq.team || {})[S.sid], st = tugState(sq, RACE.a), g = footGoals(sq, st); if (!FB.s) footGoalPop(sq, g, tm); footStuSync(sq);
   return `<span class="pill2 tgp ${tm || ''}">${tm ? TEAMS[tm].e + ' <span class="rgn">' + TEAMS[tm].n + '</span>' : '⏳'}</span><span class="fbsb"><i class="r">${g.r}</i><i class="b">${g.b}</i></span><span class="tgm fbm" title="الكرة"><b style="left:${50 + st.off * 42}%">⚽</b></span>`;
 }
 function footGoalPop(sq, g, tm) {
@@ -379,4 +411,12 @@ def apply(s, rep):
     s = rep(s, "el.classList.toggle('tg-r', tm === 'r'); el.classList.toggle('tg-b', tm === 'b') }", "el.classList.toggle('tg-r', tm === 'r'); el.classList.toggle('tg-b', tm === 'b'); el.classList.toggle('fbs', sq.vis === 'foot') }")
     s = rep(s, "  d.innerHTML = v.ok ? `✓ صح!<small>", "  const fbv = RACE.sq && RACE.sq.vis === 'foot'; if (fbv && v.ok) { try { SFX.tone(95, 0, .09, .22, 'sine') } catch (e) {} }\n  d.innerHTML = v.ok ? `${fbv ? '⚽ تمريرة ناجحة!' : '✓ صح!'}<small>")
     s = rep(s, "${v.c ? '✗ خطأ' : '⏰ انتهى الوقت'}", "${v.c ? (RACE.sq && RACE.sq.vis === 'foot' ? '❌ ضاعت الكرة' : '✗ خطأ') : '⏰ انتهى الوقت'}")
+    s = rep(s, "  el.dataset.k = key; clearInterval(RACE.tick);\n", "  el.dataset.k = key; clearInterval(RACE.tick); if (sq.vis === 'foot') queueMicrotask(() => footMount(el, sq));\n")
+    s = rep(s, "  if (!sq || ROLE !== 's') { el.hidden = true; el.dataset.k = ''; clearInterval(RACE.tick); return }", "  if (!sq || ROLE !== 's') { el.hidden = true; el.dataset.k = ''; clearInterval(RACE.tick); footStopS(); return }")
+    s = rep(s, "<p><b>🎮 اختر طريقة اللعب</b></p>${rgCards()}", "${sq.vis === 'foot' ? '' : `<p><b>🎮 اختر طريقة اللعب</b></p>${rgCards()}`}")
+    s = rep(s, "  if (RG.gid !== 'classic' && GMG[RG.gid]) return rgQuestion(", "  if (RG.gid !== 'classic' && GMG[RG.gid] && sq.vis !== 'foot') return rgQuestion(")
+    s = rep(s, "${mine.go && i < n && sq.st !== 'end' ? `<button type=\"button\" class=\"pill2 rgsw\"", "${mine.go && i < n && sq.st !== 'end' && sq.vis !== 'foot' ? `<button type=\"button\" class=\"pill2 rgsw\"")
+    s = rep(s, "  el.innerHTML = top + `<div class=\"tbar\"><i></i></div><div class=\"rqimg\">", "  el.innerHTML = top + footSlot(sq) + `<div class=\"tbar\"><i></i></div><div class=\"rqimg\">")
+    s = rep(s, "    el.innerHTML = top + `<div class=\"center\">${sq.mode === 'tug' && key === 'end'", "    el.innerHTML = top + footSlot(sq) + `<div class=\"center\">${sq.mode === 'tug' && key === 'end'")
+    s = rep(s, "  el.appendChild(d); RACE.fb = true; FX.react(v, el);", "  el.appendChild(d); RACE.fb = true; FX.react(v, el);\n  if (fbv && FB.s) { const tm = (RACE.sq.team || {})[S.sid]; v.ok ? FB.s.answer(tm, S.name || '', true) : FB.s.lose() }")
     return s
