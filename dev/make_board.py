@@ -32,6 +32,9 @@ s = f'''<title>{T}</title>
 <meta name="application-name" content="BoardPlus">
 <meta name="apple-mobile-web-app-title" content="BoardPlus">
 <meta name="theme-color" content="#2f5bd3">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
 ''' + s[head_end:]
 
 # ---------------- scripts ----------------
@@ -461,6 +464,8 @@ import feat_tugpro
 s = feat_tugpro.apply(s, _r1)
 import feat_foot
 s = feat_foot.apply(s, _r1)
+import feat_pwa
+s = feat_pwa.apply(s, _r1)
 
 # sanity: no leftovers
 for bad in ['__AVATAR__', 'ADMIN_HASH', 'ADMIN_EMAIL', 'emailOf(', 'createUser', 'AVATAR_SRC', 'quizragab.html', "'teacher/q"]:
