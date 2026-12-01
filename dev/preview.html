@@ -1182,7 +1182,8 @@ html[lang="en"] .sc.guest .nm::after{content:"Guest"}
 .tg-move::before{content:"";position:absolute;left:3%;right:3%;top:calc(44% + 38px);height:10px;border-radius:50%;background:rgba(0,0,0,.14);filter:blur(3px)}
 .tg-team.heave .tp .bd{animation:tgHeave .45s ease-out,tgStrain .5s ease-in-out .45s infinite alternate}
 .tg-team.b .tp text{transform:scaleX(-1);transform-box:fill-box;transform-origin:center}
-.tg-team .tp image{filter:drop-shadow(0 2px 1px rgba(0,0,0,.2))}
+.tg-team .tp{width:clamp(72px,9.4vw,136px);margin:0 -16px}
+.tg-team{translate:0 -50%}
 .tg-team .tp .sw{opacity:0}
 .tg-team.heave .tp .sw{animation:tgSweat .75s ease-out}
 @keyframes tgSweat{0%{opacity:1;transform:none}100%{opacity:0;transform:translate(-8px,12px)}}
@@ -4960,31 +4961,49 @@ setInterval(() => {
 
 /* ======================= tug of war: cartoon players ======================= */
 function tgPerson(c, i) {
-  // a real-looking avatar head (DiceBear «avataaars», free licence) on a drawn body; the drawn head shows if offline
-  const SK = ['edb98a', 'd08b5b', 'ae5d29', 'ffdbb4', '614335'], sk = '#' + SK[i % 5], hair = ['#2b1a10', '#4a2c17', '#151515', '#6b3e1e', '#2b1a10'][i % 5];
-  const team = c === '#e63946' ? 'r' : 'b', dk = team === 'r' ? '#9d1c26' : '#173f8f', shoe = ['#1d1d2b', '#3a3a4f', '#22223a'][i % 3];
-  const tops = ['shortFlat', 'shortWaved', 'theCaesar', 'shortCurly', 'sides', 'shortRound', 'frizzle', 'theCaesarAndSidePart'];
-  const url = `https://api.dicebear.com/9.x/avataaars/svg?seed=${team}${i}x&top=${tops[(i * 3 + (team === 'r' ? 0 : 1)) % tops.length]}&skinColor=${SK[i % 5]}&mouth=${i % 2 ? 'screamOpen' : 'grimace'}&eyebrows=angryNatural&eyes=${i % 3 ? 'squint' : 'default'}&clothing=shirtCrewNeck&clothesColor=${c.slice(1)}&accessoriesProbability=0&facialHairProbability=0&hairColor=${['2c1b18', '4a312c', '724133', '2c1b18', 'a55728'][i % 5]}`;
-  const g = 'tgj' + team;
-  return `<svg class="tp" viewBox="0 0 80 120"><defs><clipPath id="tgh"><circle cx="40" cy="21" r="21"/></clipPath>
-      <linearGradient id="${g}" x1="0" x2="1"><stop offset="0" stop-color="${c}"/><stop offset="1" stop-color="${dk}"/></linearGradient>
-      <linearGradient id="tgsk${i}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${sk}"/><stop offset="1" stop-color="${sk}" stop-opacity=".82"/></linearGradient></defs>
-    <ellipse cx="40" cy="116" rx="27" ry="4.5" fill="rgba(0,0,0,.22)"/><g class="bd">
-    <path d="M36 84 L26 106" stroke="${sk}" stroke-width="7.5" stroke-linecap="round"/><path d="M45 84 L58 105" stroke="${sk}" stroke-width="7.5" stroke-linecap="round"/>
-    <path d="M26 105 L24.5 110" stroke="#fff" stroke-width="7.5" stroke-linecap="round"/><path d="M58 104 L60.5 109" stroke="#fff" stroke-width="7.5" stroke-linecap="round"/>
-    <path d="M13 114 Q13 106.5 22 106.5 L28 107.5 Q31.5 110 30.5 114 Z" fill="${shoe}"/><path d="M13 114 H30.5" stroke="#fff" stroke-width="2.2"/>
-    <path d="M55 113 Q55 105.5 63 105.5 L70 106.5 Q73.5 109 72.5 113 Z" fill="${shoe}"/><path d="M55 113 H72.5" stroke="#fff" stroke-width="2.2"/>
-    <path d="M28 74 h25 v10 q0 4 -4 4 h-17 q-4 0 -4 -4z" fill="${dk}"/>
-    <path d="M26 46 q0 -8 9 -8 h11 q9 0 9 8 v26 q0 5 -5 5 h-19 q-5 0 -5 -5z" fill="url(#${g})"/>
-    <path d="M28 62 h25" stroke="#fff" stroke-width="3" opacity=".35"/>
-    <text x="34" y="59" font-size="12" font-weight="900" fill="#fff" text-anchor="middle" font-family="Baloo Bhaijaan 2,sans-serif">${i + 1}</text>
-    <path d="M45 47 Q60 53 75 63" stroke="${sk}" stroke-width="7" stroke-linecap="round" fill="none"/><path d="M42 53 Q59 60 75 70" stroke="${sk}" stroke-width="7" stroke-linecap="round" fill="none"/>
-    <path d="M45 47 Q60 53 75 63" stroke="rgba(0,0,0,.12)" stroke-width="2" stroke-linecap="round" fill="none" transform="translate(0 2.5)"/>
-    <circle cx="45" cy="46.5" r="6" fill="${c}"/><circle cx="41.5" cy="53" r="6" fill="${c}"/>
-    <circle cx="76" cy="63.5" r="4.8" fill="${sk}" stroke="rgba(0,0,0,.2)" stroke-width="1.2"/><circle cx="76" cy="70" r="4.8" fill="${sk}" stroke="rgba(0,0,0,.2)" stroke-width="1.2"/>
-    <g class="fbh" style="display:none"><circle cx="40" cy="23" r="15" fill="${sk}"/><path d="M25 21 Q27 7 41 7 Q55 8 55 20 Q48 13 35 16 Z" fill="${hair}"/><ellipse cx="48" cy="23" rx="3" ry="3.5" fill="#fff"/><circle cx="49" cy="23.5" r="1.8" fill="#1d1d2b"/></g>
-    <image href="${url}" x="10.6" y="-3.15" width="58.8" height="58.8" clip-path="url(#tgh)" onerror="this.previousElementSibling.style.display='';this.remove()"/>
-    <path class="sw" d="M20 8 q-3 4 0 6 q3 -2 0 -6z" fill="#8fd3ff"/></g></svg>`;
+  // an original sports character drawn in an animated-series style: outlines, two-tone shading, real proportions
+  const SK = [['#e9b48a', '#c98f66'], ['#c98a5e', '#a56a43'], ['#9b6540', '#7a4c2e'], ['#f3c9a3', '#d6a37d'], ['#70452a', '#56331d']][i % 5];
+  const HR = ['#20140e', '#3b2416', '#111', '#5a3418', '#20140e'][i % 5];
+  const team = c === '#e63946' ? 'r' : 'b', dk = team === 'r' ? '#a3202c' : '#1d4fae', pants = team === 'r' ? '#3a2a2a' : '#26304a', ol = '#2a1a12';
+  const hair = [
+    `<path d="M33 19 Q33 9 42 9 Q51 9 52 17 L50 15 L48 18 L45 14 L42 18 L39 14 L36 18 Z" fill="${HR}" stroke="${ol}" stroke-width="1"/>`,
+    `<path d="M33 20 Q31 8 43 8 Q53 8 52 18 Q48 12 41 13 Q36 14 33 20 Z" fill="${HR}" stroke="${ol}" stroke-width="1"/><path d="M41 13 Q46 11 50 14" stroke="#fff" stroke-opacity=".25" stroke-width="1.2" fill="none"/>`,
+    `<path d="M33 19 Q32 10 38 9 Q40 6 44 8 Q48 6 50 10 Q54 12 52 18 Q47 13 40 14 Q36 15 33 19Z" fill="${HR}" stroke="${ol}" stroke-width="1"/><circle cx="38" cy="10" r="2" fill="${HR}"/><circle cx="46" cy="8.5" r="2" fill="${HR}"/>`
+  ][i % 3];
+  return `<svg class="tp" viewBox="0 0 80 120"><ellipse cx="42" cy="114" rx="28" ry="4.5" fill="rgba(0,0,0,.22)"/><g class="bd" stroke-linejoin="round" stroke-linecap="round">
+    <!-- back leg -->
+    <path d="M36 70 L28 88 L22 105" stroke="${ol}" stroke-width="9.6" fill="none"/><path d="M36 70 L28 88 L22 105" stroke="${pants}" stroke-width="7.6" fill="none"/>
+    <path d="M14.5 111 Q14 104 21 103.5 L26 104 Q29 107 28.5 111 Z" fill="#f4f4f4" stroke="${ol}" stroke-width="1.1"/><path d="M14.5 111 H28.5" stroke="${dk}" stroke-width="2"/>
+    <!-- front leg (bracing) -->
+    <path d="M45 70 L57 85 L62 104" stroke="${ol}" stroke-width="10" fill="none"/><path d="M45 70 L57 85 L62 104" stroke="${pants}" stroke-width="8" fill="none"/>
+    <path d="M52 80 L57 85 L60 95" stroke="#fff" stroke-opacity=".12" stroke-width="2.4" fill="none"/>
+    <path d="M56 111 Q56 103.5 63 103 L69 103.5 Q72.5 106.5 72 111 Z" fill="#f4f4f4" stroke="${ol}" stroke-width="1.1"/><path d="M56 111 H72" stroke="${dk}" stroke-width="2"/>
+    <!-- back arm -->
+    <path d="M40 43 L57 56 L73 69" stroke="${ol}" stroke-width="7.2" fill="none"/><path d="M40 43 L57 56 L73 69" stroke="${SK[1]}" stroke-width="5.4" fill="none"/><path d="M39.5 43 L46 48" stroke="${ol}" stroke-width="9"/><path d="M39.5 43 L46 48" stroke="${dk}" stroke-width="7"/>
+    <!-- torso -->
+    <path d="M34 39 Q42 34 51 38 L53 55 Q52 66 49 72 L35 72 Q32 62 33 50 Z" fill="${c}" stroke="${ol}" stroke-width="1.2"/>
+    <path d="M34 39 Q37 37 40 36.5 Q38 52 39 72 L35 72 Q32 62 33 50 Z" fill="${dk}" opacity=".55"/>
+    <path d="M38 37 Q42.5 41 47.5 37" fill="none" stroke="#fff" stroke-width="1.8" opacity=".9"/>
+    <path d="M34.5 66 L50.5 66" stroke="#fff" stroke-width="3" opacity=".85"/><path d="M34.5 66 L50.5 66" stroke="${ol}" stroke-width=".8" opacity=".5" transform="translate(0 1.8)"/>
+    <text x="45" y="58" font-size="9.5" font-weight="900" fill="#fff" text-anchor="middle" font-family="Baloo Bhaijaan 2,sans-serif">${i + 1}</text>
+    <!-- neck + head -->
+    <g transform="translate(42 33) scale(1.14) translate(-42 -33)">
+    <path d="M39 31 L40 37 L45 37 L45.5 31" fill="${SK[1]}" stroke="${ol}" stroke-width="1"/>
+    <path d="M33.5 21 Q33 12 42 11.5 Q51 11.5 51.5 20 Q52 26 49.5 30 Q46.5 33.5 42 33 Q37 32.5 35 28.5 Q33.5 25 33.5 21 Z" fill="${SK[0]}" stroke="${ol}" stroke-width="1.2"/>
+    <path d="M35 28.5 Q37 32.5 42 33 Q38 30 37.5 24 Q35.5 25 35 28.5Z" fill="${SK[1]}" opacity=".7"/>
+    <ellipse cx="35.5" cy="23.5" rx="2.2" ry="3" fill="${SK[1]}" stroke="${ol}" stroke-width=".9"/>
+    ${hair}
+    <path d="M43.5 18.2 L50 19.6" stroke="${ol}" stroke-width="1.9"/>
+    <path d="M45 21.6 Q47.5 20.6 50 21.8 Q47.6 23.6 45 21.6Z" fill="#fff" stroke="${ol}" stroke-width=".8"/><circle cx="48.2" cy="21.9" r="1.05" fill="#24150e"/>
+    <path d="M51.3 22 Q53.2 25 51.4 26" fill="none" stroke="${ol}" stroke-width="1"/>
+    <g class="mo"><path d="M45.5 28.6 Q48.5 27.8 51 28.4 Q50.6 30.6 48 30.7 Q46 30.6 45.5 28.6Z" fill="#fff" stroke="${ol}" stroke-width=".9"/><path d="M46 29.5 H50.6" stroke="${ol}" stroke-width=".5"/></g>
+    </g>
+    <!-- front arm -->
+    <path d="M44 41 L59 50 L73 62" stroke="${ol}" stroke-width="7.6" fill="none"/><path d="M44 41 L59 50 L73 62" stroke="${SK[0]}" stroke-width="5.8" fill="none"/>
+    <path d="M43 40.5 L50.5 45.2" stroke="${ol}" stroke-width="9.4"/><path d="M43 40.5 L50.5 45.2" stroke="${c}" stroke-width="7.4"/>
+    <path d="M66 56 L70 59.5" stroke="${ol}" stroke-width="6.8"/><path d="M66 56 L70 59.5" stroke="${dk}" stroke-width="5"/>
+    <circle cx="75" cy="63.5" r="3.9" fill="${SK[0]}" stroke="${ol}" stroke-width="1.1"/><circle cx="75" cy="70" r="3.9" fill="${SK[1]}" stroke="${ol}" stroke-width="1.1"/>
+    <path class="sw" d="M31 12 q-2.5 3.5 0 5 q2.5 -1.5 0 -5z" fill="#8fd3ff" stroke="${ol}" stroke-width=".5"/></g></svg>`;
 }
 
 /* ======================= STUDENT ======================= */
