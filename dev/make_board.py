@@ -474,6 +474,8 @@ import feat_optxt
 s = feat_optxt.apply(s, _r1)
 import feat_footgoals
 s = feat_footgoals.apply(s, _r1)
+import feat_pickhand
+s = feat_pickhand.apply(s, _r1)
 import feat_autoupd
 s = feat_autoupd.apply(s, _r1)
 

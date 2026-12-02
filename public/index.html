@@ -4801,7 +4801,7 @@ function lzFlush() { clearTimeout(LZ2.ft); if (LZ2.buf.length && T.code) { DB.se
 
 /* ======================= who answers? groups, and sharing a solution ======================= */
 const PK = { used: null, code: null, timer: 0 };
-function pkOnline() { return [...T.st.entries()].filter(([, s]) => s && s.info && s.info.name && s.info.online).map(([sid, s]) => ({ sid, n: s.info.name })) }
+function pkOnline() { return [...T.st.entries()].filter(([, s]) => s && s.info && s.info.name && s.info.online && s.info.hand).map(([sid, s]) => ({ sid, n: s.info.name })) }
 function pkUsed() { if (PK.code !== T.code) { PK.code = T.code; try { PK.used = new Set(JSON.parse(ls.get('bp_pick_' + T.code) || '[]')) } catch (e) { PK.used = new Set() } } return PK.used }
 function pkSave() { try { ls.set('bp_pick_' + T.code, JSON.stringify([...PK.used])) } catch (e) {} }
 function pkClose() { clearInterval(PK.timer); document.querySelectorAll('.pk-ov').forEach(x => x.remove()) }
@@ -4813,9 +4813,9 @@ function pkShell(inner) {
 }
 function openPicker() {
   if (!T.code) return; const all = pkOnline();
-  if (!all.length) return toast('لا يوجد طلاب متصلون الآن', true);
+  if (!all.length) return toast('لا يوجد طالب رافع يده الآن ✋', true);
   const used = pkUsed(); let pool = all.filter(x => !used.has(x.sid)), round = false;
-  if (!pool.length) { used.clear(); pool = all; round = true }
+  if (!pool.length) pool = all;
   const win = pool[Math.floor(Math.random() * pool.length)];
   const ov = pkShell(`<h3>🎯 من يجيب؟</h3><div class="pk-reel"><div class="pk-name spin">…</div></div>
     <svg class="pk-line" viewBox="0 0 420 14" preserveAspectRatio="none"><path d="M4 9 C 120 2, 260 14, 416 5" fill="none" stroke="var(--hl,#ffd84d)" stroke-width="7" stroke-linecap="round"/></svg>
@@ -4830,7 +4830,7 @@ function openPicker() {
       SFX.chime(); if (typeof FX !== 'undefined') FX.cheer(.8, .16);
       used.add(win.sid); pkSave(); DB.set(`sessions/${T.code}/pick`, { sid: win.sid, t: DB.now() });
       const left = all.filter(x => !used.has(x.sid)).length;
-      ov.querySelector('.pk-left').textContent = left ? `بقي ${left} من ${all.length} لم يأتِ دورهم بعد` : 'جاء دور كل الطلاب المتصلين، الاختيار القادم يبدأ دورًا جديدًا';
+      ov.querySelector('.pk-left').textContent = `✋ الاختيار من ${all.length} ${all.length === 1 ? 'طالب رافع يده' : 'طلاب رافعين أيديهم'}`;
       const act = ov.querySelector('.pk-act'); act.hidden = false;
       act.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
         if (a === 'again') openPicker(); else if (a === 'open') { pkClose(); openFocus(win.sid) } else if (a === 'groups') openGroups() };
@@ -5151,8 +5151,10 @@ function footGoals(sq) {
     const A = L.r.slice(k * N, k * N + N), B = L.b.slice(k * N, k * N + N);
     if (!(A.length === N && B.length === N) && !(end && A.length && B.length)) break;   // a goal once both teams have ten more answers
     const av = { r: A.filter(x => x.ok).length / A.length, b: B.filter(x => x.ok).length / B.length };
-    if (Math.abs(av.r - av.b) < 1e-9) continue;
-    const w = av.r > av.b ? 'r' : 'b', ch = w === 'r' ? A : B, first = {};
+    const fin = X => X.length ? X[X.length - 1].at : Infinity;                    // equal share: the team that finished its ten first
+    const w = Math.abs(av.r - av.b) > 1e-9 ? (av.r > av.b ? 'r' : 'b') : fin(A) !== fin(B) ? (fin(A) < fin(B) ? 'r' : 'b') : null;
+    if (!w) continue;
+    const ch = w === 'r' ? A : B, first = {};
     for (const x of ch) if (x.ok && first[x.sid] == null) first[x.sid] = x.at;
     const c = Object.keys(first).sort((x, y) => (cnt[x] || 0) - (cnt[y] || 0) || first[x] - first[y] || (x < y ? -1 : 1))[0];
     out[w]++; if (c) { cnt[c] = (cnt[c] || 0) + 1; out.who[w].push(c) }
@@ -7093,7 +7095,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = 'b06b2f71ec';
+const BUILD = 'b938fb5f76';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();

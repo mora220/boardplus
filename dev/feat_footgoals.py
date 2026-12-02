@@ -1,6 +1,6 @@
 """Football goals: each team's answers are taken in the order they arrive, in groups of ten whatever the question.
 When both teams have a new group of ten (or the match ends and both have a partial group), the team with the higher
-share of right answers in that group scores; equal shares give no goal. The goal goes to a player who answered right
+share of right answers in that group scores; on equal shares the team that finished its ten first scores. The goal goes to a player who answered right
 in the group, taking turns: fewer goals first, then the quickest. Teacher and students compute the same thing from
 the same graded answers (server times), so they always show the same score."""
 
@@ -20,8 +20,10 @@ function footGoals(sq) {
     const A = L.r.slice(k * N, k * N + N), B = L.b.slice(k * N, k * N + N);
     if (!(A.length === N && B.length === N) && !(end && A.length && B.length)) break;   // a goal once both teams have ten more answers
     const av = { r: A.filter(x => x.ok).length / A.length, b: B.filter(x => x.ok).length / B.length };
-    if (Math.abs(av.r - av.b) < 1e-9) continue;
-    const w = av.r > av.b ? 'r' : 'b', ch = w === 'r' ? A : B, first = {};
+    const fin = X => X.length ? X[X.length - 1].at : Infinity;                    // equal share: the team that finished its ten first
+    const w = Math.abs(av.r - av.b) > 1e-9 ? (av.r > av.b ? 'r' : 'b') : fin(A) !== fin(B) ? (fin(A) < fin(B) ? 'r' : 'b') : null;
+    if (!w) continue;
+    const ch = w === 'r' ? A : B, first = {};
     for (const x of ch) if (x.ok && first[x.sid] == null) first[x.sid] = x.at;
     const c = Object.keys(first).sort((x, y) => (cnt[x] || 0) - (cnt[y] || 0) || first[x] - first[y] || (x < y ? -1 : 1))[0];
     out[w]++; if (c) { cnt[c] = (cnt[c] || 0) + 1; out.who[w].push(c) }
