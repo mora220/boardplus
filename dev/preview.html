@@ -5126,12 +5126,18 @@ function loadThree() {
   if (!FB.loading) FB.loading = new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'; s.onload = ok; s.onerror = () => { FB.loading = null; no(new Error('three')) }; document.head.appendChild(s) });
   return FB.loading;
 }
+FB.rn = new Map();
+function footNames() {                                                         // students learn the scorers' names from the roster
+  if (FB.rnF || !S.code) return; FB.rnF = DB.get(`sessions/${S.code}/roster`).then(r => { for (const [k, v] of Object.entries(r || {})) FB.rn.set(k, (v && v.name) || '') }).catch(() => {}).then(() => {
+    setTimeout(() => { FB.rnF = null }, 3000); const sq = RACE.sq; if (!sq || sq.vis !== 'foot') return; for (const [k] of Object.entries(sq.team || {})) if (!FB.rn.has(k)) FB.rn.set(k, '');
+    const g = footGoals(sq); if (g.wait) return; if (!FB.s) footGoalPop(sq, g, (sq.team || {})[S.sid]); footStuSync(sq) });
+}
 function footGoals(sq) {
   const team = sq.team || {}, n = sq.n || 0, a = RACE.a || {}, end = sq.st === 'end', mem = { r: [], b: [] }, cnt = {}, out = { r: 0, b: 0, who: { r: [], b: [] } };
   const live = sid => Object.entries(a[sid] || {}).some(([j, v]) => /^\d+$/.test(j) && v);
   for (const [sid, t] of Object.entries(team)) if (mem[t] && live(sid)) mem[t].push(sid);
-  for (let b0 = 0; b0 < n; b0 += 3) {
-    const qs = []; for (let j = b0; j < Math.min(n, b0 + 3); j++) qs.push(j);
+  for (let b0 = 0; b0 < n; b0 += 2) {
+    const qs = []; for (let j = b0; j < Math.min(n, b0 + 2); j++) qs.push(j);
     let done = true; const av = {};
     for (const t of ['r', 'b']) { let ok = 0; for (const sid of mem[t]) for (const j of qs) { const v = (a[sid] || {})[j]; if (!v) done = false; else if (v.ok) ok++ } av[t] = mem[t].length ? ok / mem[t].length : 0 }
     if (!done && !end) break;                                                    // rounds are decided in order
@@ -5141,7 +5147,8 @@ function footGoals(sq) {
     out[w]++; if (c) { cnt[c] = (cnt[c] || 0) + 1; out.who[w].push(c) }
   }
   let role = ''; try { role = ROLE } catch (e) {}
-  const nm = sid => !sid ? '' : role === 't' ? ((T.st.get(sid) || {}).info || {}).name || '' : sid === S.sid ? (S.name || 'أنت') : '';
+  const nm = sid => !sid ? '' : role === 't' ? ((T.st.get(sid) || {}).info || {}).name || '' : sid === S.sid ? (S.name || 'أنت') : FB.rn.get(sid) || '';
+  if (role === 's' && ['r', 'b'].some(t => out.who[t].some(sid => sid !== S.sid && !FB.rn.has(sid)))) { out.wait = true; footNames() }
   out.nm = { r: nm(out.who.r[out.who.r.length - 1]), b: nm(out.who.b[out.who.b.length - 1]) };
   out.me = { r: role === 's' && out.who.r[out.who.r.length - 1] === S.sid, b: role === 's' && out.who.b[out.who.b.length - 1] === S.sid };
   return out;
@@ -5458,24 +5465,24 @@ const footSlot = sq => sq.vis === 'foot' && (sq.team || {})[S.sid] ? '<div class
 function footStuSync(sq) {
   if (!FB.s || FB.sid !== sq.id) return; const team = sq.team || {}, seen = FB.sseen; FB.sseen = new Set();
   for (const [sid, m] of Object.entries(RACE.a || {})) for (const [j, v] of Object.entries(m || {})) if (/^\d+$/.test(j) && v) { const k = sid + ':' + j; FB.sseen.add(k); if (seen && !seen.has(k) && v.ok && team[sid] && sid !== S.sid && sq.st !== 'end') FB.s.answer(team[sid], '', false) }
-  const gl = footGoals(sq, tugState(sq, RACE.a)); FB.s.setGoals(gl); if (sq.st === 'end') FB.s.final(sq.win || 'd', gl);
+  const gl = footGoals(sq, tugState(sq, RACE.a)); if (gl.wait) return; FB.s.setGoals(gl); if (sq.st === 'end') FB.s.final(sq.win || 'd', gl);
 }
 function footTop(sq) {
-  const tm = (sq.team || {})[S.sid], st = tugState(sq, RACE.a), g = footGoals(sq, st); if (!FB.s) footGoalPop(sq, g, tm); footStuSync(sq);
+  const tm = (sq.team || {})[S.sid], st = tugState(sq, RACE.a), g = footGoals(sq, st); if (!FB.s && !g.wait) footGoalPop(sq, g, tm); footStuSync(sq);
   return `<span class="pill2 tgp ${tm || ''}">${tm ? TEAMS[tm].e + ' <span class="rgn">' + TEAMS[tm].n + '</span>' : '⏳'}</span><span class="fbsb"><i class="r">${g.r}</i><i class="b">${g.b}</i></span><span class="tgm fbm" title="الكرة"><b style="left:${50 + st.off * 42}%">⚽</b></span>`;
 }
 function footGoalPop(sq, g, tm) {
   const k = sq.id, prev = FB.sg && FB.sg.k === k ? FB.sg : null; FB.sg = { k, r: g.r, b: g.b }; if (!prev || sq.st === 'end') return;
   ['r', 'b'].forEach(t => { if (g[t] > prev[t]) setTimeout(() => {
     const el = raceEl('raceS'); if (!el || el.hidden) return; const mine = tm === t, d = document.createElement('div'); d.className = 'fbgoal ' + t;
-    d.innerHTML = `<b>⚽ هـدف!</b><small>${mine ? 'لفريقك! 🎉' : `لـ${TEAMS[t].n} ${TEAMS[t].e}`}</small><span>${TEAMS.r.e} ${g.r} - ${g.b} ${TEAMS.b.e}</span>`;
+    d.innerHTML = `<b>⚽ هـدف!</b><small>${mine ? 'لفريقك! 🎉' : `لـ${TEAMS[t].n} ${TEAMS[t].e}`}${g.nm && g.nm[t] ? ` · ${esc(g.nm[t])}` : ''}</small><span>${TEAMS.r.e} ${g.r} - ${g.b} ${TEAMS.b.e}</span>`;
     el.appendChild(d); setTimeout(() => d.remove(), 2600);
     if (mine) { try { FX.cheer(1.8, .3); confetti() } catch (e) {} } else { try { FX.aww() } catch (e) {} }
   }, 60) });
 }
 function footHello(sq) {
   const tm = (sq.team || {})[S.sid];
-  return `<div class="tghi"><h1>⚽ مباراة كرة قدم!</h1>${tm ? `<div class="tm ${tm}">أنت تلعب مع ${TEAMS[tm].n} ${TEAMS[tm].e}</div><p>كل إجابة صحيحة = هجمة لفريقك ⚽ وكل ٣ أسئلة: الفريق اللي متوسط إجاباته الصح أعلى يسجّل هدف!</p>` : '<div class="tm x">⏳ المعلم يوزّعك على فريق…</div>'}</div>`;
+  return `<div class="tghi"><h1>⚽ مباراة كرة قدم!</h1>${tm ? `<div class="tm ${tm}">أنت تلعب مع ${TEAMS[tm].n} ${TEAMS[tm].e}</div><p>كل إجابة صحيحة = هجمة لفريقك ⚽ وكل سؤالين: الفريق اللي متوسط إجاباته الصح أعلى يسجّل هدف!</p>` : '<div class="tm x">⏳ المعلم يوزّعك على فريق…</div>'}</div>`;
 }
 function footResult(sq) {
   const tm = (sq.team || {})[S.sid], w = sq.win; if (!w) return ''; const g = footGoals(sq, tugState(sq, RACE.a));
