@@ -42,7 +42,7 @@
         clearInterval(this.pi); this.pi = setInterval(() => { try { ws.send('ping') } catch (e) {} }, 25000);
         emitConn();
       };
-      ws.onmessage = e => this.msg(e.data);
+      ws.onmessage = e => { this.lastMsg = Date.now(); this.msg(e.data) };
       ws.onclose = e => {
         clearInterval(this.pi); this.open = false;
         if (e.code === 4403 || e.code === 4404) { this.dead = true; rooms.delete(this.name); this.pend.forEach(x => x.rej({ code: 'PERMISSION_DENIED', message: e.reason })); this.pend.clear(); emitConn(); return }
@@ -50,7 +50,12 @@
         emitConn(); this.retry();
       };
     }
-    retry() { setTimeout(() => this.connect(), this.back); this.back = Math.min(this.back * 2, 8000) }
+    retry() { clearTimeout(this.rt); this.rt = setTimeout(() => this.connect(), this.back); this.back = Math.min(this.back * 2, 8000) }
+    wake() {                                              // phone woke up / network back: reconnect now, and drop a silently dead socket
+      if (this.dead || this.idle) return;
+      if (this.open && this.ws && this.ws.readyState === 1) { const t0 = this.lastMsg || 0; try { this.ws.send('ping') } catch (e) {} clearTimeout(this.wk); this.wk = setTimeout(() => { if (this.open && (this.lastMsg || 0) === t0) { try { this.ws.close() } catch (e) {} } }, 4000); return }
+      if (!this.open && (!this.ws || this.ws.readyState > 1)) { clearTimeout(this.rt); this.back = 400; this.connect() }
+    }
     raw(m) { if (this.open) { try { this.ws.send(JSON.stringify(m)) } catch (e) {} } }
     msg(d) {
       if (d === 'pong') return;
@@ -102,6 +107,9 @@
     onDisconnect(p, v) { const k = split(p).join('/'); this.ods.set(k, v); this.raw({ o: 'od', p: k, v }) }
     cancelDisconnect(p) { const k = split(p).join('/'); this.ods.delete(k); this.raw({ o: 'odc', p: k }) }
   }
+  const wakeAll = () => rooms.forEach(r => r.wake());
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) wakeAll() });
+  addEventListener('online', wakeAll); addEventListener('pageshow', wakeAll);
   RT.room = name => { let r = rooms.get(name); if (!r || r.dead) { r = new Room(name); rooms.set(name, r) } return r };
   RT.get = async (room, p) => {
     const r = rooms.get(room); if (r && r.open && !r.dead) return r.get(p);

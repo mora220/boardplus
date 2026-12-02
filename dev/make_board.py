@@ -499,6 +499,8 @@ skel = '''<!doctype html>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 '''
 import hashlib, json
+_rv = hashlib.sha1((D.parent / 'public' / 'rt.js').read_bytes()).hexdigest()[:8]   # the realtime client is reloaded when it changes
+s = _r1(s, '<script src="rt.js"></script>', f'<script src="rt.js?v={_rv}"></script>')
 _v = hashlib.sha1(s.encode()).hexdigest()[:10]          # build id: changes whenever the page changes
 s = _r1(s, "const BUILD = '__BUILD__';", f"const BUILD = '{_v}';")
 (D.parent / 'public' / 'version.json').write_text(json.dumps({'v': _v}))

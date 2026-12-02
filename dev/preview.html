@@ -2496,7 +2496,7 @@ body{font-family:var(--f-body)}
 <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-app-compat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-auth-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="rt.js"></script>
+<script src="rt.js?v=94e240f3"></script>
 <script src="kid/gsap.min.js" defer></script>
 <script>
 /* ======================= language: Arabic / English ======================= */
@@ -3216,7 +3216,7 @@ function initTeacherUI() {
   $('#blurBtn').onclick = () => { const on = !document.body.classList.contains('blurthumbs'); setBlur(on); toast(on ? 'السبورات مخفية، افتح أي طالب لتشوف سبورته' : 'السبورات ظاهرة') };
   setBlur(ls.get('rb_blur') === '1');
   $('#demoBanner').hidden = DB.mode !== 'local';
-  if (DB.mode === 'cloud') DB.connected(ok => { if (!ok) setTimeout(() => { if ($('#tConn').classList.contains('bad')) toast('انقطع الاتصال بالسيرفر. نحاول نرجع تلقائيًا…', true) }, 6000) });
+  if (DB.mode === 'cloud') DB.connected(ok => { if (!ok) setTimeout(() => { if ($('#tConn').classList.contains('bad') && !document.hidden && Date.now() - (window.BP_VIS || 0) > 12000) toast('انقطع الاتصال بالسيرفر. نحاول نرجع تلقائيًا…', true) }, 12000) });
 }
 async function teacherStart() {
   ROLE = 't';
@@ -5558,6 +5558,8 @@ document.addEventListener('click', async e => {
   $('#endNew').hidden = false; show('ended');
 });
 
+window.BP_VIS = Date.now(); document.addEventListener('visibilitychange', () => { if (!document.hidden) window.BP_VIS = Date.now() });
+
 /* ======================= STUDENT ======================= */
 const S = { code: null, sid: null, meta: {}, tMap: new Map(), mine: new Map(), marks: new Map(), bg: { type: 'plain', img: null }, unsubs: [], board: null, tool: null, seen: false, ready: false };
 function initStudentUI() {
@@ -5860,7 +5862,7 @@ async function openTeachers() {
       $v('#aStats').innerHTML = tiles.map(([n, l]) => `<div class="atile"><b class="num">${n}</b><span>${l}</span></div>`).join('');
     };
     const rc = {}, rsub = {};                                                   // live classes: students online / joined
-    const follow = code => { if (rsub[code]) return; rsub[code] = DB.onValue(`sessions/${code}/roster`, x => { const r = Object.values(x || {}).filter(y => y && y.name); rc[code] = { on: r.filter(y => y.online).length, all: r.length }; draw() }); uns.push(rsub[code]) };
+    const follow = code => { if (rsub[code]) return; const poll = () => DB.get(`sessions/${code}/roster`).then(x => { const r = Object.values(x || {}).filter(y => y && y.name), n = { on: r.filter(y => y.online).length, all: r.length }; if (!rc[code] || rc[code].on !== n.on || rc[code].all !== n.all) { rc[code] = n; draw() } }).catch(() => {}); poll(); const iv = setInterval(poll, 15000); rsub[code] = 1; uns.push(() => clearInterval(iv)) };   // polled over plain requests: no extra live connections
     const draw = () => {
       drawStats();
       const rows = Object.entries(list).filter(([, t]) => t && t.name && (!q || (t.name + ' ' + (t.email || '')).toLowerCase().includes(q)))
@@ -7106,7 +7108,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = 'b9a435944b';
+const BUILD = 'aa2f076503';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
