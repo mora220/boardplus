@@ -1268,6 +1268,9 @@ html[lang="en"] .sc.guest .nm::after{content:"Guest"}
 .aem .row{display:flex;gap:8px}.aem .row .btn{flex:1}
 .aem .lnk{border:0;background:none;color:var(--accent);font:700 13px inherit;cursor:pointer;padding:2px;align-self:flex-start}
 .aem .ok{color:#14895a;font-weight:700;font-size:14px;margin:0}
+.race .ropt.tx{font-size:clamp(16px,2.6vw,24px);line-height:1.3;padding:8px 10px;overflow-wrap:anywhere}
+.rg-world.txt .gx-opt.rgl{font:800 clamp(14px,2.4vw,21px)/1.3 var(--f-body)}
+.rg-world.txt .gx-opt.rgl .val{flex:1}
 .selbox{position:absolute;z-index:3;border:2px dashed var(--red);background:rgba(224,36,47,.08);border-radius:4px;pointer-events:none}
 /* quiz */
 .qz{position:fixed;inset:0;z-index:30;background:var(--wall);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
@@ -3797,7 +3800,7 @@ async function startRace(only, mode) {
   await Promise.all([DB.set(b + '/sqa', null), DB.set(b + '/sqi', null), DB.set(b + '/sq', null)]);
   await DB.set(b + '/sqk', Object.fromEntries(src.map((q, i) => [i, q.ans])));
   await Promise.all(src.map((q, i) => DB.set(`${b}/sqi/${i}`, q.img)));
-  await DB.set(b + '/sq', { id: 'r' + uid(), st: 'run', n: src.length, at: DB.ts(), lim: src.map(q => clampLim(q.lim || QZ.lim)), kind: src.map(q => q.kind || 'mc'), title: setName(curSet()), mode: mode === 'foot' ? 'tug' : (mode || 'race'), vis: mode === 'foot' ? 'foot' : null, team: mode === 'tug' || mode === 'foot' ? tugSplit() : null });
+  await DB.set(b + '/sq', { id: 'r' + uid(), st: 'run', n: src.length, at: DB.ts(), lim: src.map(q => clampLim(q.lim || QZ.lim)), kind: src.map(q => q.kind || 'mc'), opts: src.map(q => (q.kind || 'mc') === 'mc' && q.src === 'ai' && Array.isArray(q.opts) && q.opts.length === 4 ? q.opts.map(o => String(o).slice(0, 140)) : 0), title: setName(curSet()), mode: mode === 'foot' ? 'tug' : (mode || 'race'), vis: mode === 'foot' ? 'foot' : null, team: mode === 'tug' || mode === 'foot' ? tugSplit() : null });
   closeBuilder(); RACE.open = true; drawRaceT();
 }
 async function endRace() {
@@ -3840,7 +3843,7 @@ function drawRaceT() {
 /* student side */
 async function raceImg(i) {
   if (RACE.imgs.has(i)) return RACE.imgs.get(i);
-  const p = DB.get(`sessions/${S.code}/sqi/${i}`).catch(() => null); RACE.imgs.set(i, p); const v = await p; if (!v) RACE.imgs.delete(i); return v;
+  const p = DB.get(`sessions/${S.code}/sqi/${i}`).catch(() => null).then(v => v && sqOpt(i) && ((RACE.sq.kind || [])[i] || 'mc') === 'mc' ? cropQ(v) : v); RACE.imgs.set(i, p); const v = await p; if (!v) RACE.imgs.delete(i); return v;
 }
 function drawRaceS() {
   const el = raceEl('raceS'), sq = RACE.sq;
@@ -3874,11 +3877,11 @@ function drawRaceS() {
   const kind = (sq.kind || [])[i] || 'mc', lim = +((sq.lim || [])[i]) || 30;
   if (RG.gid !== 'classic' && GMG[RG.gid] && sq.vis !== 'foot') return rgQuestion(el, top, i, kind, lim, key, n);
   el.innerHTML = top + footSlot(sq) + `<div class="tbar"><i></i></div><div class="rqimg"><img alt="سؤال ${i + 1}"></div>
-    <button type="button" class="rok" hidden></button><div class="ropts${kind === 'tf' ? ' two' : ''}">${KIND_OPTS(kind).map((c, j) => `<button class="ropt o${j}" data-c="${c}" disabled>${optLabel(c, kind)}</button>`).join('')}</div>`;
+    <button type="button" class="rok" hidden></button><div class="ropts${kind === 'tf' ? ' two' : ''}">${KIND_OPTS(kind).map((c, j) => `<button class="ropt o${j}${kind !== 'tf' && optLong(i) ? ' tx' : ''}" data-c="${c}" disabled>${esc(optText(c, kind, i))}</button>`).join('')}</div>`;
   const img = el.querySelector('img'), bar = el.querySelector('.tbar i'), btns = [...el.querySelectorAll('.ropt')];
-  let sent = false; const send = c => { if (sent) return; sent = true; clearInterval(RACE.tick); btns.forEach(b => b.disabled = true); RACE.wait = i; DB.set(`sessions/${S.code}/sqa/${S.sid}/${i}`, { c }).catch(() => { RACE.wait = null; el.dataset.k = ''; drawRaceS() }) };
+  let sent = false; const send = c => { if (sent) return; sent = true; clearInterval(RACE.tick); btns.forEach(b => b.disabled = true); RACE.wait = i; RACE.li = i; DB.set(`sessions/${S.code}/sqa/${S.sid}/${i}`, { c }).catch(() => { RACE.wait = null; el.dataset.k = ''; drawRaceS() }) };
   let pick = null; const ok = el.querySelector('.rok'), box = el.querySelector('.ropts');
-  const setPick = c => { pick = c; btns.forEach(b => b.classList.toggle('pick', b.dataset.c === c)); box.classList.toggle('picking', !!c); ok.hidden = !c; if (c) ok.innerHTML = `✓ تأكيد الإجابة <b>${optLabel(c, kind)}</b>` };
+  const setPick = c => { pick = c; btns.forEach(b => b.classList.toggle('pick', b.dataset.c === c)); box.classList.toggle('picking', !!c); ok.hidden = !c; if (c) ok.innerHTML = `✓ تأكيد الإجابة <b>${esc(optText(c, kind, i))}</b>` };
   btns.forEach(b => b.onclick = () => { if (sent) return; if (pick === b.dataset.c) { ok.hidden = true; return send(pick) } setPick(b.dataset.c); try { KSFX.tap() } catch (e) {} });
   ok.onclick = () => { if (pick && !sent) { ok.hidden = true; send(pick) } };
   raceImg(i).then(src => {
@@ -3891,7 +3894,7 @@ function raceFeedback(v) {
   const el = raceEl('raceS'), d = document.createElement('div');
   d.className = 'fb ' + (v.ok ? 'ok' : v.c ? 'no' : 'late');
   const fbv = RACE.sq && RACE.sq.vis === 'foot'; if (fbv && v.ok) { try { SFX.tone(95, 0, .09, .22, 'sine') } catch (e) {} }
-  d.innerHTML = v.ok ? `${fbv ? '⚽ تمريرة ناجحة!' : '✓ صح!'}<small>+${(v.pts || 0).toLocaleString()}${v.s > 1 ? ` · 🔥 ×${v.s}` : ''}</small>` : `${v.c ? (RACE.sq && RACE.sq.vis === 'foot' ? '❌ ضاعت الكرة' : '✗ خطأ') : '⏰ انتهى الوقت'}<small>الإجابة الصحيحة: ${optLabel(v.k, (RACE.sq.kind || [])[RACE.wait] || 'mc')}</small>`;
+  d.innerHTML = v.ok ? `${fbv ? '⚽ تمريرة ناجحة!' : '✓ صح!'}<small>+${(v.pts || 0).toLocaleString()}${v.s > 1 ? ` · 🔥 ×${v.s}` : ''}</small>` : `${v.c ? (RACE.sq && RACE.sq.vis === 'foot' ? '❌ ضاعت الكرة' : '✗ خطأ') : '⏰ انتهى الوقت'}<small>الإجابة الصحيحة: ${esc(optText(v.k, (RACE.sq.kind || [])[RACE.li] || 'mc', RACE.li))}</small>`;
   v.ok ? SFX.chime() : SFX.tone(220, 0, .35, .18, 'sawtooth');
   el.appendChild(d); RACE.fb = true; FX.react(v, el);
   if (fbv && FB.s) { const tm = (RACE.sq.team || {})[S.sid]; v.ok ? FB.s.answer(tm, S.name || '', true) : FB.s.lose() }
@@ -4479,9 +4482,9 @@ function raceT0(i) { const k = (RACE.sq && RACE.sq.id) + ':' + i; RACE.t0s = RAC
 function gmChoose(k) { if (RG.choose) RG.choose(k) }
 function rgQuestion(el, top, i, kind, lim, key, n) {
   const G = GMG[RG.gid], letters = KIND_OPTS(kind);
-  el.innerHTML = top + `<div class="tbar"><i></i></div><div class="rg-world g-${RG.gid}"><div class="gm-bg">${G.bg ? G.bg() : ''}</div><div class="rg-q"><img alt="سؤال ${i + 1}"></div><div class="gm-arena" id="rgArena"><div class="rg-wait">⏳</div></div></div>`;
+  el.innerHTML = top + `<div class="tbar"><i></i></div><div class="rg-world g-${RG.gid}${kind !== 'tf' && optLong(i) ? ' txt' : ''}"><div class="gm-bg">${G.bg ? G.bg() : ''}</div><div class="rg-q"><img alt="سؤال ${i + 1}"></div><div class="gm-arena" id="rgArena"><div class="rg-wait">⏳</div></div></div>`;
   const img = el.querySelector('.rg-q img'), bar = el.querySelector('.tbar i'), ar = el.querySelector('#rgArena');
-  const q = { o: letters.map(c => optLabel(c, kind)), a: -1 };
+  const q = { o: letters.map(c => esc(optText(c, kind, i))), a: -1 };
   const s = { gid: RG.gid, G, d: RG.d[RG.gid] || (RG.d[RG.gid] = {}), busy: false, ans: [], i: 0, qs: [q], gain: 0 };
   let sent = false;
   const choose = async k => {
@@ -4496,7 +4499,7 @@ function rgQuestion(el, top, i, kind, lim, key, n) {
     else { try { await G.resolve(ar, s, k, !!v.ok, q) } catch (e) { console.warn(e) } }
     ar.querySelectorAll('.gx-opt').forEach(b => { const j = +b.dataset.opt; b.classList.add(j === q.a ? 'ok' : j === k ? 'no' : 'dim') });
     const m = document.createElement('div'); m.className = 'rg-res ' + (v.ok ? 'ok' : 'no');
-    m.textContent = v.ok ? `✓ صح! +${(v.pts || 0).toLocaleString()}${v.s > 1 ? ` · 🔥 ×${v.s}` : ''}` : `الإجابة الصحيحة: ${optLabel(v.k, kind)}`;
+    m.textContent = v.ok ? `✓ صح! +${(v.pts || 0).toLocaleString()}${v.s > 1 ? ` · 🔥 ×${v.s}` : ''}` : `الإجابة الصحيحة: ${optText(v.k, kind, i)}`;
     el.querySelector('.rg-world').appendChild(m); FX.react(v, el.querySelector('.rg-world'));
     setTimeout(() => { RACE.fb = false; drawRaceS() }, v.ok ? 1500 : 1900);
   };
@@ -5488,7 +5491,7 @@ function pwaIOS() {
 }
 function pwaPill() {
   if ((!PWA.ev && !(IOS && !navigator.standalone)) || $('#pwaPill') || matchMedia('(display-mode: standalone)').matches) return;
-  let snooze = 0; try { snooze = +localStorage.getItem('bp_pwa_no') || 0 } catch (e) {} if (Date.now() - snooze < 7 * 864e5) return;
+  let snooze = 0; try { snooze = +localStorage.getItem('bp_pwa_no') || 0 } catch (e) {} if (Date.now() - snooze < 3 * 864e5) return;
   if ($('#home') && $('#home').hidden) return setTimeout(pwaPill, 4000);
   const d = document.createElement('div'); d.id = 'pwaPill'; d.className = 'pwa';
   d.innerHTML = `<img src="/icons/icon-192.png" alt=""><span>${EN ? 'Install BoardPlus on this device' : 'ثبّت BoardPlus على جهازك'}</span><button type="button" class="go">${EN ? 'Install' : 'تثبيت'}</button><button type="button" class="x" aria-label="${EN ? 'Not now' : 'ليس الآن'}">×</button>`;
@@ -5507,6 +5510,14 @@ function pwaPill() {
   const sync = () => document.body.classList.toggle('onhome', !!$('#home') && !$('#home').hidden);
   sync(); new MutationObserver(sync).observe($('#home'), { attributes: true, attributeFilter: ['hidden'] });
 })();
+
+/* ======================= answers as text (AI questions) ======================= */
+function sqOpt(i) { const o = RACE.sq && RACE.sq.opts && RACE.sq.opts[i]; const a = o && (Array.isArray(o) ? o : Object.values(o)); return a && a.length === 4 && a.every(x => typeof x === 'string' && x) ? a : null }
+const optLong = i => { const o = sqOpt(i); return !!o && o.some(x => x.length > 6) };
+function optText(c, kind, i) { const o = kind !== 'tf' && sqOpt(i); return o ? o['ABCD'.indexOf(c)] || optLabel(c, kind) : optLabel(c, kind) }
+function cropQ(src) {
+  return new Promise(res => { const im = new Image(); im.onload = () => { try { const c = document.createElement('canvas'), h = Math.round(im.height * .545); c.width = im.width; c.height = h; c.getContext('2d').drawImage(im, 0, 0, im.width, h, 0, 0, im.width, h); res(c.toDataURL('image/jpeg', .86)) } catch (e) { res(src) } }; im.onerror = () => res(src); im.src = src });
+}
 
 /* ======================= STUDENT ======================= */
 const S = { code: null, sid: null, meta: {}, tMap: new Map(), mine: new Map(), marks: new Map(), bg: { type: 'plain', img: null }, unsubs: [], board: null, tool: null, seen: false, ready: false };
