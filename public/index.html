@@ -173,7 +173,7 @@ body.tfull #teacher .stage{padding:56px 10px 8px}
 .joinmini b{font-family:var(--f-display);font-size:20px;letter-spacing:.1em;color:var(--ink);direction:ltr}
 #qzRun .top{padding-block:6px}
 body.blurthumbs .sc canvas{filter:blur(10px) saturate(.5);opacity:.85}
-body.blurthumbs .sc::after{content:"مخفية";position:absolute;top:34%;left:50%;transform:translate(-50%,-50%);background:var(--surface);color:var(--muted);font-size:11px;font-weight:700;padding:2px 9px;border-radius:99px;border:1px solid var(--line);pointer-events:none}
+body.blurthumbs .sc:has(canvas)::after{content:"مخفية";position:absolute;top:34%;left:50%;transform:translate(-50%,-50%);background:var(--surface);color:var(--muted);font-size:11px;font-weight:700;padding:2px 9px;border-radius:99px;border:1px solid var(--line);pointer-events:none}
 .tb{gap:2px;padding:4px;border-radius:12px}
 .tb .sep{margin:2px 3px}
 .tb .ico{width:19px;height:19px}
@@ -7095,7 +7095,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = 'b938fb5f76';
+const BUILD = '8bd6519573';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
