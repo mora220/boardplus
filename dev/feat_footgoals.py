@@ -1,8 +1,8 @@
-"""Football goals, new rule: the questions are played in rounds of two (a last odd question is a round alone). When every player of both teams has
-answered the round (or the match ends), each team's average of correct answers per player in that round is compared
-and the better team scores one goal; equal averages give no goal. The goal goes to a player of the scoring team who
-answered right in that round, taking turns: whoever has scored fewer goals goes first, then the quickest answer.
-Players who joined but never answered do not count, so they cannot hold a round up."""
+"""Football goals: each team's answers are taken in the order they arrive, in groups of ten whatever the question.
+When both teams have a new group of ten (or the match ends and both have a partial group), the team with the higher
+share of right answers in that group scores; equal shares give no goal. The goal goes to a player who answered right
+in the group, taking turns: fewer goals first, then the quickest. Teacher and students compute the same thing from
+the same graded answers (server times), so they always show the same score."""
 
 JS = r"""FB.rn = new Map();
 function footNames() {                                                         // students learn the scorers' names from the roster
@@ -11,17 +11,19 @@ function footNames() {                                                         /
     const g = footGoals(sq); if (g.wait) return; if (!FB.s) footGoalPop(sq, g, (sq.team || {})[S.sid]); footStuSync(sq) });
 }
 function footGoals(sq) {
-  const team = sq.team || {}, n = sq.n || 0, a = RACE.a || {}, end = sq.st === 'end', mem = { r: [], b: [] }, cnt = {}, out = { r: 0, b: 0, who: { r: [], b: [] } };
-  const live = sid => Object.entries(a[sid] || {}).some(([j, v]) => /^\d+$/.test(j) && v);
-  for (const [sid, t] of Object.entries(team)) if (mem[t] && live(sid)) mem[t].push(sid);
-  for (let b0 = 0; b0 < n; b0 += 2) {
-    const qs = []; for (let j = b0; j < Math.min(n, b0 + 2); j++) qs.push(j);
-    let done = true; const av = {};
-    for (const t of ['r', 'b']) { let ok = 0; for (const sid of mem[t]) for (const j of qs) { const v = (a[sid] || {})[j]; if (!v) done = false; else if (v.ok) ok++ } av[t] = mem[t].length ? ok / mem[t].length : 0 }
-    if (!done && !end) break;                                                    // rounds are decided in order
+  const team = sq.team || {}, a = RACE.a || {}, end = sq.st === 'end', cnt = {}, out = { r: 0, b: 0, who: { r: [], b: [] } };
+  const L = { r: [], b: [] };                                                    // each team's answers in the order they arrived
+  for (const [sid, m] of Object.entries(a)) { const t = team[sid]; if (!L[t]) continue; for (const [j, v] of Object.entries(m || {})) if (/^\d+$/.test(j) && v) L[t].push({ sid, j: +j, ok: !!v.ok, at: +v.at || 0 }) }
+  for (const t of ['r', 'b']) L[t].sort((x, y) => x.at - y.at || (x.sid < y.sid ? -1 : x.sid > y.sid ? 1 : x.j - y.j));
+  const N = 10;
+  for (let k = 0; ; k++) {
+    const A = L.r.slice(k * N, k * N + N), B = L.b.slice(k * N, k * N + N);
+    if (!(A.length === N && B.length === N) && !(end && A.length && B.length)) break;   // a goal once both teams have ten more answers
+    const av = { r: A.filter(x => x.ok).length / A.length, b: B.filter(x => x.ok).length / B.length };
     if (Math.abs(av.r - av.b) < 1e-9) continue;
-    const w = av.r > av.b ? 'r' : 'b', first = sid => Math.min(...qs.map(j => { const v = (a[sid] || {})[j]; return v && v.ok ? +v.at || 0 : Infinity }));
-    const c = mem[w].filter(sid => first(sid) < Infinity).sort((x, y) => (cnt[x] || 0) - (cnt[y] || 0) || first(x) - first(y) || (x < y ? -1 : 1))[0];
+    const w = av.r > av.b ? 'r' : 'b', ch = w === 'r' ? A : B, first = {};
+    for (const x of ch) if (x.ok && first[x.sid] == null) first[x.sid] = x.at;
+    const c = Object.keys(first).sort((x, y) => (cnt[x] || 0) - (cnt[y] || 0) || first[x] - first[y] || (x < y ? -1 : 1))[0];
     out[w]++; if (c) { cnt[c] = (cnt[c] || 0) + 1; out.who[w].push(c) }
   }
   let role = ''; try { role = ROLE } catch (e) {}
@@ -39,7 +41,7 @@ def apply(s, rep):
     s = rep(s, "if (gl[t] > G.want[t]) { G.want[t] = gl[t]; G.scorer[t] = G.last[t]; if (ME && ME.t === t && now() - meT < 6 && G.phase === 'play')",
             "if (gl[t] > G.want[t]) { G.want[t] = gl[t]; G.scorer[t] = (gl.nm && gl.nm[t]) || G.last[t]; if (ME && ME.t === t && (gl.me ? gl.me[t] : now() - meT < 6) && G.phase === 'play')")
     s = rep(s, "<p>كل إجابة صحيحة = هجمة لفريقك ⚽ وكل ما تجاوبوا صح أكثر تسجّلون أهداف!</p>",
-            "<p>كل إجابة صحيحة = هجمة لفريقك ⚽ وكل سؤالين: الفريق اللي متوسط إجاباته الصح أعلى يسجّل هدف!</p>")
+            "<p>كل إجابة صحيحة = هجمة لفريقك ⚽ وكل ١٠ إجابات من كل فريق: الفريق اللي نسبة إجاباته الصح أعلى يسجّل هدف!</p>")
     s = rep(s, "  const gl = footGoals(sq, tugState(sq, RACE.a)); FB.s.setGoals(gl);", "  const gl = footGoals(sq, tugState(sq, RACE.a)); if (gl.wait) return; FB.s.setGoals(gl);")
     s = rep(s, "g = footGoals(sq, st); if (!FB.s) footGoalPop(sq, g, tm);", "g = footGoals(sq, st); if (!FB.s && !g.wait) footGoalPop(sq, g, tm);")
     s = rep(s, "<small>${mine ? 'لفريقك! 🎉' : `لـ${TEAMS[t].n} ${TEAMS[t].e}`}</small>", "<small>${mine ? 'لفريقك! 🎉' : `لـ${TEAMS[t].n} ${TEAMS[t].e}`}${g.nm && g.nm[t] ? ` · ${esc(g.nm[t])}` : ''}</small>")
