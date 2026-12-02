@@ -482,6 +482,8 @@ import feat_endall
 s = feat_endall.apply(s, _r1)
 import feat_remember
 s = feat_remember.apply(s, _r1)
+import feat_livecount
+s = feat_livecount.apply(s, _r1)
 import feat_autoupd
 s = feat_autoupd.apply(s, _r1)
 
