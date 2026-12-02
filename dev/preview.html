@@ -3088,7 +3088,7 @@ async function signWith(kind, d, btn) {
     return;
   }
   btn.disabled = false;
-  ss.set('rb_admin', '1'); teacherStart();
+  ls.set('rb_admin', '1'); teacherStart();
 };
 
 $('#gSign').onclick = () => signWith('google', {}, $('#gSign'));
@@ -3191,7 +3191,7 @@ function initTeacherUI() {
   $('#tCls').onclick = () => openClasses();
   $('#tPick').onclick = openPicker; $('#tFeel').onclick = startFeel; $('#fShare').onclick = shareSolution;
   $('#tNew').onclick = async () => { if (T.watch) return toast('غير متاح وأنت داخل حصة معلم آخر'); if (await ask('بدء جلسة جديدة؟', 'سيتم إغلاق الجلسة الحالية وحذف سبورات الطلاب، وسيظهر كود جديد.', 'جلسة جديدة')) { const old = T.code; detach(); await DB.remove(`sessions/${old}`); attach(await createSession()); afterNewSession() } };
-  $('#tOut').onclick = () => { if (T.watch) { T.watch = null; document.body.classList.remove('watching'); $('#watchBar').hidden = true } if (ME.uid) DB.remove(`teachers/${ME.uid}/live`).catch(() => {}); ss.del('rb_admin'); DB.signOut(); Object.assign(ME, { uid: '', admin: false, name: '', photo: '' }); detach(); show('home'); $('#adminCard').hidden = true; $('#joinCard').hidden = false };
+  $('#tOut').onclick = () => { if (T.watch) { T.watch = null; document.body.classList.remove('watching'); $('#watchBar').hidden = true } if (ME.uid) DB.remove(`teachers/${ME.uid}/live`).catch(() => {}); ls.del('rb_admin'); ss.del('rb_admin'); DB.signOut(); Object.assign(ME, { uid: '', admin: false, name: '', photo: '' }); detach(); show('home'); $('#adminCard').hidden = true; $('#joinCard').hidden = false };
   $('#clrAll').onclick = async () => { if (await ask('مسح سبورات كل الطلاب؟', 'سيُمسح حل كل طالب وتصحيحك عليه. سبورتك تبقى كما هي.', 'مسح الكل')) { DB.remove(`sessions/${T.code}/sb`); DB.remove(`sessions/${T.code}/mk`) } };
   $('#sizeSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; $('#sizeSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); const g = $('#sGrid');
     if (b.dataset.c) { g.style.gridTemplateColumns = `repeat(${b.dataset.c},minmax(0,1fr))`; g.classList.add('bigcols'); if (!document.body.classList.contains('gridmode')) $('#gridMode').click(); ls.set('rb_thumb', 'c' + b.dataset.c) }
@@ -3226,7 +3226,7 @@ async function teacherStart() {
     const fresh = !code; attach(code || await createSession()); if (fresh) afterNewSession();
   } catch (e) {
     console.error(e); toast(e && (e.code === 'pending' || e.code === 'inactive') ? 'حسابك غير مفعّل حاليًا' : 'تعذر إنشاء الحصة. تأكد من الإنترنت وحاول مرة ثانية.', true);
-    ss.del('rb_admin'); show('home'); $('#toTeacher').click();
+    ls.del('rb_admin'); ss.del('rb_admin'); show('home'); $('#toTeacher').click();
   }
 }
 async function createSession() {
@@ -7103,7 +7103,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '6a7484b974';
+const BUILD = '2685543124';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
@@ -7137,7 +7137,7 @@ try { Promise.all(['600 40px "IBM Plex Sans Arabic"', '700 40px "IBM Plex Sans A
     if (nm && ls.get('rb_sid_' + m[1])) { studentJoin(m[1], nm).catch(() => {}); return }
     setTimeout(() => $('#jName').focus(), 50); return;
   }
-  if (ss.get('rb_admin') === '1') { DB.authReady.then(async u => { try { await resolveUser(u); teacherStart() } catch (e) { ss.del('rb_admin'); DB.signOut(); $('#toTeacher').click() } }); return }
+  if (ls.get('rb_admin') === '1' || ss.get('rb_admin') === '1') { DB.authReady.then(async u => { try { await resolveUser(u); teacherStart() } catch (e) { ls.del('rb_admin'); ss.del('rb_admin'); DB.signOut(); $('#toTeacher').click() } }); return }
   if (location.hash === '#teacher') $('#toTeacher').click();
 })();
 </script>
