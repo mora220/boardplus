@@ -478,6 +478,8 @@ import feat_pickhand
 s = feat_pickhand.apply(s, _r1)
 import feat_stucount
 s = feat_stucount.apply(s, _r1)
+import feat_endall
+s = feat_endall.apply(s, _r1)
 import feat_autoupd
 s = feat_autoupd.apply(s, _r1)
 

@@ -2246,8 +2246,9 @@ body{font-family:var(--f-body)}
     <button class="btn" id="tLB" title="لوحة الصدارة"><svg class="ico"><use href="#i-trophy"/></svg><span class="hide-md">الصدارة</span></button>
     <button class="btn" id="tTimerBtn" title="مؤقت للحل"><svg class="ico"><use href="#i-timer"/></svg><span class="hide-md">مؤقت</span></button>
     <button class="btn warn" id="tLock" title="قفل سبورات الطلاب"><svg class="ico"><use href="#i-lock"/></svg><span class="hide-md">قفل سبورات الطلاب</span></button>
-    <button class="btn" id="tPick" title="اختيار طالب بعدل: لا يتكرر أحد حتى يأتي دور الجميع">🎯 <span class="hide-md">من يجيب؟</span></button>
+    <button class="btn" id="tPick" title="اختيار طالب من الرافعين أيديهم ✋">🎯 <span class="hide-md">من يجيب؟</span></button>
     <button class="btn" id="tFeel" title="كيف فهمتم؟ كل طالب يقيّم فهمه، والإجابات تصلك أنت فقط">🚦 <span class="hide-md">كيف فهمتم؟</span></button>
+    <button class="btn" id="tEnd" title="إنهاء الحصة للجميع بدون فتح حصة جديدة"><svg class="ico"><use href="#i-x"/></svg><span class="hide-md">إنهاء الحصة</span></button>
     <button class="btn" id="tNew" title="جلسة جديدة"><svg class="ico"><use href="#i-plus"/></svg><span class="hide-md">جلسة جديدة</span></button></div>
     <button class="btn langbtn" id="tLang" type="button"></button>
     <button class="btn icon" id="tOut" title="خروج" aria-label="خروج"><svg class="ico"><use href="#i-out"/></svg></button>
@@ -2333,6 +2334,7 @@ body{font-family:var(--f-body)}
     <div class="kend-anim" id="kEndAnim" aria-hidden="true"></div>
     <h2 id="endTitle">انتهت الجلسة</h2><p class="hint" id="endText" style="margin:0">شكرًا لمشاركتك.</p>
     <div class="kend-pts" id="kEndPts" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4.5l5.6 12 13 1.5-9.7 8.9 2.6 12.9L24 33.2l-11.5 6.6 2.6-12.9-9.7-8.9 13-1.5z" fill="#ffd23f" stroke="#f0a500" stroke-width="2.6" stroke-linejoin="round"/><path d="M17 17.5l3.5-.4" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".8"/></svg><span></span></div>
+    <button class="btn pri big" id="endNew" hidden>بدء حصة جديدة</button>
     <button class="btn pri big" id="endBack">الرجوع للصفحة الرئيسية</button></div></div>
 </section>
 
@@ -3111,7 +3113,7 @@ $('#joinCard').addEventListener('submit', async e => {
   try { await studentJoin(code, name) } catch (x) { console.error(x); err.textContent = 'تعذر الاتصال. تأكد من الإنترنت وحاول مرة ثانية.' }
   $('#jGo').disabled = false;
 });
-$('#endBack').onclick = () => { history.replaceState(null, '', location.href.split('#')[0]); show('home') };
+$('#endBack').onclick = () => { $('#endNew').hidden = true; history.replaceState(null, '', location.href.split('#')[0]); show('home') };
 
 /* ======================= TEACHER ======================= */
 const T = { code: null, meta: {}, pts: {}, qpts: {}, quiz: null, tMap: new Map(), bg: { type: 'plain', img: null }, st: new Map(), unsubs: [], focus: null };
@@ -5540,6 +5542,21 @@ function cropQ(src) {
   return new Promise(res => { const im = new Image(); im.onload = () => { try { const c = document.createElement('canvas'), h = Math.round(im.height * .545); c.width = im.width; c.height = h; c.getContext('2d').drawImage(im, 0, 0, im.width, h, 0, 0, im.width, h); res(c.toDataURL('image/jpeg', .86)) } catch (e) { res(src) } }; im.onerror = () => res(src); im.src = src });
 }
 
+/* ======================= end the class for everyone ======================= */
+document.addEventListener('click', async e => {
+  if (e.target.closest('#endNew')) { $('#endNew').hidden = true; teacherStart(); return }
+  if (!e.target.closest('#tEnd')) return;
+  if (T.watch) return toast('غير متاح وأنت داخل حصة معلم آخر');
+  if (!(await ask('إنهاء الحصة للجميع؟', 'ستُغلق الحصة عند كل الطلاب وتُحذف سبوراتهم. الحضور والنقاط المحفوظة لا تتأثر.', 'إنهاء الحصة'))) return;
+  const old = T.code; detach();
+  try { const o = $('#owlT'); if (o) o.hidden = true } catch (x) {}
+  await DB.remove(`sessions/${old}`).catch(() => {});
+  if (ME.uid) { ls.del('rb_code_' + ME.uid); DB.remove(`teachers/${ME.uid}/live`).catch(() => {}) }
+  T.code = '';
+  $('#endTitle').textContent = 'انتهت الحصة ✓'; $('#endText').textContent = 'تم إغلاق الحصة عند كل الطلاب. تقدر تبدأ حصة جديدة في أي وقت.';
+  $('#endNew').hidden = false; show('ended');
+});
+
 /* ======================= STUDENT ======================= */
 const S = { code: null, sid: null, meta: {}, tMap: new Map(), mine: new Map(), marks: new Map(), bg: { type: 'plain', img: null }, unsubs: [], board: null, tool: null, seen: false, ready: false };
 function initStudentUI() {
@@ -7086,7 +7103,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '9b31f3b401';
+const BUILD = '6a7484b974';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();

@@ -8,4 +8,5 @@ def apply(s, rep):
             "  if (!all.length) return toast('لا يوجد طالب رافع يده الآن ✋', true);\n  const used = pkUsed(); let pool = all.filter(x => !used.has(x.sid)), round = false;\n  if (!pool.length) pool = all;")
     s = rep(s, "ov.querySelector('.pk-left').textContent = left ? `بقي ${left} من ${all.length} لم يأتِ دورهم بعد` : 'جاء دور كل الطلاب المتصلين، الاختيار القادم يبدأ دورًا جديدًا';",
             "ov.querySelector('.pk-left').textContent = `✋ الاختيار من ${all.length} ${all.length === 1 ? 'طالب رافع يده' : 'طلاب رافعين أيديهم'}`;")
+    s = rep(s, 'title="اختيار طالب بعدل: لا يتكرر أحد حتى يأتي دور الجميع"', 'title="اختيار طالب من الرافعين أيديهم ✋"')
     return s
