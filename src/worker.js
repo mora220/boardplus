@@ -164,7 +164,7 @@ export default {
         for (let i = 0; i < 12; i++) {
           const code = String(100000 + Math.floor(Math.random() * 900000)), name = 's:' + code;
           const r = await roomStub(env, name).fetch(new Request('https://room/init', { method: 'POST', headers: identHeaders(null, name, id, env), body: JSON.stringify({ owner: id.uid, tinfo }) }));
-          if (r.status === 200) { await dir.fetch(new Request('https://room/stat', { method: 'POST', headers: h })); return json({ code }) }
+          if (r.status === 200) { await dir.fetch(new Request('https://room/stat', { method: 'POST', headers: h, body: JSON.stringify({ stu: body.stu }) })); return json({ code }) }
         }
         return json({ error: 'busy' }, 503);
       }
@@ -437,6 +437,8 @@ export class Room extends DurableObject {
     }
     if (url.pathname === '/stat' && req.method === 'POST') {            // directory: count a new session
       const uid = who.uid, day = new Date().toISOString().slice(0, 10), mon = day.slice(0, 7);
+      const sb = await req.json().catch(() => ({})), stu = Math.floor(+sb.stu);         // how many students the teacher has in his classes
+      if (Number.isFinite(stu) && stu >= 0) this.apply({ internal: true }, [[['teachers', uid, 'students'], Math.min(stu, 5000)]]);
       this.apply({ internal: true }, [
         [['teachers', uid, 'sessions'], (getIn(this.tree, ['teachers', uid, 'sessions']) || 0) + 1],
         [['stats', 'days', day], (getIn(this.tree, ['stats', 'days', day]) || 0) + 1],

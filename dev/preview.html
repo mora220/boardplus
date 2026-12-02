@@ -2610,7 +2610,7 @@ function cloudRT() {
     },
     signOut: () => { ss.del('bu_dev'); return fa ? fa.signOut() : Promise.resolve() },
     me: () => RT.api('me'),
-    newSession: async () => (await RT.api('session', { lang: LANG })).code
+    newSession: async () => { let stu; try { const c = await DB.get(BANK() + '/classes'); stu = Object.values(c || {}).reduce((n, x) => n + (Array.isArray(x && x.names) ? x.names.length : 0), 0) } catch (e) {} return (await RT.api('session', { lang: LANG, stu })).code }
   };
 }
 function localDB() {
@@ -5838,7 +5838,7 @@ async function openTeachers() {
     v.querySelector('.dlg').classList.add('wide');
     const $v = x => v.querySelector(x);
     const drawStats = () => {
-      const tiles = [[stats.teachers || Object.keys(list).length, 'معلم مسجل'], [stats.sessions || 0, 'كل الحصص'], [(stats.months || {})[mon] || 0, 'حصة هذا الشهر'], [(stats.days || {})[day] || 0, 'حصة اليوم']];
+      const tiles = [[stats.teachers || Object.keys(list).length, 'معلم مسجل'], [stats.sessions || 0, 'كل الحصص'], [Object.values(list).reduce((n, t) => n + (+(t && t.students) || 0), 0), 'إجمالي الطلاب'], [(stats.days || {})[day] || 0, 'حصة اليوم']];
       $v('#aStats').innerHTML = tiles.map(([n, l]) => `<div class="atile"><b class="num">${n}</b><span>${l}</span></div>`).join('');
     };
     const draw = () => {
@@ -7086,7 +7086,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '8bd6519573';
+const BUILD = '9b31f3b401';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
