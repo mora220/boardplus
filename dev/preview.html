@@ -7083,6 +7083,31 @@ function stuAva(card, info) {
   else { av.innerHTML = KID_AVA.svg(+info.ava); av.style.setProperty('--t', KID_AVA.color(+info.ava)[2]) }
 }
 
+/* ======================= the page updates itself when a new version is published ======================= */
+const BUILD = 'b06b2f71ec';
+(function autoUpd() {
+  if (BUILD.startsWith('__')) return;
+  let fresh = null, act = Date.now();
+  ['pointerdown', 'pointermove', 'keydown', 'wheel'].forEach(e => addEventListener(e, () => { act = Date.now() }, { passive: true, capture: true }));
+  const busy = () => {
+    try { if (RACE.sq && RACE.sq.st === 'run') return true } catch (e) {}
+    const a = document.activeElement; if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.value) return true;
+    return !document.hidden && Date.now() - act < 8000;
+  };
+  const check = async () => {
+    try { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return; const v = (await r.json()).v; if (v && v !== BUILD) fresh = v } catch (e) {}
+  };
+  setInterval(() => {
+    if (!fresh || busy()) return;
+    let tried = ''; try { tried = sessionStorage.getItem('bp_upd') || '' } catch (e) {}
+    if (tried === fresh) return;                                                 // already reloaded for this version once
+    try { sessionStorage.setItem('bp_upd', fresh) } catch (e) {}
+    location.reload();
+  }, 3000);
+  setInterval(check, 90000); setTimeout(check, 15000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check() });
+})();
+
 /* ======================= boot ======================= */
 try { Promise.all(['600 40px "IBM Plex Sans Arabic"', '700 40px "IBM Plex Sans Arabic"', '700 40px "Aref Ruqaa"'].map(f => document.fonts.load(f))).then(() => { [tBoard, fBoard, S.board].forEach(bd => bd && bd.mark()); queueThumb() }) } catch (e) {}
 (function boot() {

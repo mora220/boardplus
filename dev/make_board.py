@@ -474,6 +474,8 @@ import feat_optxt
 s = feat_optxt.apply(s, _r1)
 import feat_footgoals
 s = feat_footgoals.apply(s, _r1)
+import feat_autoupd
+s = feat_autoupd.apply(s, _r1)
 
 # sanity: no leftovers
 for bad in ['__AVATAR__', 'ADMIN_HASH', 'ADMIN_EMAIL', 'emailOf(', 'createUser(', 'AVATAR_SRC', 'quizragab.html', "'teacher/q"]:
@@ -486,6 +488,10 @@ skel = '''<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 '''
+import hashlib, json
+_v = hashlib.sha1(s.encode()).hexdigest()[:10]          # build id: changes whenever the page changes
+s = _r1(s, "const BUILD = '__BUILD__';", f"const BUILD = '{_v}';")
+(D.parent / 'public' / 'version.json').write_text(json.dumps({'v': _v}))
 i = s.index('</style>') + len('</style>')
 out = skel + s[:i] + '\n</head>\n<body>\n' + s[i:] + '\n</body>\n</html>\n'
 (D.parent / 'public' / 'index.html').write_text(out)
