@@ -1268,7 +1268,6 @@ html[lang="en"] .sc.guest .nm::after{content:"Guest"}
 .tinfo .tstu{color:#14895a;font-weight:700}
 #raceT.tugon.fbon .an{top:auto}
 .motm{display:flex;align-items:center;gap:14px;padding:10px 16px;border-radius:16px;background:linear-gradient(135deg,#fff 0%,#fff6d6 100%);color:#1b1f45;box-shadow:0 14px 30px -14px rgba(0,0,0,.6);position:relative;overflow:hidden;max-width:min(520px,92vw)}
-.motm::before{content:"";position:absolute;inset:0;background:url(car/manarat.png) center/58% no-repeat;opacity:.13}
 .motm>*{position:relative}.motm .cup{font-size:40px}
 .motm b{display:block;font:900 13px/1 var(--k-f1,inherit);letter-spacing:2px;color:#b8860b}
 .motm strong{display:block;font:900 24px/1.2 var(--k-f1,inherit)}
@@ -5565,7 +5564,7 @@ function footEngine(host, sq, opt = {}) {
         x.fillStyle = '#b8860b'; x.font = "800 44px 'Baloo Bhaijaan 2', sans-serif"; x.fillText('أفضل لاعب في المباراة', w / 2, 225);
         x.fillStyle = TEAMS[t] ? TEAMS[t].c : '#1b1f45'; x.font = "900 96px 'Baloo Bhaijaan 2', sans-serif"; x.fillText(String(name).slice(0, 18), w / 2, 380);
         x.fillStyle = '#1b1f45'; x.font = "800 40px 'Baloo Bhaijaan 2', sans-serif"; x.fillText('🏆 ' + (TEAMS[t] ? TEAMS[t].n : ''), w / 2, 470); tx.needsUpdate = true };
-      draw(null); const im = new Image(); im.onload = () => draw(im); im.src = 'car/manarat.png';
+      draw(null);
       const board = new T3.Group(), post = new T3.MeshStandardMaterial({ color: 0x2b2f38, metalness: .6, roughness: .4 });
       const pl = new T3.Mesh(new T3.PlaneGeometry(8, 4.5), new T3.MeshBasicMaterial({ map: tx })); pl.position.y = 3.4; board.add(pl);
       const fr = new T3.Mesh(new T3.BoxGeometry(8.3, 4.8, .15), post); fr.position.set(0, 3.4, -.1); board.add(fr);
@@ -7712,7 +7711,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = 'b68980b13b';
+const BUILD = 'd4258d7e52';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();

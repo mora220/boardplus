@@ -5,12 +5,11 @@
   team that finished first scores), play stops with the ball in the net, the camera goes to the referee, he jogs to
   the pitch-side VAR monitor, watches the replay, draws the TV-screen sign with both hands — and gives the goal.
 - At the final whistle the best player of the match (most points) is crowned in the stadium in front of a «MAN OF THE
-  MATCH» board whose background is the school's logo (public/car/manarat.png), holding a golden cup; the result card
+  MATCH» board, holding a golden cup; the result card
   shows the same award. The student who wins it sees «أنت أفضل لاعب في المباراة!»."""
 
 CSS = r"""
 .motm{display:flex;align-items:center;gap:14px;padding:10px 16px;border-radius:16px;background:linear-gradient(135deg,#fff 0%,#fff6d6 100%);color:#1b1f45;box-shadow:0 14px 30px -14px rgba(0,0,0,.6);position:relative;overflow:hidden;max-width:min(520px,92vw)}
-.motm::before{content:"";position:absolute;inset:0;background:url(car/manarat.png) center/58% no-repeat;opacity:.13}
 .motm>*{position:relative}.motm .cup{font-size:40px}
 .motm b{display:block;font:900 13px/1 var(--k-f1,inherit);letter-spacing:2px;color:#b8860b}
 .motm strong{display:block;font:900 24px/1.2 var(--k-f1,inherit)}
@@ -70,7 +69,7 @@ ENGINE_MOTM = r"""
         x.fillStyle = '#b8860b'; x.font = "800 44px 'Baloo Bhaijaan 2', sans-serif"; x.fillText('أفضل لاعب في المباراة', w / 2, 225);
         x.fillStyle = TEAMS[t] ? TEAMS[t].c : '#1b1f45'; x.font = "900 96px 'Baloo Bhaijaan 2', sans-serif"; x.fillText(String(name).slice(0, 18), w / 2, 380);
         x.fillStyle = '#1b1f45'; x.font = "800 40px 'Baloo Bhaijaan 2', sans-serif"; x.fillText('🏆 ' + (TEAMS[t] ? TEAMS[t].n : ''), w / 2, 470); tx.needsUpdate = true };
-      draw(null); const im = new Image(); im.onload = () => draw(im); im.src = 'car/manarat.png';
+      draw(null);
       const board = new T3.Group(), post = new T3.MeshStandardMaterial({ color: 0x2b2f38, metalness: .6, roughness: .4 });
       const pl = new T3.Mesh(new T3.PlaneGeometry(8, 4.5), new T3.MeshBasicMaterial({ map: tx })); pl.position.y = 3.4; board.add(pl);
       const fr = new T3.Mesh(new T3.BoxGeometry(8.3, 4.8, .15), post); fr.position.set(0, 3.4, -.1); board.add(fr);
