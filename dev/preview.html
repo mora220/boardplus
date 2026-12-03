@@ -6447,6 +6447,7 @@ async function openTeachers() {
     <div class="astats" id="aStats"></div>
     <label class="aiauto"><input type="checkbox" id="aApprove"> المعلمين الجدد يحتاجون موافقتي قبل ما يبدأون</label>
     <div class="awatch"><b>ادخل حصة بالكود</b><input class="inp num" id="aCode" inputmode="numeric" maxlength="6" placeholder="كود الحصة"><button class="btn pri" id="aWatch">👁 دخول كمدير</button></div>
+    <div class="row" style="gap:8px;flex-wrap:wrap;margin:0"><button class="btn" id="aMails" type="button">📧 نسخ إيميلات المعلمين</button><button class="btn" id="aCsv" type="button">⬇️ تنزيل القائمة (Excel)</button></div>
     <input class="inp" id="aSearch" placeholder="ابحث باسم المعلم أو بريده" autocomplete="off">
     <div class="tlist" id="tList"><span class="muted">جارٍ التحميل…</span></div>
     <div class="row"><button class="btn" data-close>إغلاق</button></div>`,
@@ -6479,6 +6480,12 @@ async function openTeachers() {
     uns.push(DB.onValue('stats', x => { stats = x || {}; drawStats() }));
     new MutationObserver((m, o) => { if (!v.isConnected) { o.disconnect(); uns.forEach(u => u && u()) } }).observe(document.body, { childList: true });
     $v('#aApprove').onchange = e => { DB.set('settings/approve', e.target.checked ? true : null); toast(e.target.checked ? 'المعلمين الجدد بينتظرون موافقتك' : 'أي معلم يقدر يبدأ مباشرة') };
+    const mails = () => [...new Set(Object.values(list).map(t => String((t && t.email) || '').trim().toLowerCase()).filter(e => /^\S+@\S+\.\S+$/.test(e) && !e.endsWith('@boardplus')))];
+    $v('#aMails').onclick = async () => { const m = mails(); if (!m.length) return toast('لا توجد إيميلات بعد', true); const txt = m.join(', ');
+      try { await navigator.clipboard.writeText(txt) } catch (e) { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy') } catch (x) {} ta.remove() }
+      toast(`تم نسخ ${m.length} إيميل ✓ الصقها في خانة «نسخة مخفية BCC»`) };
+    $v('#aCsv').onclick = () => { const q = x => `"${String(x == null ? '' : x).replace(/"/g, '""')}"`, rows = [['الاسم', 'الإيميل', 'عدد الحصص', 'عدد الطلاب', 'آخر دخول']].concat(Object.values(list).filter(t => t && t.email).map(t => [t.name, t.email, t.sessions || 0, t.students || 0, t.last ? new Date(t.last).toISOString().slice(0, 16).replace('T', ' ') : '']));
+      const blob = new Blob(['\ufeff' + rows.map(r => r.map(q).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'BoardPlus_teachers.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000) };
     $v('#aSearch').oninput = e => { q = e.target.value.trim().toLowerCase(); draw() };
     $v('#aWatch').onclick = () => { const c = $v('#aCode').value.replace(/\D/g, ''); if (c.length !== 6) return toast('ما لقيت حصة شغالة بهذا الكود', true); close(); watchSession(c) };
     $v('#aCode').onkeydown = e => { if (e.key === 'Enter') $v('#aWatch').click() };
@@ -7705,7 +7712,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '3528c23413';
+const BUILD = 'b68980b13b';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
