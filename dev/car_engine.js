@@ -190,15 +190,17 @@ function carEngine(host, sq, opt = {}) {
     return c;
   }
   const hits = new Map();
-  let T0 = performance.now(), simT = 0, focus = null, camMode = 'chase', camT = 0, camLen = 7, tvP = null, standCam = null, shake = 0, celebrate = 0, excite = 0;
+  const setFocus = (sid, ms) => { const n = performance.now(); if (n < focusLock) return; focus = { sid, until: n + ms }; focusLock = n + 3200 };   // at most one switch every ~3 s
+  let T0 = performance.now(), simT = 0, focusLock = 0, finN = 0, focus = null, camMode = 'chase', camT = 0, camLen = 7, tvP = null, standCam = null, shake = 0, celebrate = 0, excite = 0;
   const camPos = new T3.Vector3(0, 40, -120), camLook = new T3.Vector3(), V3 = new T3.Vector3(), V4 = new T3.Vector3();
   const TV = []; for (let i = 0; i < 28; i++) { const s = S[Math.round(i / 28 * N) % N]; TV.push(s.p.clone().addScaledVector(s.n, (i % 2 ? outS : -outS) * (W / 2 + 16)).setY(5.5)) }
   function step(dt) {
     const cars = [...C.values()];
     // driving: chase the target the answers set, brake for corners, racing line, side by side, contact
     for (const c of cars) {
-      const tgt = c.fin ? total + 160 : c.tq / nQ * total, a = at(c.dist + 25), gap = tgt - c.dist;
-      let vDes = gap > 0 ? Math.min(gap * .75 + (c.fin ? 22 : 0), a.vmax * (c.boost > 0 ? 1.15 : 1)) : 0; if (c.fin && c.dist > total + 120) vDes = Math.max(0, (total + 165 - c.dist) * .6);
+      if (c.fin && c.finIdx == null) c.finIdx = finN++;
+      const park = total + 170 - (c.finIdx || 0) * 12, tgt = c.fin ? park : c.tq / nQ * total, a = at(c.dist + 25), gap = tgt - c.dist;
+      let vDes = gap > 0 ? Math.min(gap * .75 + (c.fin ? 22 : 0), a.vmax * (c.boost > 0 ? 1.15 : 1)) : 0; if (c.fin && c.dist > park - 50) vDes = Math.max(0, (park - c.dist) * .6);
       if (c.spin > 0) vDes = 0;
       const accR = c.boost > 0 ? 18 : 10; c.vPrev = c.v; c.v += vDes > c.v ? Math.min(vDes - c.v, accR * dt) : -Math.min(c.v - vDes, 26 * dt); c.v = Math.max(0, c.v);
       c.dist += c.v * dt; if (!c.fin && c.dist > tgt + .5) { c.dist = tgt + .5; c.v = Math.min(c.v, 2) }
@@ -209,10 +211,11 @@ function carEngine(host, sq, opt = {}) {
     for (let i = 0; i < cars.length; i++) for (let j = 0; j < i; j++) {
       const c = cars[i], o = cars[j], dd = o.dist - c.dist, dl = c.lat - o.lat;
       if (dd > 0 && dd < 11 && Math.abs(dl) < 2.6 && c.v > o.v - .5) c.bias += (dl >= 0 ? 1 : -1) * dt * 5;
-      if (Math.abs(dd) < 4.7 && Math.abs(dl) < 1.95) {                                   // contact
+      if (dd > 0 && dd < 9 && Math.abs(dl) < 2.3) { c.v = Math.min(c.v, o.v + Math.max(0, dd - 6) * 1.5); if (dd < 5.4) c.dist = o.dist - 5.4 }   // keep a car's length between them
+      if (Math.abs(dd) < 4.7 && Math.abs(dl) < 1.95 && Math.min(c.v, o.v) > 12) {        // contact (only when racing)
         const push = (1.95 - Math.abs(dl)) * .55, s = dl >= 0 ? 1 : -1; c.lat += s * push; o.lat -= s * push; c.wob = o.wob = .5; c.v *= .985;
         const k = c.sid < o.sid ? c.sid + o.sid : o.sid + c.sid, now = performance.now();
-        if (!hits.has(k) || now - hits.get(k) > 6000) { hits.set(k, now); V3.copy(c.g.position).lerp(o.g.position, .5); emit(V3, 'spark', lite ? 6 : 14); if (!lite) { try { SFX.tone(95, 0, .14, .12, 'square'); SFX.tone(1800, .02, .08, .03, 'sawtooth') } catch (e) {} } opt.onHit && opt.onHit(c.sid, o.sid); focus = { sid: c.sid, until: now + 4000 } }
+        if (!hits.has(k) || now - hits.get(k) > 6000) { hits.set(k, now); V3.copy(c.g.position).lerp(o.g.position, .5); emit(V3, 'spark', lite ? 6 : 14); if (!lite) { try { SFX.tone(95, 0, .14, .12, 'square'); SFX.tone(1800, .02, .08, .03, 'sawtooth') } catch (e) {} } opt.onHit && opt.onHit(c.sid, o.sid); setFocus(c.sid, 4000) }
       }
     }
     let lead = null;
@@ -284,8 +287,8 @@ function carEngine(host, sq, opt = {}) {
   frame();
   return {
     sync(list) { list.forEach(x => { const c = upsert(x.sid, x); c.tq = x.fin ? nQ : x.d + x.creep; c.fin = x.fin }) },
-    nitro(sid) { const c = C.get(sid); if (c) { c.boost = 2; focus = { sid, until: performance.now() + 3500 } } },
-    spin(sid) { const c = C.get(sid); if (c) { c.spin = 1.4; c.spinDir = Math.random() < .5 ? -1 : 1; c.bias += (Math.random() < .5 ? -1 : 1) * 3; if (!focus || performance.now() > focus.until) focus = { sid, until: performance.now() + 2600 } } },
+    nitro(sid) { const c = C.get(sid); if (c) { c.boost = 2; setFocus(sid, 3500) } },
+    spin(sid) { const c = C.get(sid); if (c) { c.spin = 1.4; c.spinDir = Math.random() < .5 ? -1 : 1; c.bias += (Math.random() < .5 ? -1 : 1) * 3; setFocus(sid, 3000) } },
     party() { celebrate = 8 },
     stop() { alive = false; cancelAnimationFrame(raf); clearInterval(sT); ro.disconnect(); try { if (snd) { snd.g.gain.value = 0; snd.ng.gain.value = 0; snd.o.stop(); snd.o2.stop(); snd.ns.stop() } } catch (e) {} scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { m.map && m.map.dispose(); m.dispose() }) }); if (scene.environment) scene.environment.dispose(); R.dispose(); R.domElement.remove() },
   };

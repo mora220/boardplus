@@ -5175,9 +5175,11 @@ function footNames() {                                                         /
     const g = footGoals(sq); if (g.wait) return; if (!FB.s) footGoalPop(sq, g, (sq.team || {})[S.sid]); footStuSync(sq) });
 }
 function footGoals(sq) {
-  const team = sq.team || {}, a = RACE.a || {}, end = sq.st === 'end', cnt = {}, out = { r: 0, b: 0, who: { r: [], b: [] } };
+  const team = sq.team || {}, a = RACE.a || {}, end = sq.st === 'end', cnt = {}, rr = { r: 1, b: 1 }, out = { r: 0, b: 0, who: { r: [], b: [] } };
+  let role = ''; try { role = ROLE } catch (e) {}
+  const key = sid => (role === 't' ? ((T.st.get(sid) || {}).info || {}).name : sid === S.sid ? S.name : FB.rn.get(sid)) || '';
   const L = { r: [], b: [] };                                                    // each team's answers in the order they arrived
-  for (const [sid, m] of Object.entries(a)) { const t = team[sid]; if (!L[t]) continue; for (const [j, v] of Object.entries(m || {})) if (/^\d+$/.test(j) && v) L[t].push({ sid, j: +j, ok: !!v.ok, at: +v.at || 0 }) }
+  for (const [sid, m] of Object.entries(a)) { const t = team[sid]; if (!L[t]) continue; for (const [j, v] of Object.entries(m || {})) if (/^\d+$/.test(j) && v) L[t].push({ sid, j: +j, ok: !!v.ok, at: +v.at || 0, dt: +v.dt || 0 }) }
   for (const t of ['r', 'b']) L[t].sort((x, y) => x.at - y.at || (x.sid < y.sid ? -1 : x.sid > y.sid ? 1 : x.j - y.j));
   const N = 10;
   for (let k = 0; ; k++) {
@@ -5187,13 +5189,19 @@ function footGoals(sq) {
     const fin = X => X.length ? X[X.length - 1].at : Infinity;                    // equal share: the team that finished its ten first
     const w = Math.abs(av.r - av.b) > 1e-9 ? (av.r > av.b ? 'r' : 'b') : av.r > 0 && fin(A) !== fin(B) ? (fin(A) < fin(B) ? 'r' : 'b') : null;
     if (!w) continue;
-    const ch = w === 'r' ? A : B, first = {};
-    for (const x of ch) if (x.ok && first[x.sid] == null) first[x.sid] = x.at;
-    const c = Object.keys(first).sort((x, y) => (cnt[x] || 0) - (cnt[y] || 0) || first[x] - first[y] || (x < y ? -1 : 1))[0];
+    // the scorer: most right answers in these ten, then the quickest; nobody scores twice before every player of the team has
+    // scored; if all of these ten already scored, the next player of the team with the most right answers so far (then quickest, then by name)
+    const ch = w === 'r' ? A : B, endAt = Math.max(fin(A) === Infinity ? 0 : fin(A), fin(B) === Infinity ? 0 : fin(B)), st = (list) => { const o = {}; for (const x of list) { const g = o[x.sid] || (o[x.sid] = { ok: 0, dt: 0, n: 0 }); g.n++; g.dt += x.dt; if (x.ok) g.ok++ } return o };
+    const gs = st(ch), all = st(L[w].filter(x => x.at <= endAt)), team_ = Object.keys(all);
+    const order = o => (x, y) => o[y].ok - o[x].ok || o[x].dt / o[x].n - o[y].dt / o[y].n || key(x).localeCompare(key(y), 'ar') || (x < y ? -1 : 1);
+    let c = null;
+    for (let tries = 0; tries < 2 && !c; tries++) {
+      c = Object.keys(gs).filter(x => gs[x].ok > 0 && (cnt[x] || 0) < rr[w]).sort(order(gs))[0] || team_.filter(x => (cnt[x] || 0) < rr[w]).sort(order(all))[0] || null;
+      if (!c) rr[w]++;                                                       // the whole team has scored: a new round
+    }
     if (Math.abs(av.r - av.b) <= 1e-9) (out.tie = out.tie || { r: [], b: [] })[w].push(out[w]);
     out[w]++; if (c) { cnt[c] = (cnt[c] || 0) + 1; out.who[w].push(c) }
   }
-  let role = ''; try { role = ROLE } catch (e) {}
   const nm = sid => !sid ? '' : role === 't' ? ((T.st.get(sid) || {}).info || {}).name || '' : sid === S.sid ? (S.name || 'أنت') : FB.rn.get(sid) || '';
   if (role === 's' && ['r', 'b'].some(t => out.who[t].some(sid => sid !== S.sid && !FB.rn.has(sid)))) { out.wait = true; footNames() }
   out.nm = { r: nm(out.who.r[out.who.r.length - 1]), b: nm(out.who.b[out.who.b.length - 1]) };
@@ -5883,15 +5891,17 @@ function carEngine(host, sq, opt = {}) {
     return c;
   }
   const hits = new Map();
-  let T0 = performance.now(), simT = 0, focus = null, camMode = 'chase', camT = 0, camLen = 7, tvP = null, standCam = null, shake = 0, celebrate = 0, excite = 0;
+  const setFocus = (sid, ms) => { const n = performance.now(); if (n < focusLock) return; focus = { sid, until: n + ms }; focusLock = n + 3200 };   // at most one switch every ~3 s
+  let T0 = performance.now(), simT = 0, focusLock = 0, finN = 0, focus = null, camMode = 'chase', camT = 0, camLen = 7, tvP = null, standCam = null, shake = 0, celebrate = 0, excite = 0;
   const camPos = new T3.Vector3(0, 40, -120), camLook = new T3.Vector3(), V3 = new T3.Vector3(), V4 = new T3.Vector3();
   const TV = []; for (let i = 0; i < 28; i++) { const s = S[Math.round(i / 28 * N) % N]; TV.push(s.p.clone().addScaledVector(s.n, (i % 2 ? outS : -outS) * (W / 2 + 16)).setY(5.5)) }
   function step(dt) {
     const cars = [...C.values()];
     // driving: chase the target the answers set, brake for corners, racing line, side by side, contact
     for (const c of cars) {
-      const tgt = c.fin ? total + 160 : c.tq / nQ * total, a = at(c.dist + 25), gap = tgt - c.dist;
-      let vDes = gap > 0 ? Math.min(gap * .75 + (c.fin ? 22 : 0), a.vmax * (c.boost > 0 ? 1.15 : 1)) : 0; if (c.fin && c.dist > total + 120) vDes = Math.max(0, (total + 165 - c.dist) * .6);
+      if (c.fin && c.finIdx == null) c.finIdx = finN++;
+      const park = total + 170 - (c.finIdx || 0) * 12, tgt = c.fin ? park : c.tq / nQ * total, a = at(c.dist + 25), gap = tgt - c.dist;
+      let vDes = gap > 0 ? Math.min(gap * .75 + (c.fin ? 22 : 0), a.vmax * (c.boost > 0 ? 1.15 : 1)) : 0; if (c.fin && c.dist > park - 50) vDes = Math.max(0, (park - c.dist) * .6);
       if (c.spin > 0) vDes = 0;
       const accR = c.boost > 0 ? 18 : 10; c.vPrev = c.v; c.v += vDes > c.v ? Math.min(vDes - c.v, accR * dt) : -Math.min(c.v - vDes, 26 * dt); c.v = Math.max(0, c.v);
       c.dist += c.v * dt; if (!c.fin && c.dist > tgt + .5) { c.dist = tgt + .5; c.v = Math.min(c.v, 2) }
@@ -5902,10 +5912,11 @@ function carEngine(host, sq, opt = {}) {
     for (let i = 0; i < cars.length; i++) for (let j = 0; j < i; j++) {
       const c = cars[i], o = cars[j], dd = o.dist - c.dist, dl = c.lat - o.lat;
       if (dd > 0 && dd < 11 && Math.abs(dl) < 2.6 && c.v > o.v - .5) c.bias += (dl >= 0 ? 1 : -1) * dt * 5;
-      if (Math.abs(dd) < 4.7 && Math.abs(dl) < 1.95) {                                   // contact
+      if (dd > 0 && dd < 9 && Math.abs(dl) < 2.3) { c.v = Math.min(c.v, o.v + Math.max(0, dd - 6) * 1.5); if (dd < 5.4) c.dist = o.dist - 5.4 }   // keep a car's length between them
+      if (Math.abs(dd) < 4.7 && Math.abs(dl) < 1.95 && Math.min(c.v, o.v) > 12) {        // contact (only when racing)
         const push = (1.95 - Math.abs(dl)) * .55, s = dl >= 0 ? 1 : -1; c.lat += s * push; o.lat -= s * push; c.wob = o.wob = .5; c.v *= .985;
         const k = c.sid < o.sid ? c.sid + o.sid : o.sid + c.sid, now = performance.now();
-        if (!hits.has(k) || now - hits.get(k) > 6000) { hits.set(k, now); V3.copy(c.g.position).lerp(o.g.position, .5); emit(V3, 'spark', lite ? 6 : 14); if (!lite) { try { SFX.tone(95, 0, .14, .12, 'square'); SFX.tone(1800, .02, .08, .03, 'sawtooth') } catch (e) {} } opt.onHit && opt.onHit(c.sid, o.sid); focus = { sid: c.sid, until: now + 4000 } }
+        if (!hits.has(k) || now - hits.get(k) > 6000) { hits.set(k, now); V3.copy(c.g.position).lerp(o.g.position, .5); emit(V3, 'spark', lite ? 6 : 14); if (!lite) { try { SFX.tone(95, 0, .14, .12, 'square'); SFX.tone(1800, .02, .08, .03, 'sawtooth') } catch (e) {} } opt.onHit && opt.onHit(c.sid, o.sid); setFocus(c.sid, 4000) }
       }
     }
     let lead = null;
@@ -5977,8 +5988,8 @@ function carEngine(host, sq, opt = {}) {
   frame();
   return {
     sync(list) { list.forEach(x => { const c = upsert(x.sid, x); c.tq = x.fin ? nQ : x.d + x.creep; c.fin = x.fin }) },
-    nitro(sid) { const c = C.get(sid); if (c) { c.boost = 2; focus = { sid, until: performance.now() + 3500 } } },
-    spin(sid) { const c = C.get(sid); if (c) { c.spin = 1.4; c.spinDir = Math.random() < .5 ? -1 : 1; c.bias += (Math.random() < .5 ? -1 : 1) * 3; if (!focus || performance.now() > focus.until) focus = { sid, until: performance.now() + 2600 } } },
+    nitro(sid) { const c = C.get(sid); if (c) { c.boost = 2; setFocus(sid, 3500) } },
+    spin(sid) { const c = C.get(sid); if (c) { c.spin = 1.4; c.spinDir = Math.random() < .5 ? -1 : 1; c.bias += (Math.random() < .5 ? -1 : 1) * 3; setFocus(sid, 3000) } },
     party() { celebrate = 8 },
     stop() { alive = false; cancelAnimationFrame(raf); clearInterval(sT); ro.disconnect(); try { if (snd) { snd.g.gain.value = 0; snd.ng.gain.value = 0; snd.o.stop(); snd.o2.stop(); snd.ns.stop() } } catch (e) {} scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { m.map && m.map.dispose(); m.dispose() }) }); if (scene.environment) scene.environment.dispose(); R.dispose(); R.domElement.remove() },
   };
@@ -7646,7 +7657,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '6ca86f524c';
+const BUILD = '0e025b0b68';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
