@@ -484,6 +484,10 @@ import feat_remember
 s = feat_remember.apply(s, _r1)
 import feat_livecount
 s = feat_livecount.apply(s, _r1)
+import feat_footsmooth
+s = feat_footsmooth.apply(s, _r1)
+import feat_car
+s = feat_car.apply(s, _r1)
 import feat_autoupd
 s = feat_autoupd.apply(s, _r1)
 
