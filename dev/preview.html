@@ -1342,11 +1342,11 @@ html[data-pal]:not([data-pal="grape"]) .owlt .bb{background:var(--accent)!import
 }
 .showov .pdfv{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#334155;overflow:hidden}
 .showov .pdfv canvas{background:#fff;box-shadow:0 12px 30px -10px rgba(0,0,0,.6);max-width:100%;max-height:100%}
-.showov .pdfbar{position:absolute;bottom:10px;left:50%;translate:-50% 0;display:flex;align-items:center;gap:8px;background:rgba(15,23,42,.88);color:#fff;border-radius:99px;padding:5px 8px;font-weight:700;z-index:2}
+.showov .pdfbar{position:absolute;bottom:10px;left:50%;translate:-50% 0;display:flex;align-items:center;gap:8px;background:rgba(15,23,42,.88);color:#fff;border-radius:99px;padding:5px 8px;font-weight:700;z-index:4}
 .showov .pdfbar button{width:40px;height:34px;border-radius:99px;border:0;background:#fff;color:#0f172a;font:800 18px/1 inherit;cursor:pointer}
 .showov .pdfbar button:disabled{opacity:.35}
 .showov .pdfbar span{min-width:84px;text-align:center;font-size:13px}
-.showov .pdfpg{position:absolute;top:8px;left:8px;background:rgba(15,23,42,.8);color:#fff;border-radius:99px;padding:3px 10px;font-size:12px;font-weight:700;z-index:2}
+.showov .pdfpg{position:absolute;top:8px;left:8px;background:rgba(15,23,42,.8);color:#fff;border-radius:99px;padding:3px 10px;font-size:12px;font-weight:700;z-index:4}
 .showov .shblock{position:absolute;inset:0;z-index:3;cursor:not-allowed}
 .shmode{display:flex;gap:6px;flex-wrap:wrap}
 .shmode button{flex:1;min-width:140px;border:1.5px solid var(--line);background:var(--surface);border-radius:12px;padding:8px 10px;font:700 13px inherit;color:var(--ink);cursor:pointer;text-align:start}
@@ -3794,14 +3794,14 @@ function showPanel(stage, isT) {
   return s => {
     if (!s || !s.open || !s.src) { ov.hidden = true; ov.innerHTML = ''; cur = null; el = null; return }
     const same = cur && cur.src === s.src && cur.k === s.k && (cur.mode || '') === (s.mode || ''); cur = s;
-    if (same) { if (s.k === 'pdf' && ov._pdf) ov._pdf.go(s.page || 1); return sync(s) }
+    if (same) { if (ov._pdf) ov._pdf.go(s.page || 1, s.n); return sync(s) }
     ov.hidden = false; ov.className = 'showov' + (s.k === 'audio' ? ' audio' : '') + (mini ? ' mini' : '');
     let body;
     if (s.k === 'audio' || s.k === 'video') body = `<${s.k === 'audio' ? 'audio' : 'video'} controls playsinline preload="auto" src="${esc(s.src)}"></${s.k === 'audio' ? 'audio' : 'video'}>`;
     else body = `<iframe src="${esc(s.src)}" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="no-referrer-when-downgrade"></iframe>${s.k === 'web' ? '<span class="note">لو الصفحة ما ظهرت، افتحها في تبويب جديد</span>' : ''}`;
-    if (s.k === 'pdf') body = '';
-    ov.innerHTML = head(s) + `<div class="sb">${body}${!isT && (s.k === 'office' || (s.k === 'web' && s.mode !== 'free')) ? '<div class="shblock" title="المعلم يعرض"></div>' : ''}</div>`;
-    ov._pdf = s.k === 'pdf' ? pdfView(ov.querySelector('.sb'), s, isT) : null;
+    if (s.k === 'pdf' || isPpt(s)) body = '';
+    ov.innerHTML = head(s) + `<div class="sb">${body}${!isT && ((s.k === 'office' && !isPpt(s)) || (s.k === 'web' && s.mode !== 'free')) ? '<div class="shblock" title="المعلم يعرض"></div>' : ''}</div>`;
+    ov._pdf = s.k === 'pdf' ? pdfView(ov.querySelector('.sb'), s, isT) : isPpt(s) ? officeView(ov.querySelector('.sb'), s, isT) : null;
     el = ov.querySelector('audio,video');
     if (el) {
       if (isT) { ['play', 'pause', 'seeked'].forEach(ev => el.addEventListener(ev, send)); ov.querySelector('.sh b').title = 'التشغيل والإيقاف من عندك يظهر عند كل الطلاب' }
@@ -6223,6 +6223,32 @@ setInterval(() => {                                                   // the cla
   else if (role === 's' && S.meta && S.meta.pal && document.documentElement.dataset.pal !== S.meta.pal) applyPal(S.meta.pal);
 }, 1500);
 
+/* ======================= PowerPoint: the teacher turns the slides, everyone sees the same one ======================= */
+const isPpt = s => s && s.k === 'office' && /\.(pptx?|ppsx?)$/i.test(s.name || '');
+function loadJSZip() {
+  if (window.JSZip) return Promise.resolve(window.JSZip);
+  if (!window.__zipLoad) window.__zipLoad = new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'; sc.onload = () => ok(window.JSZip); sc.onerror = () => { window.__zipLoad = null; no(new Error('zip')) }; document.head.appendChild(sc) });
+  return window.__zipLoad;
+}
+function officeView(box, s, isT) {
+  const st = { cur: 0, want: s.page || 1, n: s.n || 0, pool: new Map() };
+  box.innerHTML = `<div class="pdfv pptv"></div><div class="shblock" title="${isT ? 'استخدم الأسهم بالأسفل لتقليب الشرائح' : 'المعلم يعرض'}"></div>${isT ? '<div class="pdfbar"><button data-pg="-1" title="السابقة">›</button><span>…</span><button data-pg="1" title="التالية">‹</button></div>' : '<div class="pdfpg">…</div>'}`;
+  const host = box.querySelector('.pptv'), lab = box.querySelector('.pdfbar span') || box.querySelector('.pdfpg');
+  const frame = n => { let f = st.pool.get(n); if (f) return f;
+    f = document.createElement('iframe'); f.src = s.src + '&wdSlideIndex=' + n; f.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff;opacity:0;transition:opacity .25s';
+    f.onload = () => { f._ok = true; if (n === st.cur) show() }; host.appendChild(f); st.pool.set(n, f);
+    if (st.pool.size > 5) { const far = [...st.pool.keys()].sort((a, b) => Math.abs(b - st.cur) - Math.abs(a - st.cur))[0]; if (far !== n && far !== st.cur) { st.pool.get(far).remove(); st.pool.delete(far) } }
+    return f };
+  const show = () => { const f = st.pool.get(st.cur); if (!f || !f._ok) return; setTimeout(() => { if (st.pool.get(st.cur) !== f) return; st.pool.forEach((x, k) => { x.style.opacity = k === st.cur ? '1' : '0'; x.style.zIndex = k === st.cur ? '1' : '0' }) }, 900) };
+  const label = () => { lab.textContent = `شريحة ${st.cur}${st.n ? ' / ' + st.n : ''}`; box.querySelectorAll('[data-pg]').forEach(b => { b.disabled = (+b.dataset.pg < 0 && st.cur <= 1) || (+b.dataset.pg > 0 && st.n && st.cur >= st.n) }) };
+  const go = n => { n = Math.max(1, st.n ? Math.min(st.n, n) : n); if (n === st.cur) return; st.cur = n; label(); frame(n); show(); if (!st.n || n + 1 <= st.n) frame(n + 1); if (n > 1) frame(n - 1) };
+  box.onclick = e => { const b = e.target.closest('[data-pg]'); if (!b || !isT) return; const n = Math.max(1, st.cur + +b.dataset.pg); if (st.n && n > st.n) return; go(n); DB.update(`sessions/${T.code}/show`, { page: n }) };
+  if (isT) { st.key = e => { if (!box.isConnected) return document.removeEventListener('keydown', st.key); if (/INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) return; if (e.key === 'ArrowLeft' || e.key === 'PageDown') box.querySelector('[data-pg="1"]').click(); if (e.key === 'ArrowRight' || e.key === 'PageUp') box.querySelector('[data-pg="-1"]').click() }; document.addEventListener('keydown', st.key);
+    if (!st.n) { let file = ''; try { file = new URL(s.src).searchParams.get('src') || '' } catch (e) {}
+      if (file) loadJSZip().then(Z => fetch(file).then(r => r.arrayBuffer()).then(b => Z.loadAsync(b))).then(z => { const n = Object.keys(z.files).filter(f => /^ppt\/slides\/slide\d+\.xml$/.test(f)).length; if (n) { st.n = n; label(); DB.update(`sessions/${T.code}/show`, { n }) } }).catch(() => {}) } }
+  go(st.want);
+  return { go: (p, n) => { if (n && n !== st.n) { st.n = n; label() } go(p || 1) } };
+}
 /* ======================= PDF on every screen, pages turned by the teacher ======================= */
 function loadPdfJs() {
   if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
@@ -7810,7 +7836,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = 'c0952ac116';
+const BUILD = 'c6e564d8f7';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();

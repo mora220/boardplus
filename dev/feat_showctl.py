@@ -2,8 +2,11 @@
 1. «عرض للطلاب» is the teacher's presentation, not a free copy for every student:
    - PDF files are drawn page by page (pdf.js) on every screen — so they also appear on phones, where a PDF inside a
      frame stays blank — and only the teacher turns the pages (◀ ▶); the students follow.
+   - PowerPoint: shown through Microsoft's viewer one slide at a time (wdSlideIndex); the teacher turns the slides
+     with ‹ › (or the arrow keys) and every screen jumps to the same slide; neighbouring slides are preloaded; the
+     number of slides is read from the file.
    - links: the teacher chooses «👀 عرض فقط» (the default: students see it but cannot click, scroll or open it) or
-     «🎮 الطلاب يتفاعلون» (for a game or an activity they play themselves). PowerPoint/Word are view-only too.
+     «🎮 الطلاب يتفاعلون» (for a game or an activity they play themselves). Word/Excel are view-only.
 2. Attendance, «دخول حر»: a student marked absent by mistake can be marked present again (his row stays, every
    cell of the free-entry table can be tapped).
 3. Football: the score bug on every screen shows the real score at once (the goal animation follows), so the teacher's
@@ -12,11 +15,11 @@
 CSS = r"""
 .showov .pdfv{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#334155;overflow:hidden}
 .showov .pdfv canvas{background:#fff;box-shadow:0 12px 30px -10px rgba(0,0,0,.6);max-width:100%;max-height:100%}
-.showov .pdfbar{position:absolute;bottom:10px;left:50%;translate:-50% 0;display:flex;align-items:center;gap:8px;background:rgba(15,23,42,.88);color:#fff;border-radius:99px;padding:5px 8px;font-weight:700;z-index:2}
+.showov .pdfbar{position:absolute;bottom:10px;left:50%;translate:-50% 0;display:flex;align-items:center;gap:8px;background:rgba(15,23,42,.88);color:#fff;border-radius:99px;padding:5px 8px;font-weight:700;z-index:4}
 .showov .pdfbar button{width:40px;height:34px;border-radius:99px;border:0;background:#fff;color:#0f172a;font:800 18px/1 inherit;cursor:pointer}
 .showov .pdfbar button:disabled{opacity:.35}
 .showov .pdfbar span{min-width:84px;text-align:center;font-size:13px}
-.showov .pdfpg{position:absolute;top:8px;left:8px;background:rgba(15,23,42,.8);color:#fff;border-radius:99px;padding:3px 10px;font-size:12px;font-weight:700;z-index:2}
+.showov .pdfpg{position:absolute;top:8px;left:8px;background:rgba(15,23,42,.8);color:#fff;border-radius:99px;padding:3px 10px;font-size:12px;font-weight:700;z-index:4}
 .showov .shblock{position:absolute;inset:0;z-index:3;cursor:not-allowed}
 .shmode{display:flex;gap:6px;flex-wrap:wrap}
 .shmode button{flex:1;min-width:140px;border:1.5px solid var(--line);background:var(--surface);border-radius:12px;padding:8px 10px;font:700 13px inherit;color:var(--ink);cursor:pointer;text-align:start}
@@ -25,6 +28,32 @@ CSS = r"""
 """
 
 JS = r"""
+/* ======================= PowerPoint: the teacher turns the slides, everyone sees the same one ======================= */
+const isPpt = s => s && s.k === 'office' && /\.(pptx?|ppsx?)$/i.test(s.name || '');
+function loadJSZip() {
+  if (window.JSZip) return Promise.resolve(window.JSZip);
+  if (!window.__zipLoad) window.__zipLoad = new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'; sc.onload = () => ok(window.JSZip); sc.onerror = () => { window.__zipLoad = null; no(new Error('zip')) }; document.head.appendChild(sc) });
+  return window.__zipLoad;
+}
+function officeView(box, s, isT) {
+  const st = { cur: 0, want: s.page || 1, n: s.n || 0, pool: new Map() };
+  box.innerHTML = `<div class="pdfv pptv"></div><div class="shblock" title="${isT ? 'استخدم الأسهم بالأسفل لتقليب الشرائح' : 'المعلم يعرض'}"></div>${isT ? '<div class="pdfbar"><button data-pg="-1" title="السابقة">›</button><span>…</span><button data-pg="1" title="التالية">‹</button></div>' : '<div class="pdfpg">…</div>'}`;
+  const host = box.querySelector('.pptv'), lab = box.querySelector('.pdfbar span') || box.querySelector('.pdfpg');
+  const frame = n => { let f = st.pool.get(n); if (f) return f;
+    f = document.createElement('iframe'); f.src = s.src + '&wdSlideIndex=' + n; f.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff;opacity:0;transition:opacity .25s';
+    f.onload = () => { f._ok = true; if (n === st.cur) show() }; host.appendChild(f); st.pool.set(n, f);
+    if (st.pool.size > 5) { const far = [...st.pool.keys()].sort((a, b) => Math.abs(b - st.cur) - Math.abs(a - st.cur))[0]; if (far !== n && far !== st.cur) { st.pool.get(far).remove(); st.pool.delete(far) } }
+    return f };
+  const show = () => { const f = st.pool.get(st.cur); if (!f || !f._ok) return; setTimeout(() => { if (st.pool.get(st.cur) !== f) return; st.pool.forEach((x, k) => { x.style.opacity = k === st.cur ? '1' : '0'; x.style.zIndex = k === st.cur ? '1' : '0' }) }, 900) };
+  const label = () => { lab.textContent = `شريحة ${st.cur}${st.n ? ' / ' + st.n : ''}`; box.querySelectorAll('[data-pg]').forEach(b => { b.disabled = (+b.dataset.pg < 0 && st.cur <= 1) || (+b.dataset.pg > 0 && st.n && st.cur >= st.n) }) };
+  const go = n => { n = Math.max(1, st.n ? Math.min(st.n, n) : n); if (n === st.cur) return; st.cur = n; label(); frame(n); show(); if (!st.n || n + 1 <= st.n) frame(n + 1); if (n > 1) frame(n - 1) };
+  box.onclick = e => { const b = e.target.closest('[data-pg]'); if (!b || !isT) return; const n = Math.max(1, st.cur + +b.dataset.pg); if (st.n && n > st.n) return; go(n); DB.update(`sessions/${T.code}/show`, { page: n }) };
+  if (isT) { st.key = e => { if (!box.isConnected) return document.removeEventListener('keydown', st.key); if (/INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) return; if (e.key === 'ArrowLeft' || e.key === 'PageDown') box.querySelector('[data-pg="1"]').click(); if (e.key === 'ArrowRight' || e.key === 'PageUp') box.querySelector('[data-pg="-1"]').click() }; document.addEventListener('keydown', st.key);
+    if (!st.n) { let file = ''; try { file = new URL(s.src).searchParams.get('src') || '' } catch (e) {}
+      if (file) loadJSZip().then(Z => fetch(file).then(r => r.arrayBuffer()).then(b => Z.loadAsync(b))).then(z => { const n = Object.keys(z.files).filter(f => /^ppt\/slides\/slide\d+\.xml$/.test(f)).length; if (n) { st.n = n; label(); DB.update(`sessions/${T.code}/show`, { n }) } }).catch(() => {}) } }
+  go(st.want);
+  return { go: (p, n) => { if (n && n !== st.n) { st.n = n; label() } go(p || 1) } };
+}
 /* ======================= PDF on every screen, pages turned by the teacher ======================= */
 function loadPdfJs() {
   if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
@@ -64,11 +93,11 @@ def apply(s, rep):
     s = rep(s, "    ${s.k === 'web' || s.k === 'pdf' ? `<a href=\"${esc(s.src)}\" target=\"_blank\" rel=\"noopener\">↗ افتح</a>` : ''}",
             "    ${(s.k === 'web' && (isT || s.mode === 'free')) ? `<a href=\"${esc(s.src)}\" target=\"_blank\" rel=\"noopener\">↗ افتح</a>` : ''}${s.k === 'web' && !isT && s.mode !== 'free' ? '<small style=\"opacity:.75;white-space:nowrap\">👀 عرض من المعلم</small>' : ''}")
     s = rep(s, "    const same = cur && cur.src === s.src && cur.k === s.k; cur = s;\n    if (same) return sync(s);",
-            "    const same = cur && cur.src === s.src && cur.k === s.k && (cur.mode || '') === (s.mode || ''); cur = s;\n    if (same) { if (s.k === 'pdf' && ov._pdf) ov._pdf.go(s.page || 1); return sync(s) }")
+            "    const same = cur && cur.src === s.src && cur.k === s.k && (cur.mode || '') === (s.mode || ''); cur = s;\n    if (same) { if (ov._pdf) ov._pdf.go(s.page || 1, s.n); return sync(s) }")
     s = rep(s, "    ov.innerHTML = head(s) + `<div class=\"sb\">${body}</div>` + (isT && (s.k === 'audio' || s.k === 'video') ? '' : '');",
-            "    if (s.k === 'pdf') body = '';\n"
-            "    ov.innerHTML = head(s) + `<div class=\"sb\">${body}${!isT && (s.k === 'office' || (s.k === 'web' && s.mode !== 'free')) ? '<div class=\"shblock\" title=\"المعلم يعرض\"></div>' : ''}</div>`;\n"
-            "    ov._pdf = s.k === 'pdf' ? pdfView(ov.querySelector('.sb'), s, isT) : null;")
+            "    if (s.k === 'pdf' || isPpt(s)) body = '';\n"
+            "    ov.innerHTML = head(s) + `<div class=\"sb\">${body}${!isT && ((s.k === 'office' && !isPpt(s)) || (s.k === 'web' && s.mode !== 'free')) ? '<div class=\"shblock\" title=\"المعلم يعرض\"></div>' : ''}</div>`;\n"
+            "    ov._pdf = s.k === 'pdf' ? pdfView(ov.querySelector('.sb'), s, isT) : isPpt(s) ? officeView(ov.querySelector('.sb'), s, isT) : null;")
     # --- presentation: the teacher chooses how a link is shown
     s = rep(s, "    <small class=\"muted\">رابط يوتيوب، صفحة ويب، ملف صوت أو فيديو، أو عرض Google Slides</small>",
             "    <small class=\"muted\">رابط يوتيوب، صفحة ويب، ملف صوت أو فيديو، أو عرض Google Slides</small>\n"
