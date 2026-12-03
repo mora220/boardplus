@@ -7290,14 +7290,15 @@ function aiErrMsg(e) {
   if (/credit|balance|billing/i.test(t)) return 'رصيد حسابك في Anthropic لا يكفي. أضف رصيدًا من console.anthropic.com';
   return `حصل خطأ من الخدمة${s ? ` (${s})` : ''}. حاول مرة ثانية.`;
 }
+const arDigits = x => EN ? String(x) : String(x).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
 async function aiToItem(q) {
-  if (!q || !q.q) return null; const text = String(q.q).trim();
+  if (!q || !q.q) return null; const text = arDigits(String(q.q).trim());
   if (q.type === 'tf' || typeof q.answer === 'boolean') {
     const tv = q.answer === true || /^(true|صح|صحيح|صحيحة)$/i.test(String(q.answer).trim());
     return { img: await drawQuestion(text, [], 'tf'), ans: tv ? 'A' : 'B', kind: 'tf', text };
   }
-  const opts = (q.options || []).map(o => String(o).trim()).filter(Boolean).slice(0, 4); if (opts.length < 4) return null;
-  let ai = typeof q.answer === 'number' ? q.answer : 'ABCD'.indexOf(String(q.answer).toUpperCase()); if (ai < 0) ai = opts.indexOf(String(q.answer)); if (ai < 0 || ai > 3) ai = 0;
+  const opts = (q.options || []).map(o => arDigits(String(o).trim())).filter(Boolean).slice(0, 4); if (opts.length < 4) return null;
+  let ai = typeof q.answer === 'number' ? q.answer : 'ABCD'.indexOf(String(q.answer).toUpperCase()); if (ai < 0) ai = opts.indexOf(arDigits(String(q.answer).trim())); if (ai < 0 || ai > 3) ai = 0;
   const order = [0, 1, 2, 3]; for (let i = 3; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [order[i], order[j]] = [order[j], order[i]] }
   const sh = order.map(i => opts[i]), ans = 'ABCD'[order.indexOf(ai)];
   return { img: await drawQuestion(text, sh, 'mc'), ans, kind: 'mc', text, opts: sh };
@@ -7772,7 +7773,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '5d2e603a17';
+const BUILD = '335bb2e02b';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
