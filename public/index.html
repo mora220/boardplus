@@ -1282,6 +1282,7 @@ html[lang="en"] .sc.guest .nm::after{content:"Guest"}
 .fb-var{position:absolute;left:50%;top:16%;translate:-50% 0;z-index:5;background:#111827;color:#fff;border:3px solid #38bdf8;border-radius:14px;padding:10px 22px;font:900 24px var(--k-f1,inherit);box-shadow:0 0 30px rgba(56,189,248,.6);animation:fbIn .3s ease-out;white-space:nowrap}
 .fb-var small{display:block;font:700 15px var(--k-f1,inherit);color:#bae6fd;text-align:center}
 #raceT .crw{background:#9fc7ee}
+#raceT .crw::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at 50% 50%,transparent 62%,rgba(0,0,0,.28) 100%)}
 #raceT.caron .an{top:auto}
 .cr-tower{position:absolute;top:14px;left:14px;z-index:3;width:min(270px,34%);max-height:calc(100% - 80px);overflow:hidden;border-radius:12px;background:rgba(14,18,36,.82);color:#fff;font:700 14px/1.25 var(--k-f1,inherit);box-shadow:0 12px 30px -14px rgba(0,0,0,.7);direction:rtl}
 .cr-tower h4{margin:0;padding:8px 12px;font:900 15px var(--k-f1,inherit);background:linear-gradient(90deg,#e10600,#ff5a36);display:flex;justify-content:space-between;gap:8px}
@@ -5717,7 +5718,7 @@ function carLaps(n) { return Math.max(2, Math.min(8, Math.ceil((n || 1) / 3))) }
 function carEngine(host, sq, opt = {}) {
   const T3 = THREE, lite = !!opt.lite, rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), TAU = Math.PI * 2;
   const R = new T3.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  R.setPixelRatio(lite ? Math.min(devicePixelRatio || 1, 1.25) : Math.min(devicePixelRatio || 1, 1.75)); R.shadowMap.enabled = !lite; R.shadowMap.type = T3.PCFSoftShadowMap;
+  R.setPixelRatio(lite ? Math.min(devicePixelRatio || 1, 1.5) : Math.min(Math.max(devicePixelRatio || 1, 1.5), 2)); R.shadowMap.enabled = !lite; R.shadowMap.type = T3.PCFSoftShadowMap;
   R.outputEncoding = T3.sRGBEncoding; R.toneMapping = T3.ACESFilmicToneMapping; R.toneMappingExposure = .95;
   host.prepend(R.domElement);
   const scene = new T3.Scene(), FOV = lite ? 60 : 44, cam = new T3.PerspectiveCamera(FOV, 1, .25, 2200);
@@ -5730,7 +5731,7 @@ function carEngine(host, sq, opt = {}) {
   scene.fog = new T3.Fog(0xc9d9e6, 420, 1600);
   scene.add(new T3.HemisphereLight(0xdfeaff, 0x51663a, .5));
   const SUN = new T3.Vector3(.553, .743, .376).normalize();
-  const sun = new T3.DirectionalLight(0xfff0d8, 2.1); sun.castShadow = !lite; sun.shadow.mapSize.set(2048, 2048);
+  const sun = new T3.DirectionalLight(0xfff0d8, 2.1); sun.castShadow = !lite; sun.shadow.mapSize.set(lite ? 1024 : 4096, lite ? 1024 : 4096); sun.shadow.radius = 2.5;
   Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 10, far: 400 }); sun.shadow.bias = -.0003; sun.shadow.normalBias = .02; scene.add(sun); scene.add(sun.target);
   // ---- the circuit
   const P = [[0, -60], [70, -62], [105, -48], [116, -14], [92, 8], [58, 12], [40, 36], [52, 68], [26, 94], [-24, 92], [-50, 62], [-88, 58], [-112, 26], [-104, -22], [-66, -54]];
@@ -5876,7 +5877,8 @@ function carEngine(host, sq, opt = {}) {
     if (lite) { const sh = new T3.Mesh(new T3.PlaneGeometry(2.6, 6), new T3.MeshBasicMaterial({ map: blobT, transparent: true, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = .03; g.add(sh) }
     scene.add(g); return { g, body, wheels, steer, flame, brake };
   }
-  const tag = (txt, hex, me) => { const t = cnv(512, 128, (x, w, h) => { x.fillStyle = me ? '#ffcf3a' : 'rgba(14,18,36,.82)'; x.beginPath(); x.roundRect ? x.roundRect(10, 22, w - 20, h - 44, 34) : x.rect(10, 22, w - 20, h - 44); x.fill(); x.fillStyle = hex; x.fillRect(30, 40, 14, h - 80); x.fillStyle = me ? '#141a33' : '#fff'; x.font = "800 52px 'Baloo Bhaijaan 2', sans-serif"; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(txt).slice(0, 14), w / 2 + 12, h / 2 + 3) });
+  const tagDraw = (x, w, h, txt, hex, me) => { x.clearRect(0, 0, w, h); x.fillStyle = me ? '#ffcf3a' : 'rgba(14,18,36,.82)'; x.beginPath(); x.roundRect ? x.roundRect(10, 22, w - 20, h - 44, 34) : x.rect(10, 22, w - 20, h - 44); x.fill(); x.fillStyle = hex; x.fillRect(30, 40, 14, h - 80); x.fillStyle = me ? '#141a33' : '#fff'; const tx = String(txt).slice(0, 24); let fs = 52; x.font = `800 ${fs}px 'Baloo Bhaijaan 2', sans-serif`; while (x.measureText(tx).width > w - 90 && fs > 26) { fs -= 4; x.font = `800 ${fs}px 'Baloo Bhaijaan 2', sans-serif` } x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(tx, w / 2 + 12, h / 2 + 3) };
+  const tag = (txt, hex, me) => { const t = cnv(512, 128, (x, w, h) => tagDraw(x, w, h, txt, hex, me));
     const s = new T3.Sprite(new T3.SpriteMaterial({ map: t, depthTest: false, transparent: true })); s.scale.set(5.2, 1.3, 1); s.renderOrder = 10; scene.add(s); return s };
   // ---- smoke, sparks, fireworks
   const smokeTex = cnv(64, 64, (x) => { const g = x.createRadialGradient(32, 32, 2, 32, 32, 30); g.addColorStop(0, 'rgba(230,230,230,.85)'); g.addColorStop(1, 'rgba(230,230,230,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64) });
@@ -5901,12 +5903,12 @@ function carEngine(host, sq, opt = {}) {
     let c = C.get(sid);
     if (!c) { const m = makeCar(info.col, info.idx + 1), row = Math.floor(info.idx / 2);
       c = { sid, ...m, idx: info.idx, col: info.col, dist: -(row * 9 + 8), v: 0, lat: info.idx % 2 ? -3.2 : 3.2, bias: 0, tq: 0, fin: false, spin: 0, spinY: 0, spinDir: 1, boost: 0, wob: 0, pitch: 0, roll: 0, vPrev: 0, me: !!info.me, label: null };
-      if (!lite || info.me) c.label = tag(info.me ? (EN ? 'You' : 'أنت') : info.name, info.col, info.me); C.set(sid, c) }
+      c.name = info.me ? (EN ? 'You' : 'أنت') : (lite ? '' : info.name); c.label = tag(c.name || '•', info.col, info.me); if (lite && !info.me) c.label.scale.set(2.6, .65, 1); C.set(sid, c) }
     return c;
   }
   const hits = new Map();
-  const setFocus = (sid, ms) => { const n = performance.now(); if (n < focusLock) return; focus = { sid, until: n + ms }; focusLock = n + 3200 };   // at most one switch every ~3 s
-  let T0 = performance.now(), simT = 0, focusLock = 0, finN = 0, focus = null, camMode = 'chase', camT = 0, camLen = 7, tvP = null, standCam = null, shake = 0, celebrate = 0, excite = 0;
+  const setFocus = (sid, ms) => { const n = performance.now(), c = C.get(sid); if (n < focusLock || (c && c.fin)) return; focus = { sid, until: n + ms }; focusLock = n + 3200 };   // at most one switch every ~3 s
+  let T0 = performance.now(), simT = 0, focusLock = 0, finN = 0, camB = 0, lastTgt = null, podT = 0, podI = -1, focus = null, camMode = 'chase', camT = 0, camLen = 7, tvP = null, standCam = null, shake = 0, celebrate = 0, excite = 0;
   const camPos = new T3.Vector3(0, 40, -120), camLook = new T3.Vector3(), V3 = new T3.Vector3(), V4 = new T3.Vector3();
   const TV = []; for (let i = 0; i < 28; i++) { const s = S[Math.round(i / 28 * N) % N]; TV.push(s.p.clone().addScaledVector(s.n, (i % 2 ? outS : -outS) * (W / 2 + 16)).setY(5.5)) }
   function step(dt) {
@@ -5964,26 +5966,38 @@ function carEngine(host, sq, opt = {}) {
     }
     // the helicopter follows the leader
     rotor.rotation.y += dt * 38; trot.rotation.x += dt * 50;
-    const tgtC = (() => { const me = cars.find(c => c.me); if (me) return me; if (focus && C.get(focus.sid) && performance.now() < focus.until) return C.get(focus.sid); return lead })();
+    // who the camera shows: the cars still racing (the event car, else the leader of the race); once nobody is racing or
+    // answering any more, the finished cars one after another in finishing order
+    const tgtC = (() => { const me = cars.find(c => c.me); if (me) return me;
+      const racing = cars.filter(c => !c.fin), live = racing.filter(c => c.v > 1.5);
+      if (racing.length && (live.length || !cars.some(c => c.fin))) { const f = focus && C.get(focus.sid); if (f && !f.fin && performance.now() < focus.until) return f; return (live.length ? live : racing).reduce((b, c) => c.dist > b.dist ? c : b) }
+      const fins = cars.filter(c => c.fin).sort((x, y) => (x.finIdx || 0) - (y.finIdx || 0)); if (!fins.length) return lead;
+      if (!podT || simT - podT > 4.5) { podT = simT; podI = (podI + 1) % fins.length } return fins[podI % fins.length] })();
     if (tgtC) { const yaw = tgtC.g.rotation.y - tgtC.spinY; V4.set(tgtC.g.position.x - Math.sin(yaw) * 26 + Math.cos(yaw) * 20, 34 + Math.sin(simT * .5) * 2, tgtC.g.position.z - Math.cos(yaw) * 26 - Math.sin(yaw) * 20); heli.position.lerp(V4, Math.min(1, dt * .6));
       const hd = Math.atan2(tgtC.g.position.x - heli.position.x, tgtC.g.position.z - heli.position.z); let dh = hd - heli.rotation.y; dh = ((dh + Math.PI * 3) % TAU) - Math.PI; heli.rotation.y += dh * Math.min(1, dt * 1.5); heli.rotation.x = .12 + Math.sin(simT * .7) * .03 }
-    // cameras: chase, onboard, trackside TV, helicopter, crowd, overview (teacher); chase for the student
-    camT += dt; shake = Math.max(0, shake - dt);
-    if (!cars.some(c => c.me) && camT > camLen) { const modes = ['chase', 'tv', 'heli', 'onboard', 'crowd', 'tv', 'chase', 'overview'].filter(m => m !== camMode); camMode = modes[(Math.random() * modes.length) | 0]; camT = 0; camLen = { chase: 7, tv: 6, heli: 6, onboard: 5, crowd: 5, overview: 4 }[camMode]; tvP = null; standCam = null }
-    let fov = FOV;
+    // cameras: chase, onboard, trackside TV, helicopter, crowd, overview (teacher); chase for the student.
+    // No cuts: every change of shot or of car glides there (eased over ~2 s), then the camera locks on.
+    camT += dt; camB += dt;
+    const isMe = cars.some(c => c.me);
+    if (!isMe && camT > camLen) { const modes = ['chase', 'tv', 'heli', 'onboard', 'crowd', 'tv', 'chase', 'overview'].filter(m => m !== camMode); camMode = modes[(Math.random() * modes.length) | 0]; camT = 0; camB = 0; camLen = { chase: 10, tv: 9, heli: 9, onboard: 7, crowd: 7, overview: 7 }[camMode]; tvP = null; standCam = null }
+    if (tgtC && tgtC !== lastTgt) { lastTgt = tgtC; camB = 0 }
+    const ease = Math.min(1, camB / 2.2), sm = ease * ease * (3 - 2 * ease);
+    let fov = FOV, rate = 3, lr = 5;
     if (tgtC) {
-      const gp = tgtC.g.position, yaw = tgtC.g.rotation.y - tgtC.spinY, fx = Math.sin(yaw), fz = Math.cos(yaw), mode = cars.some(c => c.me) ? 'chase' : camMode;
-      if (mode === 'chase') { const back = tgtC.me ? 9.5 : 12, kv = Math.min(1, tgtC.v / 60); camPos.lerp(V3.set(gp.x - fx * (back + kv * 2), (tgtC.me ? 3.6 : 4.6) - kv * .6, gp.z - fz * (back + kv * 2)), Math.min(1, dt * 3.2)); camLook.lerp(V3.set(gp.x + fx * 8, 1, gp.z + fz * 8), Math.min(1, dt * 6)); fov = FOV + kv * 10 }
-      else if (mode === 'onboard') { camPos.set(gp.x - fx * .35, 1.42, gp.z - fz * .35); camLook.set(gp.x + fx * 20, .9, gp.z + fz * 20); fov = 68 }
-      else if (mode === 'tv') { if (!tvP || tvP.distanceTo(gp) > 90) { tvP = TV.reduce((b, p) => p.distanceToSquared(gp) < b.distanceToSquared(gp) ? p : b, TV[0]); camPos.copy(tvP) } camLook.lerp(V3.set(gp.x, 1, gp.z), Math.min(1, dt * 4)); fov = clamp(650 / Math.max(15, tvP.distanceTo(gp)), 10, 45) }
-      else if (mode === 'heli') { camPos.copy(heli.position).add(V3.set(0, -2, 0)); camLook.lerp(V3.set(gp.x + fx * 6, 0, gp.z + fz * 6), Math.min(1, dt * 3)); fov = 32 }
-      else if (mode === 'crowd') { if (!standCam) standCam = STANDS.reduce((b, s) => s.back.distanceToSquared(gp) < b.back.distanceToSquared(gp) ? s : b, STANDS[0]); camPos.copy(standCam.back); camLook.lerp(V3.set(gp.x, 1, gp.z), Math.min(1, dt * 3)); fov = clamp(900 / Math.max(20, standCam.back.distanceTo(gp)), 14, 50) }
-      else { camPos.lerp(V3.set(gp.x * .3, 230, gp.z * .3 - 260), Math.min(1, dt * .8)); camLook.lerp(V3.set(gp.x * .5, 0, gp.z * .5), Math.min(1, dt * 1.5)) }
-      if (tgtC.boost > 0 && mode !== 'onboard') shake = Math.max(shake, .15);
+      const gp = tgtC.g.position, yaw = tgtC.g.rotation.y - tgtC.spinY, fx = Math.sin(yaw), fz = Math.cos(yaw), mode = isMe ? 'chase' : camMode;
+      if (mode === 'chase') { const back = tgtC.me ? 9.5 : 12, kv = Math.min(1, tgtC.v / 60); V3.set(gp.x - fx * (back + kv * 2), (tgtC.me ? 3.6 : 4.6) - kv * .6, gp.z - fz * (back + kv * 2)); V4.set(gp.x + fx * 8, 1, gp.z + fz * 8); fov = FOV + kv * 10; rate = 3.2; lr = 6 }
+      else if (mode === 'onboard') { V3.set(gp.x - fx * .35, 1.42, gp.z - fz * .35); V4.set(gp.x + fx * 20, .9, gp.z + fz * 20); fov = 66; rate = 16; lr = 16 }
+      else if (mode === 'tv') { if (!tvP || tvP.distanceTo(gp) > 110) tvP = TV.reduce((b, p) => p.distanceToSquared(gp) < b.distanceToSquared(gp) ? p : b, TV[0]); V3.copy(tvP); V4.set(gp.x, 1, gp.z); fov = clamp(650 / Math.max(15, tvP.distanceTo(gp)), 12, 45); rate = 1.3; lr = 4 }
+      else if (mode === 'heli') { V3.copy(heli.position).y -= 2; V4.set(gp.x + fx * 6, 0, gp.z + fz * 6); fov = 32; rate = 2; lr = 3 }
+      else if (mode === 'crowd') { if (!standCam) standCam = STANDS.reduce((b, s) => s.back.distanceToSquared(gp) < b.back.distanceToSquared(gp) ? s : b, STANDS[0]); V3.copy(standCam.back); V4.set(gp.x, 1, gp.z); fov = clamp(900 / Math.max(20, standCam.back.distanceTo(gp)), 14, 50); rate = 1.2; lr = 3 }
+      else { V3.set(gp.x * .3, 230, gp.z * .3 - 260); V4.set(gp.x * .5, 0, gp.z * .5); rate = .8; lr = 1.5 }
       sun.position.copy(gp).addScaledVector(SUN, 160); sun.target.position.copy(gp);
-    } else { camPos.lerp(V3.set(s0.p.x + s0.t.x * 30 + s0.n.x * 9, 6.5, s0.p.z + s0.t.z * 30 + s0.n.z * 9), Math.min(1, dt * 2)); camLook.lerp(V3.set(s0.p.x - s0.t.x * 20, 1, s0.p.z - s0.t.z * 20), Math.min(1, dt * 2)); sun.position.copy(s0.p).addScaledVector(SUN, 160); sun.target.position.copy(s0.p) }
-    cam.fov += (fov - cam.fov) * Math.min(1, dt * 3); cam.updateProjectionMatrix();
-    cam.position.copy(camPos); if (shake > 0) cam.position.add(V3.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(.06)); cam.lookAt(camLook);
+    } else { V3.set(s0.p.x + s0.t.x * 30 + s0.n.x * 9, 6.5, s0.p.z + s0.t.z * 30 + s0.n.z * 9); V4.set(s0.p.x - s0.t.x * 20, 1, s0.p.z - s0.t.z * 20); rate = 2; lr = 2; sun.position.copy(s0.p).addScaledVector(SUN, 160); sun.target.position.copy(s0.p) }
+    V3.y = Math.max(1.1, V3.y);
+    const k = Math.min(1, dt * (.7 + (rate - .7) * sm)), kl = Math.min(1, dt * (1.2 + (lr - 1.2) * sm));
+    camPos.lerp(V3, k); camLook.lerp(V4, kl);
+    cam.fov += (fov - cam.fov) * Math.min(1, dt * (1 + 2 * sm)); cam.updateProjectionMatrix();
+    cam.position.copy(camPos); cam.lookAt(camLook);
   }
   const ro = new ResizeObserver(() => { const w = host.clientWidth || 1, h = host.clientHeight || 1; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix() }); ro.observe(host);
   let raf = 0, alive = true, FR = { k: 0, ema: 8, slow: false };
@@ -6005,6 +6019,7 @@ function carEngine(host, sq, opt = {}) {
     nitro(sid) { const c = C.get(sid); if (c) { c.boost = 2; setFocus(sid, 3500) } },
     spin(sid) { const c = C.get(sid); if (c) { c.spin = 1.4; c.spinDir = Math.random() < .5 ? -1 : 1; c.bias += (Math.random() < .5 ? -1 : 1) * 3; setFocus(sid, 3000) } },
     party() { celebrate = 8 },
+    ranks(order) { order.forEach((sid, i) => { const c = C.get(sid); if (!c || c.pos === i + 1) return; c.pos = i + 1; const txt = c.me ? `${c.name} · المركز ${i + 1}` : c.name ? `${c.name} · ${i + 1}` : `P${i + 1}`; const t = c.label.material.map, cv = t.image; tagDraw(cv.getContext('2d'), cv.width, cv.height, txt, c.col, c.me); t.needsUpdate = true }) },
     stop() { alive = false; cancelAnimationFrame(raf); clearInterval(sT); ro.disconnect(); try { if (snd) { snd.g.gain.value = 0; snd.ng.gain.value = 0; snd.o.stop(); snd.o2.stop(); snd.ns.stop() } } catch (e) {} scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { m.map && m.map.dispose(); m.dispose() }) }); if (scene.environment) scene.environment.dispose(); R.dispose(); R.domElement.remove() },
   };
 }
@@ -6062,7 +6077,7 @@ function drawCarT(el) {
     if (v.ok && v.p > 1) { CR.g && CR.g.nitro(sid); carFeed(c, `🚀 نيترو: ${names(sid)}`) } else if (v.ok) { CR.g && CR.g.nitro(sid) } else { CR.g && CR.g.spin(sid); carFeed(c, `💥 انزلاق: ${names(sid)} +${CR_PEN}ث`); try { SFX.tone(160, 0, .3, .08, 'sawtooth') } catch (e) {} }
     if (j === n - 1 && !CR.fin.has(sid)) { CR.fin.add(sid); const pos = st.filter(x => x.fin).findIndex(x => x.sid === sid); carFeed(c, `🏁 ${names(sid)} يعبر خط النهاية`); carCom(`🏁 ${names(sid)} أنهى السباق${pos >= 0 ? ` · المركز ${pos + 1} حتى الآن` : ''}`); try { FX.cheer(1.4, .25) } catch (e) {} }
   });
-  if (CR.g) CR.g.sync(carList(sq, null));
+  if (CR.g) { CR.g.sync(carList(sq, null)); CR.g.ranks(st.map(x => x.sid)) }
   if (!CR.tick) CR.tick = setInterval(() => { if (!CR.g || !RACE.sq || RACE.sq.vis !== 'car') { clearInterval(CR.tick); CR.tick = 0; return } CR.g.sync(carList(RACE.sq, null)) }, 1000);
   // timing tower
   const prev = CR.prev || {}; CR.prev = {}; st.forEach((x, i) => { CR.prev[x.sid] = i });
@@ -6105,7 +6120,7 @@ function carStuSync(sq) {
   if (q) q.textContent = my ? (my.fin ? `🏁 ${carTime(my.t)}` : `القطاع ${Math.min(my.d + 1, sq.n)} / ${sq.n}${my.w ? ` · +${my.w * CR_PEN}ث` : ''}`) : '';
   if (!CR.s || CR.sid !== sq.id) return;
   carEvents(sq, 'sseen', (sid, j, v) => { if (sq.st === 'end') return; if (v.ok) CR.s.nitro(sid); else CR.s.spin(sid) });
-  CR.s.sync(carList(sq, S.sid));
+  CR.s.sync(carList(sq, S.sid)); CR.s.ranks(st.map(x => x.sid));
   if (!CR.stick) CR.stick = setInterval(() => { if (!CR.s || !RACE.sq || RACE.sq.vis !== 'car') { clearInterval(CR.stick); CR.stick = 0; return } CR.s.sync(carList(RACE.sq, S.sid)) }, 1000);
 }
 function carTop(sq) {
@@ -7697,7 +7712,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = 'b9fc670e9f';
+const BUILD = 'b83a2f4bea';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();

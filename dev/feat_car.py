@@ -15,6 +15,7 @@ leaderboard are the usual quiz points."""
 
 CSS = r"""
 #raceT .crw{background:#9fc7ee}
+#raceT .crw::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at 50% 50%,transparent 62%,rgba(0,0,0,.28) 100%)}
 #raceT.caron .an{top:auto}
 .cr-tower{position:absolute;top:14px;left:14px;z-index:3;width:min(270px,34%);max-height:calc(100% - 80px);overflow:hidden;border-radius:12px;background:rgba(14,18,36,.82);color:#fff;font:700 14px/1.25 var(--k-f1,inherit);box-shadow:0 12px 30px -14px rgba(0,0,0,.7);direction:rtl}
 .cr-tower h4{margin:0;padding:8px 12px;font:900 15px var(--k-f1,inherit);background:linear-gradient(90deg,#e10600,#ff5a36);display:flex;justify-content:space-between;gap:8px}
@@ -119,7 +120,7 @@ function drawCarT(el) {
     if (v.ok && v.p > 1) { CR.g && CR.g.nitro(sid); carFeed(c, `🚀 نيترو: ${names(sid)}`) } else if (v.ok) { CR.g && CR.g.nitro(sid) } else { CR.g && CR.g.spin(sid); carFeed(c, `💥 انزلاق: ${names(sid)} +${CR_PEN}ث`); try { SFX.tone(160, 0, .3, .08, 'sawtooth') } catch (e) {} }
     if (j === n - 1 && !CR.fin.has(sid)) { CR.fin.add(sid); const pos = st.filter(x => x.fin).findIndex(x => x.sid === sid); carFeed(c, `🏁 ${names(sid)} يعبر خط النهاية`); carCom(`🏁 ${names(sid)} أنهى السباق${pos >= 0 ? ` · المركز ${pos + 1} حتى الآن` : ''}`); try { FX.cheer(1.4, .25) } catch (e) {} }
   });
-  if (CR.g) CR.g.sync(carList(sq, null));
+  if (CR.g) { CR.g.sync(carList(sq, null)); CR.g.ranks(st.map(x => x.sid)) }
   if (!CR.tick) CR.tick = setInterval(() => { if (!CR.g || !RACE.sq || RACE.sq.vis !== 'car') { clearInterval(CR.tick); CR.tick = 0; return } CR.g.sync(carList(RACE.sq, null)) }, 1000);
   // timing tower
   const prev = CR.prev || {}; CR.prev = {}; st.forEach((x, i) => { CR.prev[x.sid] = i });
@@ -162,7 +163,7 @@ function carStuSync(sq) {
   if (q) q.textContent = my ? (my.fin ? `🏁 ${carTime(my.t)}` : `القطاع ${Math.min(my.d + 1, sq.n)} / ${sq.n}${my.w ? ` · +${my.w * CR_PEN}ث` : ''}`) : '';
   if (!CR.s || CR.sid !== sq.id) return;
   carEvents(sq, 'sseen', (sid, j, v) => { if (sq.st === 'end') return; if (v.ok) CR.s.nitro(sid); else CR.s.spin(sid) });
-  CR.s.sync(carList(sq, S.sid));
+  CR.s.sync(carList(sq, S.sid)); CR.s.ranks(st.map(x => x.sid));
   if (!CR.stick) CR.stick = setInterval(() => { if (!CR.s || !RACE.sq || RACE.sq.vis !== 'car') { clearInterval(CR.stick); CR.stick = 0; return } CR.s.sync(carList(RACE.sq, S.sid)) }, 1000);
 }
 function carTop(sq) {
