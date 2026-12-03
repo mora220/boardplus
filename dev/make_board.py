@@ -498,6 +498,8 @@ import feat_ui2
 s = feat_ui2.apply(s, _r1)
 import feat_ardigits
 s = feat_ardigits.apply(s, _r1)
+import feat_showctl
+s = feat_showctl.apply(s, _r1)
 import feat_autoupd
 s = feat_autoupd.apply(s, _r1)
 
