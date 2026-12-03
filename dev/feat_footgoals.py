@@ -21,7 +21,7 @@ function footGoals(sq) {
     if (!(A.length === N && B.length === N) && !(end && A.length && B.length)) break;   // a goal once both teams have ten more answers
     const av = { r: A.filter(x => x.ok).length / A.length, b: B.filter(x => x.ok).length / B.length };
     const fin = X => X.length ? X[X.length - 1].at : Infinity;                    // equal share: the team that finished its ten first
-    const w = Math.abs(av.r - av.b) > 1e-9 ? (av.r > av.b ? 'r' : 'b') : fin(A) !== fin(B) ? (fin(A) < fin(B) ? 'r' : 'b') : null;
+    const w = Math.abs(av.r - av.b) > 1e-9 ? (av.r > av.b ? 'r' : 'b') : av.r > 0 && fin(A) !== fin(B) ? (fin(A) < fin(B) ? 'r' : 'b') : null;
     if (!w) continue;
     const ch = w === 'r' ? A : B, first = {};
     for (const x of ch) if (x.ok && first[x.sid] == null) first[x.sid] = x.at;

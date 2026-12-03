@@ -486,6 +486,8 @@ import feat_livecount
 s = feat_livecount.apply(s, _r1)
 import feat_footsmooth
 s = feat_footsmooth.apply(s, _r1)
+import feat_footvar
+s = feat_footvar.apply(s, _r1)
 import feat_car
 s = feat_car.apply(s, _r1)
 import feat_autoupd
