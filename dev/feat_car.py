@@ -5,7 +5,7 @@ sky with sun shadows) and open-wheel race cars in different liveries (glossy pai
 turning wheels, exhaust flames).
 How it works (a different way of thinking from the team modes): it is a race against the clock. Every question is a
 sector of the race (two laps in all). A right answer drives the car through the next sector, a quick right answer
-fires the nitro; a wrong answer (or running out of time) still moves on, but the car spins off and gets an 8-second
+fires the nitro; a wrong answer (or running out of time) still moves on, but the car spins off and gets an 3-second
 time penalty. Students who rush and guess end up slower than careful ones. The classification is the race time after
 penalties: finished cars by time, the others by sectors done. Points for the leaderboard are the usual quiz points.
 The teacher sees the broadcast: chase, trackside and helicopter cameras, a timing tower with every driver, a feed of
@@ -46,7 +46,7 @@ CSS = r"""
 JS = r"""
 /* ======================= car race (three.js) ======================= */
 const CR = { id: null, g: null, s: null, sid: null, seen: null, sseen: null, start: 0, fin: new Set(), stand: [] };
-const CR_PEN = 8, CR_LAPS = 2;
+const CR_PEN = 3, CR_LAPS = 2;
 const CR_COL = ['#e10600', '#1e5bff', '#ffcf3a', '#16a34a', '#ff7a00', '#7c3aed', '#00b8d9', '#ff3d9a', '#ffffff', '#0f172a', '#8b5a2b', '#a3e635', '#c0c7d1', '#b91c1c', '#0ea5e9', '#f59e0b'];
 function carStand(sq, a) {
   const n = sq.n || 0, out = [];

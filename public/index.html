@@ -5602,7 +5602,7 @@ window.BP_VIS = Date.now(); document.addEventListener('visibilitychange', () => 
 
 /* ======================= car race (three.js) ======================= */
 const CR = { id: null, g: null, s: null, sid: null, seen: null, sseen: null, start: 0, fin: new Set(), stand: [] };
-const CR_PEN = 8, CR_LAPS = 2;
+const CR_PEN = 3, CR_LAPS = 2;
 const CR_COL = ['#e10600', '#1e5bff', '#ffcf3a', '#16a34a', '#ff7a00', '#7c3aed', '#00b8d9', '#ff3d9a', '#ffffff', '#0f172a', '#8b5a2b', '#a3e635', '#c0c7d1', '#b91c1c', '#0ea5e9', '#f59e0b'];
 function carStand(sq, a) {
   const n = sq.n || 0, out = [];
@@ -7457,7 +7457,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '48a6d5bbc4';
+const BUILD = '88a76acc01';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
