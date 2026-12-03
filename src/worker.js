@@ -148,7 +148,17 @@ async function voice(req, url, env) {
     const code = url.searchParams.get('code') || ''; if (!/^\d{6}$/.test(code)) return json({ error: 'bad' }, 400);
     const g = await (await roomStub(env, 's:' + code).fetch(new Request('https://room/get?path=meta/active', { headers: new Headers({ 'X-Room': 's:' + code }) }))).json().catch(() => ({}));
     if (g.v !== true) return json({ error: 'no session' }, 404);
-    return call('POST', '/sessions/new');
+    const r = await fetch(RTC_API + env.RTC_APP_ID + '/sessions/new', { method: 'POST', headers: { authorization: 'Bearer ' + env.RTC_APP_SECRET } });
+    const out = await r.json().catch(() => ({})); if (!r.ok) return json(out, r.status);
+    out.iceServers = [{ urls: 'stun:stun.cloudflare.com:3478' }];
+    if (env.TURN_KEY_ID && env.TURN_KEY_TOKEN) {                       // relay over TCP/TLS 443 for networks that block UDP
+      try {
+        const t = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${env.TURN_KEY_ID}/credentials/generate-ice-servers`, { method: 'POST', headers: { authorization: 'Bearer ' + env.TURN_KEY_TOKEN, 'content-type': 'application/json' }, body: JSON.stringify({ ttl: 14400 }) });
+        const j = await t.json(); const list = Array.isArray(j.iceServers) ? j.iceServers : j.iceServers ? [j.iceServers] : [];
+        out.iceServers = list.map(x => ({ ...x, urls: [].concat(x.urls || []).filter(u => !/:53(\?|$)/.test(u)) })).filter(x => x.urls.length);
+      } catch (e) {}
+    }
+    return json(out);
   }
   const sid = url.searchParams.get('sid') || ''; if (!/^[A-Za-z0-9_-]{8,100}$/.test(sid)) return json({ error: 'bad' }, 400);
   const txt = await req.text(); if (txt.length > 200000) return json({ error: 'big' }, 413);

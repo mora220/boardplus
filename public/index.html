@@ -1385,7 +1385,8 @@ html[data-pal]:not([data-pal="grape"]) .owlt .bb{background:var(--accent)!import
 #vc .all{background:transparent;color:#fecaca;border:1px solid rgba(254,202,202,.5)}
 #vc .snd{background:#fbbf24;color:#141a33}
 #vc .ttl{padding:0 6px;color:#cbd5e1;font-weight:600}
-@media (max-width:640px){#vc{left:8px;bottom:8px}#vc .ttl{display:none}#vc .ppl{max-width:52vw}}
+#vc.t{top:78px;bottom:auto}#vc.s{top:66px;bottom:auto}
+@media (max-width:640px){#vc{left:8px}#vc.t{top:auto;bottom:8px}#vc .ttl{display:none}#vc .ppl{max-width:52vw}}
 .selbox{position:absolute;z-index:3;border:2px dashed var(--red);background:rgba(224,36,47,.08);border-radius:4px;pointer-events:none}
 /* quiz */
 .qz{position:fixed;inset:0;z-index:30;background:var(--wall);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
@@ -6387,10 +6388,14 @@ async function vcApi(op, q, method, body) {
 const vcRun = f => (VC.q = VC.q.then(f).catch(e => console.warn('[voice]', e)));     // one negotiation at a time
 async function vcPC() {
   if (VC.pc) return VC.pc;
-  const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }], bundlePolicy: 'max-bundle' });
+  const j = await vcApi('new', { code: VC.code }, 'POST');
+  const pc = new RTCPeerConnection({ iceServers: j.iceServers || [{ urls: 'stun:stun.cloudflare.com:3478' }], bundlePolicy: 'max-bundle' });
   pc.ontrack = e => { const key = VC.byMid.get(e.transceiver.mid); if (key) vcPlay(key, e.track) };
   pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed' && VC.pc === pc) { vcLeave(); VC.ctx = ''; setTimeout(() => vcTick(), 1500) } };
-  const j = await vcApi('new', { code: VC.code }, 'POST'); VC.sid = j.sessionId; VC.pc = pc; return pc;
+  VC.sid = j.sessionId; VC.pc = pc; return pc;
+}
+function vcLinked(pc, ms) {                            // wait until the audio connection is up
+  return new Promise(ok => { if (pc.connectionState === 'connected') return ok(true); const t0 = Date.now(), iv = setInterval(() => { if (pc.connectionState === 'connected' || Date.now() - t0 > ms) { clearInterval(iv); ok(pc.connectionState === 'connected') } }, 150) });
 }
 async function vcReneg(res) {
   if (!res.requiresImmediateRenegotiation) return;
@@ -6406,9 +6411,9 @@ function vcPlay(key, track) {
 async function vcPull(key, x) {
   const pc = await vcPC();
   const res = await vcApi('tracks', { sid: VC.sid }, 'POST', { tracks: [{ location: 'remote', sessionId: x.s, trackName: x.tr }] });
-  const t = (res.tracks || [])[0]; if (!t || t.errorCode || !t.mid) throw new Error((t && t.errorDescription) || 'pull');
-  VC.byMid.set(t.mid, key); VC.pulled.set(key, { s: x.s, mid: t.mid });
-  await vcReneg(res);
+  const t = (res.tracks || [])[0]; if (t && t.mid && !t.errorCode) { VC.byMid.set(t.mid, key); VC.pulled.set(key, { s: x.s, mid: t.mid }) }
+  await vcReneg(res);                                   // always finish the exchange, even when the track was not ready
+  if (!t || t.errorCode || !t.mid) throw new Error((t && t.errorDescription) || 'pull');
 }
 function vcDrop(key) {
   const p = VC.pulled.get(key); VC.pulled.delete(key);
@@ -6437,7 +6442,8 @@ async function vcMicOn() {
         VC.tx = pc.addTransceiver(VC.mic, { direction: 'sendonly' });
         const off = await pc.createOffer(); await pc.setLocalDescription(off);
         const res = await vcApi('tracks', { sid: VC.sid }, 'POST', { sessionDescription: { type: 'offer', sdp: pc.localDescription.sdp }, tracks: [{ location: 'local', mid: VC.tx.mid, trackName: 'mic' }] });
-        await pc.setRemoteDescription(res.sessionDescription); ok();
+        await pc.setRemoteDescription(res.sessionDescription);
+        if (!(await vcLinked(pc, 12000))) throw new Error('no link'); ok();
       } catch (e) { no(e); throw e }
     })).catch(() => { toast('تعذر تشغيل المايك، حاول مرة ثانية', true); try { VC.mic.stop() } catch (e) {} VC.mic = null });
     if (!VC.mic) return;
@@ -6472,7 +6478,7 @@ function vcEnter(ctx, code, key, name) {
 function vcUI() {
   let el = $('#vc'); if (!el) { el = document.createElement('div'); el.id = 'vc'; document.body.appendChild(el) }
   el.hidden = !VC.ctx; if (!VC.ctx) return;
-  const isT = VC.key === 't'; el.classList.toggle('t', isT);
+  const isT = VC.key === 't'; el.classList.toggle('t', isT); el.classList.toggle('s', !isT);
   const ppl = Object.entries(VC.list || {}).filter(([k, x]) => x && x.s && k !== VC.key).sort((a, b) => (a[0] === 't' ? -1 : b[0] === 't' ? 1 : (a[1].m === true) - (b[1].m === true)));
   const chip = ([k, x]) => `<span class="p${k === 't' ? '' : ' st'}${x.m === true ? ' mut' : ''}" data-k="${esc(k)}" title="${isT && k !== 't' && x.m !== true ? 'اضغط لقفل مايكه' : ''}">${x.m === true ? '🔇' : '🎙️'} ${esc(k === 't' ? 'المعلم' : (x.n || 'طالب'))}</span>`;
   el.innerHTML = `<button type="button" class="mic${VC.muted ? '' : ' live'}" data-v="mic" title="${VC.muted ? 'افتح المايك' : 'اقفل المايك'}">${VC.muted ? VC_ICO.off : VC_ICO.on}<span class="ttl" style="color:inherit;padding:0">${VC.muted ? 'المايك مقفول' : 'المايك مفتوح'}</span></button>`
@@ -8065,7 +8071,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '0281bd89d8';
+const BUILD = 'c713e4217f';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
