@@ -3142,7 +3142,8 @@ $('#jName').value = ls.get('rb_name') || '';
 async function signWith(kind, d, btn) {
   const err = $('#aErr'); err.textContent = ''; btn.disabled = true;
   try {
-    let u = DB.user(); if (!u) u = await DB.signIn(kind, d);
+    if (DB.user() && !(kind === 'email' && d.reset)) { try { await DB.signOut() } catch (e) {} }
+    let u = await DB.signIn(kind, d);
     if (!u) { btn.disabled = false; return }
     try { await resolveUser(u) } catch (x) { if (x.code !== 'pending') await DB.signOut(); throw x }
   } catch (x) {
@@ -7762,7 +7763,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = 'b2a0373347';
+const BUILD = '5d2e603a17';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
