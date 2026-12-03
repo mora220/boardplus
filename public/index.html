@@ -1309,6 +1309,11 @@ html[lang="en"] .sc.guest .nm::after{content:"Guest"}
 .crhi .car{font-size:64px;line-height:1}
 .crhi ul{list-style:none;padding:0;margin:8px auto;display:grid;gap:6px;max-width:440px;text-align:start}
 .crhi li{background:rgba(255,255,255,.12);border-radius:12px;padding:8px 12px;font-weight:700}
+#teacher .brand .ava{cursor:pointer;transition:box-shadow .2s}
+#teacher .brand .ava:hover{box-shadow:0 0 0 3px var(--accent-soft),0 0 0 5px var(--accent)}
+.phdlg{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
+.phdlg img{width:128px;height:128px;border-radius:50%;object-fit:cover;box-shadow:0 10px 26px -12px rgba(0,0,0,.45);border:4px solid #fff}
+.phdlg .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .selbox{position:absolute;z-index:3;border:2px dashed var(--red);background:rgba(224,36,47,.08);border-radius:4px;pointer-events:none}
 /* quiz */
 .qz{position:fixed;inset:0;z-index:30;background:var(--wall);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
@@ -2278,7 +2283,7 @@ body{font-family:var(--f-body)}
 <div class="watchbar" id="watchBar" hidden>👁 <span>أنت داخل حصة <b id="watchName"></b> كمدير</span><button id="watchBack">رجوع لحصتي</button></div>
 <section id="teacher" class="app" hidden>
   <header class="top gut">
-    <div class="brand"><img class="ava" src="" alt=""><div><div class="word">Board<b>Plus</b></div><div class="sub tname"><span id="tName">لوحة المعلم</span><button class="namebtn" id="tNameEdit" type="button" title="تعديل اسمك اللي يظهر للطلاب" aria-label="تعديل اسمك">✎</button></div></div></div>
+    <div class="brand"><img class="ava" src="" alt="" title="تغيير صورتك" referrerpolicy="no-referrer"><div><div class="word">Board<b>Plus</b></div><div class="sub tname"><span id="tName">لوحة المعلم</span><button class="namebtn" id="tNameEdit" type="button" title="تعديل اسمك اللي يظهر للطلاب" aria-label="تعديل اسمك">✎</button></div></div></div>
     <div class="clock hide-sm" id="tClock"></div>
     <div class="grow"></div>
     <div class="codebox"><div><div class="lbl">كود الجلسة</div><div class="val num" id="tCode">------</div></div>
@@ -6117,6 +6122,32 @@ function carEndHTML(sq) {
   return `<h1>${medal(me)}</h1><p style="font-size:24px">🏁 مركزك في السباق ${me + 1} من ${st.length}</p><p>${my.fin ? `⏱️ وقتك ${carTime(my.t)}` : `أنهيت ${my.d} من ${sq.n} قطاعات`}${my.w ? ` · منها ${my.w * CR_PEN} ثوانٍ عقوبات` : ''}</p>`;
 }
 
+/* ======================= change the profile photo ======================= */
+function squarePhoto(file) {
+  return new Promise((ok, no) => { const fr = new FileReader(); fr.onerror = no; fr.onload = () => { const im = new Image(); im.onerror = no; im.onload = () => {
+    const s = Math.min(im.width, im.height), c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 256, 256);
+    x.drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 0, 0, 256, 256); ok(c.toDataURL('image/jpeg', .85)) }; im.src = fr.result }; fr.readAsDataURL(file) });
+}
+async function setMyPhoto(photo, chosen) {
+  ME.photo = photo || ''; applyTeacherBrand();
+  await DB.update(`teachers/${ME.uid}`, { photo: ME.photo || null, photoSet: chosen ? true : null });
+  if (T.code && !T.watch) DB.update(`sessions/${T.code}/tinfo`, { photo: ME.photo }).catch(() => {});
+}
+function openPhoto() {
+  if (!ME.uid || ME.uid === 'demo') return toast('سجّل الدخول أولًا لتغيير صورتك', true);
+  modal(`<div class="phdlg"><h3 class="aih" style="margin:0">صورتك الشخصية</h3><img id="phPrev" src="${photoOf(ME.name, ME.photo)}" alt="" referrerpolicy="no-referrer"><p class="muted" style="margin:0">تظهر لطلابك عند الدخول للحصة وفي أعلى السبورة.</p>
+    <div class="row"><button class="btn pri" id="phPick">📷 اختيار صورة</button><button class="btn" id="phGoogle">↺ صورة Google</button><button class="btn" id="phNone">بدون صورة</button></div>
+    <input type="file" id="phFile" accept="image/*" hidden><div class="row"><button class="btn" data-close>إغلاق</button></div></div>`, (v, close) => {
+    const f = v.querySelector('#phFile'), prev = v.querySelector('#phPrev');
+    v.querySelector('#phPick').onclick = () => f.click();
+    f.onchange = async () => { const file = f.files && f.files[0]; if (!file) return; try { const d = await squarePhoto(file); prev.src = d; await setMyPhoto(d, true); toast('تم تغيير صورتك ✓') } catch (e) { toast('تعذّر حفظ الصورة، جرّب صورة أخرى', true) } };
+    v.querySelector('#phGoogle').onclick = async () => { let g = ''; try { const u = window.firebase && firebase.auth && firebase.auth().currentUser; g = (u && (u.photoURL || (u.providerData || []).map(p => p.photoURL).find(Boolean))) || '' } catch (e) {}
+      if (!g) return toast('حسابك ما فيه صورة من Google', true); prev.src = g; try { await setMyPhoto(g, false); toast('رجعت صورة Google ✓') } catch (e) { toast('تعذّر الحفظ', true) } };
+    v.querySelector('#phNone').onclick = async () => { prev.src = photoOf(ME.name, ''); try { await setMyPhoto('', true); toast('تم حذف الصورة') } catch (e) { toast('تعذّر الحفظ', true) } };
+  });
+}
+document.addEventListener('click', e => { if (e.target.closest('#teacher .brand .ava') && !T.watch) openPhoto() });
+
 /* ======================= STUDENT ======================= */
 const S = { code: null, sid: null, meta: {}, tMap: new Map(), mine: new Map(), marks: new Map(), bg: { type: 'plain', img: null }, unsubs: [], board: null, tool: null, seen: false, ready: false };
 function initStudentUI() {
@@ -7666,7 +7697,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '0e025b0b68';
+const BUILD = 'b9fc670e9f';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();

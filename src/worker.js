@@ -280,7 +280,7 @@ export class Room extends DurableObject {
   canWrite(a, s, v) {
     const k = this.kind;
     if (k === 'g' || k === 'b') return true;           // games are open; banks are gated when the socket opens
-    if (k === 'd') return !!a.adm || (s[0] === 'teachers' && s[1] === a.uid && s.length >= 3 && ['name', 'live', 'lang'].includes(s[2]) && JSON.stringify(v || '').length < 2000);
+    if (k === 'd') return !!a.adm || (s[0] === 'teachers' && s[1] === a.uid && s.length === 3 && ((['name', 'live', 'lang'].includes(s[2]) && JSON.stringify(v || '').length < 2000) || (s[2] === 'photo' && (v == null || (typeof v === 'string' && v.length < 150000 && /^(data:image\/(jpeg|png|webp);base64,|https:\/\/)/.test(v)))) || (s[2] === 'photoSet' && (v == null || v === true))));
     if (a.role === 't') return true;                   // the session's teacher
     if (getIn(this.tree, ['meta', 'active']) !== true) return false;
     if (s[0] === 'roster' && s.length >= 2) {

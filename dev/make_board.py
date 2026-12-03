@@ -490,6 +490,8 @@ import feat_footvar
 s = feat_footvar.apply(s, _r1)
 import feat_car
 s = feat_car.apply(s, _r1)
+import feat_photo
+s = feat_photo.apply(s, _r1)
 import feat_autoupd
 s = feat_autoupd.apply(s, _r1)
 
