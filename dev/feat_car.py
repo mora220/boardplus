@@ -48,16 +48,16 @@ CSS = r"""
 JS = r"""
 /* ======================= car race (three.js) ======================= */
 const CR = { id: null, g: null, s: null, sid: null, seen: null, sseen: null, start: 0, fin: new Set(), stand: [] };
-const CR_PEN = 2;
+const CR_PEN = 0;
 const CR_COL = ['#e10600', '#1e5bff', '#ffcf3a', '#16a34a', '#ff7a00', '#7c3aed', '#00b8d9', '#ff3d9a', '#ffffff', '#0f172a', '#8b5a2b', '#a3e635', '#c0c7d1', '#b91c1c', '#0ea5e9', '#f59e0b'];
 function carStand(sq, a) {
   const n = sq.n || 0, out = [];
   for (const [sid, m] of Object.entries(a || {})) {
     if (!m || !m.go) continue; let d = 0; while (d < n && m[d]) d++; let w = 0; for (let j = 0; j < d; j++) if (!m[j].ok) w++;
     const go = +m.go.at || 0, last = d ? (+m[d - 1].at || go) : go;
-    out.push({ sid, d, w, fin: d >= n && n > 0, go, last, t: Math.max(0, (last - go) / 1000) + CR_PEN * w, nitro: Object.values(m).filter(v => v && v.p > 1).length });
+    out.push({ sid, d, w, fin: d >= n && n > 0, go, last, ok: d - w, t: Math.max(0, (last - go) / 1000), nitro: Object.values(m).filter(v => v && v.p > 1).length });
   }
-  out.sort((x, y) => (y.fin - x.fin) || (x.fin ? x.t - y.t : (y.d - x.d) || (x.t - y.t)) || (x.sid < y.sid ? -1 : 1));
+  out.sort((x, y) => (y.ok - x.ok) || (x.t - y.t) || (x.sid < y.sid ? -1 : 1));      // most right answers first, then the quickest
   return out;
 }
 function carColors(a) { const ids = Object.entries(a || {}).filter(([, m]) => m && m.go).sort((x, y) => ((+x[1].go.at || 0) - (+y[1].go.at || 0)) || (x[0] < y[0] ? -1 : 1)).map(x => x[0]); const c = {}; ids.forEach((sid, i) => { c[sid] = { col: CR_COL[i % CR_COL.length], idx: i } }); return c }
@@ -72,9 +72,9 @@ function carList(sq, meSid) {
   for (const [sid, m] of Object.entries(a)) {
     if (!m || !m.go || !cols[sid]) continue; let d = 0; while (d < n && m[d]) d++;
     const last = d ? +m[d - 1].at || 0 : +m.go.at || 0, lim = +((sq.lim || [])[Math.min(d, n - 1)]) || 30;
-    const creep = d >= n || sq.st === 'end' ? 0 : Math.min(.72, Math.max(0, (now - last) / 1000 / lim) * .72);
+    let w = 0; for (let j = 0; j < d; j++) if (!m[j].ok) w++;
     const nm = ROLE === 't' ? ((T.st.get(sid) || {}).info || {}).name || '' : '';
-    out.push({ sid, name: nm, col: cols[sid].col, idx: cols[sid].idx, d, fin: d >= n && n > 0, creep, me: sid === meSid });
+    out.push({ sid, name: nm, col: cols[sid].col, idx: cols[sid].idx, d, prog: (d - w) + w * .35, fin: d >= n && n > 0, me: sid === meSid });
   }
   return out;
 }
@@ -117,7 +117,7 @@ function drawCarT(el) {
   const st = carStand(sq, RACE.a); CR.stand = st;
   carEvents(sq, 'seen', (sid, j, v) => {
     if (end || !cols[sid]) return; const c = cols[sid].col;
-    if (v.ok && v.p > 1) { CR.g && CR.g.nitro(sid); carFeed(c, `🚀 نيترو: ${names(sid)}`) } else if (v.ok) { CR.g && CR.g.nitro(sid) } else { CR.g && CR.g.spin(sid); carFeed(c, `💥 انزلاق: ${names(sid)} +${CR_PEN}ث`); try { SFX.tone(160, 0, .3, .08, 'sawtooth') } catch (e) {} }
+    if (v.ok && v.p > 1) { CR.g && CR.g.nitro(sid); carFeed(c, `🚀 نيترو: ${names(sid)}`) } else if (v.ok) { CR.g && CR.g.nitro(sid) } else { CR.g && CR.g.spin(sid); carFeed(c, `💥 انزلاق: ${names(sid)}`); try { SFX.tone(160, 0, .3, .08, 'sawtooth') } catch (e) {} }
     if (j === n - 1 && !CR.fin.has(sid)) { CR.fin.add(sid); const pos = st.filter(x => x.fin).findIndex(x => x.sid === sid); carFeed(c, `🏁 ${names(sid)} يعبر خط النهاية`); carCom(`🏁 ${names(sid)} أنهى السباق${pos >= 0 ? ` · المركز ${pos + 1} حتى الآن` : ''}`); try { FX.cheer(1.4, .25) } catch (e) {} }
   });
   if (CR.g) { CR.g.sync(carList(sq, null)); CR.g.ranks(st.map(x => x.sid)) }
@@ -125,7 +125,7 @@ function drawCarT(el) {
   // timing tower
   const prev = CR.prev || {}; CR.prev = {}; st.forEach((x, i) => { CR.prev[x.sid] = i });
   const LP = carLaps(n), lead = st[0], lap = lead ? Math.min(LP, Math.floor(lead.d / Math.max(1, n) * LP) + 1) : 1;
-  const tw = $('#crTower'); if (tw) tw.innerHTML = `<h4><span>🏁 الترتيب</span><span>${st.length} سيارة</span></h4>` + (st.length ? st.slice(0, 12).map((x, i) => `<div class="r${x.fin ? ' f' : ''}${prev[x.sid] != null && prev[x.sid] > i ? ' up' : ''}"><b>${i + 1}</b><i style="background:${cols[x.sid] ? cols[x.sid].col : '#999'}"></i><span>${esc(names(x.sid))}</span><em>${x.fin ? carTime(x.t) : `${x.d}/${n}`}${x.w ? ` +${x.w * CR_PEN}s` : ''}</em></div>`).join('') + (st.length > 12 ? `<div class="r"><b>…</b><i></i><span>و${st.length - 12} سيارات أخرى</span><em></em></div>` : '') : '<div class="r"><b></b><i></i><span>بانتظار ضغط الطلاب «ابدأ»</span><em></em></div>');
+  const tw = $('#crTower'); if (tw) tw.innerHTML = `<h4><span>🏁 الترتيب</span><span>${st.length} سيارة</span></h4>` + (st.length ? st.slice(0, 12).map((x, i) => `<div class="r${x.fin ? ' f' : ''}${prev[x.sid] != null && prev[x.sid] > i ? ' up' : ''}"><b>${i + 1}</b><i style="background:${cols[x.sid] ? cols[x.sid].col : '#999'}"></i><span>${esc(names(x.sid))}</span><em>✓${x.ok}/${n}${x.fin ? ' · ' + carTime(x.t) : ''}</em></div>`).join('') + (st.length > 12 ? `<div class="r"><b>…</b><i></i><span>و${st.length - 12} سيارات أخرى</span><em></em></div>` : '') : '<div class="r"><b></b><i></i><span>بانتظار ضغط الطلاب «ابدأ»</span><em></em></div>');
   const lp = $('#crLap'); if (lp) lp.innerHTML = end ? '🏁 انتهى السباق' : `اللفة ${lap} / ${LP}<small>${st.filter(x => x.fin).length ? `🏁 ${st.filter(x => x.fin).length} وصلوا` : ''}</small>`;
   $('#crAn').innerHTML = anHTML(sq, RACE.a); { const rv = el.querySelector('.rq-view'); if (rv && rv._upd) rv._upd() }
   const full = el.classList.contains('fbfull');
@@ -138,8 +138,8 @@ function drawCarT(el) {
   else if (!el.querySelector('.tg-win')) setTimeout(() => {
     if (RACE.sq !== sq || el.querySelector('.tg-win') || !el.querySelector('#crS')) return;
     const fin = carStand(sq, RACE.a), top = fin.slice(0, 3), rest = fin.slice(3, 10), ov = document.createElement('div'); ov.className = 'tg-win';
-    const row = (x, i) => `<div><span>${medal(i)}</span><i class="dot" style="background:${(cols[x.sid] || {}).col || '#999'}"></i><b>${esc(names(x.sid))}</b><span class="pts">${x.fin ? '⏱️ ' + carTime(x.t) : `${x.d}/${n}`}${x.w ? ` <small>(+${x.w * CR_PEN}ث)</small>` : ''}</span></div>`;
-    ov.innerHTML = `<div class="cup">🏆</div><h1>${top.length ? `${esc(names(top[0].sid))} يفوز بالسباق! 🏁` : 'انتهى السباق'}</h1><p style="margin:0;font-weight:700;opacity:.9">الترتيب بعد احتساب عقوبات الأخطاء (+${CR_PEN} ثوانٍ لكل خطأ)</p>
+    const row = (x, i) => `<div><span>${medal(i)}</span><i class="dot" style="background:${(cols[x.sid] || {}).col || '#999'}"></i><b>${esc(names(x.sid))}</b><span class="pts">✓ ${x.ok}/${n} · ⏱️ ${carTime(x.t)}</span></div>`;
+    ov.innerHTML = `<div class="cup">🏆</div><h1>${top.length ? `${esc(names(top[0].sid))} يفوز بالسباق! 🏁` : 'انتهى السباق'}</h1><p style="margin:0;font-weight:700;opacity:.9">الترتيب: الأكثر إجابات صحيحة، ثم الأسرع</p>
       ${fin.length ? `<div class="t5">${top.concat(rest).map((x, i) => row(x, i)).join('')}</div>` : ''}
       <div style="display:flex;gap:10px"><button class="rbtn" id="tgHard" style="background:#e0244f">📉 الأسئلة الأقل إجابة صحيحة</button><button class="rbtn" id="tgOk">إغلاق</button></div>`;
     el.querySelector('#crS').appendChild(ov); ov.querySelector('#tgOk').onclick = closeRace;
@@ -160,7 +160,7 @@ function carStuSync(sq) {
   const st = carStand(sq, RACE.a), me = st.findIndex(x => x.sid === S.sid), my = st[me];
   const p = CR.sh && CR.sh.querySelector('#crMeP'), q = CR.sh && CR.sh.querySelector('#crMeQ');
   if (p) p.textContent = me >= 0 ? `🏎️ المركز ${me + 1} / ${st.length}` : '🏎️';
-  if (q) q.textContent = my ? (my.fin ? `🏁 ${carTime(my.t)}` : `القطاع ${Math.min(my.d + 1, sq.n)} / ${sq.n}${my.w ? ` · +${my.w * CR_PEN}ث` : ''}`) : '';
+  if (q) q.textContent = my ? (my.fin ? `🏁 ${carTime(my.t)}` : `✓ ${my.ok} · السؤال ${Math.min(my.d + 1, sq.n)} / ${sq.n}`) : '';
   if (!CR.s || CR.sid !== sq.id) return;
   carEvents(sq, 'sseen', (sid, j, v) => { if (sq.st === 'end') return; if (v.ok) CR.s.nitro(sid); else CR.s.spin(sid) });
   CR.s.sync(carList(sq, S.sid)); CR.s.ranks(st.map(x => x.sid));
@@ -171,13 +171,13 @@ function carTop(sq) {
   return `<span class="grow"></span>${me >= 0 ? `<span class="crpos">🏎️ ${me + 1}<small>/ ${st.length}</small></span>` : ''}`;
 }
 function carHello(sq) {
-  return `<div class="crhi"><div class="car">🏎️</div><h1>سباق السيارات!</h1><ul><li>✅ كل إجابة صحيحة تقدّم سيارتك قطاعًا</li><li>🚀 الإجابة الصحيحة السريعة = نيترو</li><li>💥 الإجابة الخطأ = انزلاق و+${CR_PEN} ثوانٍ على وقتك</li><li>🏁 الفائز صاحب أقل وقت بعد العقوبات، فلا تتسرع!</li></ul></div>`;
+  return `<div class="crhi"><div class="car">🏎️</div><h1>سباق السيارات!</h1><ul><li>✅ كل إجابة صحيحة تقدّم سيارتك قطاعًا</li><li>🚀 الإجابة الصحيحة السريعة = نيترو</li><li>💥 الإجابة الخطأ = انزلاق وسيارتك تتأخر</li><li>🏁 الفائز صاحب أكثر إجابات صحيحة، ولو تساووا فالأسرع. لا تتسرع!</li></ul></div>`;
 }
 function carEndHTML(sq) {
   const st = carStand(sq, RACE.a), me = st.findIndex(x => x.sid === S.sid), my = st[me];
   if (me < 0) return '<h1>🏁 انتهى السباق</h1>';
   if (me < 3) setTimeout(() => { try { confetti(); SFX.applause() } catch (e) {} }, 200);
-  return `<h1>${medal(me)}</h1><p style="font-size:24px">🏁 مركزك في السباق ${me + 1} من ${st.length}</p><p>${my.fin ? `⏱️ وقتك ${carTime(my.t)}` : `أنهيت ${my.d} من ${sq.n} قطاعات`}${my.w ? ` · منها ${my.w * CR_PEN} ثوانٍ عقوبات` : ''}</p>`;
+  return `<h1>${medal(me)}</h1><p style="font-size:24px">🏁 مركزك في السباق ${me + 1} من ${st.length}</p><p>✓ ${my.ok} من ${sq.n} إجابات صحيحة · ⏱️ ${carTime(my.t)}</p>`;
 }
 """
 
@@ -216,7 +216,7 @@ def apply(s, rep):
     s = rep(s, "${key === 'end' ? `<h1>${medal(me)}</h1>", "${key === 'end' && sq.vis === 'car' ? carEndHTML(sq) : key === 'end' ? `<h1>${medal(me)}</h1>")
     s = rep(s, "if (key === 'end' && me >= 0 && me < 3 && sq.mode !== 'tug')", "if (key === 'end' && me >= 0 && me < 3 && sq.mode !== 'tug' && sq.vis !== 'car')")
     s = rep(s, "${fbv ? '⚽ تمريرة ناجحة!' : '✓ صح!'}", "${fbv ? '⚽ تمريرة ناجحة!' : RACE.sq && RACE.sq.vis === 'car' ? (v.p > 1 ? '🚀 نيترو!' : '🏎️ صح! تتقدّم') : '✓ صح!'}")
-    s = rep(s, "(RACE.sq && RACE.sq.vis === 'foot' ? '❌ ضاعت الكرة' : '✗ خطأ')", "(RACE.sq && RACE.sq.vis === 'foot' ? '❌ ضاعت الكرة' : RACE.sq && RACE.sq.vis === 'car' ? `💥 انزلاق! +${CR_PEN} ثوانٍ` : '✗ خطأ')")
+    s = rep(s, "(RACE.sq && RACE.sq.vis === 'foot' ? '❌ ضاعت الكرة' : '✗ خطأ')", "(RACE.sq && RACE.sq.vis === 'foot' ? '❌ ضاعت الكرة' : RACE.sq && RACE.sq.vis === 'car' ? '💥 انزلاق!' : '✗ خطأ')")
     s = rep(s, "${me >= 0 && mine.go ? `<span class=\"pill2\">${medal(me)} ${me + 1} من ${tot.length}</span>` : ''}</div>`;",
             "${me >= 0 && mine.go && sq.vis !== 'car' ? `<span class=\"pill2\">${medal(me)} ${me + 1} من ${tot.length}</span>` : ''}</div>`;")
     return s

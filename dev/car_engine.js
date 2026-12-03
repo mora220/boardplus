@@ -200,10 +200,12 @@ function carEngine(host, sq, opt = {}) {
     // driving: chase the target the answers set, brake for corners, racing line, side by side, contact
     for (const c of cars) {
       if (c.fin && c.finIdx == null) c.finIdx = finN++;
-      const park = total + 170 - (c.finIdx || 0) * 12, tgt = c.fin ? park : c.tq / nQ * total, a = at(c.dist + 25), gap = tgt - c.dist;
-      let vDes = gap > 0 ? Math.min(gap * .75 + (c.fin ? 22 : 0), a.vmax * (c.boost > 0 ? 1.15 : 1)) : 0; if (c.fin && c.dist > park - 50) vDes = Math.max(0, (park - c.dist) * .6);
+      // a smooth drive: the car runs ahead of its answers by most of a sector and eases off as it gets there, so it keeps rolling while
+      // its driver thinks; right answers (and, less, wrong ones) move that point on. Finished cars park in race order past the line.
+      const park = total + 170 - ((c.pos || (c.finIdx || 0) + 1) - 1) * 12, tgt = c.fin ? park : Math.min(total - 8, (c.tq + .9) / nQ * total), a = at(c.dist + 25), gap = tgt - c.dist;
+      let vDes = gap > .2 ? Math.min(Math.max(gap * .3, Math.min(5, gap * 1.1)) + (c.fin ? 22 : 0), a.vmax * (c.boost > 0 ? 1.15 : 1)) : 0; if (c.fin && c.dist > park - 50) vDes = Math.max(0, (park - c.dist) * .6);
       if (c.spin > 0) vDes = 0;
-      const accR = c.boost > 0 ? 18 : 10; c.vPrev = c.v; c.v += vDes > c.v ? Math.min(vDes - c.v, accR * dt) : -Math.min(c.v - vDes, 26 * dt); c.v = Math.max(0, c.v);
+      const accR = c.boost > 0 ? 18 : 10; c.vPrev = c.v; c.v += vDes > c.v ? Math.min(vDes - c.v, accR * dt) : -Math.min(c.v - vDes, 14 * dt); c.v = Math.max(0, c.v);
       c.dist += c.v * dt; if (!c.fin && c.dist > tgt + .5) { c.dist = tgt + .5; c.v = Math.min(c.v, 2) }
       c.boost -= dt; c.spin -= dt; c.wob = Math.max(0, c.wob - dt * 1.5); c.bias *= Math.max(0, 1 - dt * .35);
     }
@@ -299,7 +301,7 @@ function carEngine(host, sq, opt = {}) {
   const sT = setInterval(() => { if (!snd) return; let v = 0; C.forEach(c => { v = Math.max(v, c.v) }); const t = snd.a.currentTime, f = 55 + v * 3.2, on = !document.hidden; snd.o.frequency.setTargetAtTime(f, t, .25); snd.o2.frequency.setTargetAtTime(f * 1.02, t, .25); snd.g.gain.setTargetAtTime(on ? .01 + Math.min(.03, v * .0006) : 0, t, .3); snd.ng.gain.setTargetAtTime(on ? .012 + excite * .05 + (celebrate > 0 ? .05 : 0) : 0, t, .5) }, 250);
   frame();
   return {
-    sync(list) { list.forEach(x => { const c = upsert(x.sid, x); c.tq = x.fin ? nQ : x.d + x.creep; c.fin = x.fin }) },
+    sync(list) { list.forEach(x => { const c = upsert(x.sid, x); c.tq = x.fin ? nQ : x.prog; c.fin = x.fin }) },
     nitro(sid) { const c = C.get(sid); if (c) { c.boost = 2; setFocus(sid, 3500) } },
     spin(sid) { const c = C.get(sid); if (c) { c.spin = 1.4; c.spinDir = Math.random() < .5 ? -1 : 1; c.bias += (Math.random() < .5 ? -1 : 1) * 3; setFocus(sid, 3000) } },
     party() { celebrate = 8 },
