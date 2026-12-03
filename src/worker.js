@@ -204,7 +204,7 @@ export class Room extends DurableObject {
     this.flushT = null; this.alarmSet = false;
     try { ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')) } catch (e) {}
     ctx.blockConcurrencyWhile(async () => {
-      this.sql.exec('CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)');
+      this.initKv();
       this.load();
       for (const ws of ctx.getWebSockets()) { try { ws.send('{"t":"resync"}') } catch (e) {} }   // woke from hibernation: ask clients to resubscribe
     });
@@ -216,17 +216,28 @@ export class Room extends DurableObject {
   }
   get kind() { return this.name ? (this.name === 'd' ? 'd' : this.name[0]) : '' }
 
-  /* ----- storage ----- */
+  /* ----- storage -----
+     Rows are written only when their text really changed, deletes go by exact key (no table scans), and the table has
+     no separate key index — so every saved change costs one row written instead of up to four. */
+  initKv() {
+    const t = this.sql.exec("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'kv'").toArray()[0];
+    if (!t) { this.sql.exec('CREATE TABLE kv (k TEXT PRIMARY KEY, v TEXT) WITHOUT ROWID'); return }
+    if (/WITHOUT\s+ROWID/i.test(t.sql)) return;
+    this.sql.exec('CREATE TABLE kv2 (k TEXT PRIMARY KEY, v TEXT) WITHOUT ROWID');           // one-time move of older rooms
+    this.sql.exec('INSERT INTO kv2 (k, v) SELECT k, v FROM kv');
+    this.sql.exec('DROP TABLE kv'); this.sql.exec('ALTER TABLE kv2 RENAME TO kv');
+  }
   load() {
-    let t = null;
+    let t = null; this.rows = new Map();
     for (const r of this.sql.exec('SELECT k, v FROM kv').toArray()) {
       if (r.k === '__name') { this.name = r.v; continue }
       if (r.k.startsWith('__')) continue;
+      this.rows.set(r.k, r.v);
       try { t = setIn(t, r.k.split(/[\/\u0000]/), JSON.parse(r.v)) } catch (e) {}
     }
     this.tree = t;
   }
-  setName(n) { if (!this.name && n) { this.name = n; this.sql.exec('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)', '__name', n) } }
+  setName(n) { if (!this.name && n) { this.name = n; this.sql.exec('INSERT INTO kv (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', '__name', n) } }
   markDirty(segs) {
     if (!segs.length) this.dirtyAll = true;
     else if (segs.length === 1) this.dirtyTop.add(segs[0]);
@@ -234,39 +245,37 @@ export class Room extends DurableObject {
     if (!this.flushT) this.flushT = setTimeout(() => { this.flushT = null; this.flush() }, FLUSH_MS);
     if (!this.alarmSet && (this.kind === 's' || this.kind === 'g')) { this.alarmSet = true; this.ctx.storage.setAlarm(Date.now() + EXPIRE_MS) }
   }
-  delPrefix(k, sep) { this.sql.exec('DELETE FROM kv WHERE k = ? OR substr(k, 1, ?) = ?', k, k.length + 1, k + sep) }
-  put(k, v) {
+  put(out, k, v) {               // the rows a value is stored as
     if (v == null) return;
     const s = JSON.stringify(v);
-    if (s.length <= CHUNK_MAX || typeof v !== 'object') { this.sql.exec('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)', k, s); return }
-    for (const g in v) this.put(k + '\u0000' + g, v[g]);            // big branches (e.g. recordings) are split further, row by row
+    if (s.length <= CHUNK_MAX || typeof v !== 'object') { out.set(k, s); return }
+    for (const g in v) this.put(out, k + '\u0000' + g, v[g]);       // big branches (e.g. recordings) are split further, row by row
   }
-  writeTop(n) {
-    this.delPrefix(n, '/'); this.sql.exec('DELETE FROM kv WHERE substr(k, 1, ?) = ?', n.length + 1, n + '\u0000');
-    const v = this.tree ? this.tree[n] : null; if (v == null) return;
-    if (typeof v !== 'object') this.put(n, v); else for (const c in v) this.put(n + '/' + c, v[c]);
-  }
+  topRows(out, n) { const v = this.tree ? this.tree[n] : null; if (v == null) return; if (typeof v !== 'object') this.put(out, n, v); else for (const c in v) this.put(out, n + '/' + c, v[c]) }
   flush() {
     if (this.flushT) { clearTimeout(this.flushT); this.flushT = null }
-    if (this.dirtyAll) {
-      this.sql.exec("DELETE FROM kv WHERE substr(k, 1, 2) != '__'");
-      for (const n in (this.tree || {})) this.writeTop(n);
-    } else {
-      for (const n of this.dirtyTop) this.writeTop(n);
-      for (const key of this.dirty) {
-        const [n, c] = key.split('/'); if (this.dirtyTop.has(n)) continue;
-        this.sql.exec('DELETE FROM kv WHERE k = ?', n);
-        this.delPrefix(key, '\u0000');
-        this.put(key, getIn(this.tree, [n, c]));
+    if (!this.rows) this.rows = new Map();
+    const want = new Map(), old = new Set(), under = (k, u) => k === u || k.startsWith(u + '/') || k.startsWith(u + '\u0000');
+    if (this.dirtyAll) { for (const k of this.rows.keys()) old.add(k); for (const n in (this.tree || {})) this.topRows(want, n) }
+    else {
+      for (const n of this.dirtyTop) this.topRows(want, n);
+      for (const key of this.dirty) { const [n, c] = key.split('/'); if (!this.dirtyTop.has(n)) this.put(want, key, getIn(this.tree, [n, c])) }
+      for (const k of this.rows.keys()) {
+        const n = k.split(/[\/\u0000]/)[0];
+        if (this.dirtyTop.has(n)) { if (under(k, n)) old.add(k); continue }
+        if (k === n) { if ([...this.dirty].some(d => d.startsWith(n + '/'))) old.add(k); continue }
+        for (const d of this.dirty) if (under(k, d)) { old.add(k); break }
       }
     }
+    for (const k of old) if (!want.has(k)) { this.sql.exec('DELETE FROM kv WHERE k = ?', k); this.rows.delete(k) }
+    for (const [k, v] of want) if (this.rows.get(k) !== v) { this.sql.exec('INSERT INTO kv (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', k, v); this.rows.set(k, v) }
     this.dirty.clear(); this.dirtyTop.clear(); this.dirtyAll = false;
   }
   async alarm() {
     if (this.ctx.getWebSockets().length) { await this.ctx.storage.setAlarm(Date.now() + 2 * 3600e3); return }
     this.tree = null; this.dirty.clear(); this.dirtyTop.clear(); this.dirtyAll = false;
     if (this.flushT) { clearTimeout(this.flushT); this.flushT = null }
-    await this.ctx.storage.deleteAll(); this.ft = false;
+    await this.ctx.storage.deleteAll(); this.ft = false; this.rows = new Map(); this.initKv();
     this.name = ''; this.alarmSet = false;
   }
 
