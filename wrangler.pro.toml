@@ -1,0 +1,22 @@
+# BoardPro — نسخة منفصلة من BoardPlus فيها الصوت المباشر (boardpro.mawhibax.com)
+# نفس الكود، Worker وبيانات منفصلة. تُنشر تلقائياً مع كل push: npx wrangler deploy -c wrangler.pro.toml
+name = "boardpro"
+main = "src/worker.js"
+compatibility_date = "2025-09-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]
+
+[vars]
+FIREBASE_PROJECT_ID = "boardplus-eb6b1"
+SAQR_PROJECT_ID = "saqr-daf86"
+# Secrets من لوحة Cloudflare (لا تكتبها هنا): ADMIN_EMAILS و RTC_APP_ID و RTC_APP_SECRET (تطبيق Realtime للصوت)

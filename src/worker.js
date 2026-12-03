@@ -133,12 +133,39 @@ function attReport(att, classes, sh) {  // who was absent in each class: names o
 
 const FILE_MAX = 40 * 1024 * 1024, ROOM_FILES_MAX = 150 * 1024 * 1024, FILE_CHUNK = 1024 * 1024;   // files teachers show to students
 
+/* ---------------- live voice (BoardPro): a thin proxy to Cloudflare Realtime (SFU) ----------------
+   Works only where the RTC_APP_ID / RTC_APP_SECRET secrets are set; the app secret never reaches the browser. */
+const RTC_API = 'https://rtc.live.cloudflare.com/v1/apps/';
+async function voice(req, url, env) {
+  const on = !!(env.RTC_APP_ID && env.RTC_APP_SECRET), op = url.pathname.slice('/api/voice/'.length);
+  if (op === 'cfg') return json({ on });
+  if (!on) return json({ error: 'off' }, 404);
+  const call = async (method, p, body) => {
+    const r = await fetch(RTC_API + env.RTC_APP_ID + p, { method, headers: { authorization: 'Bearer ' + env.RTC_APP_SECRET, 'content-type': 'application/json' }, body: body == null ? undefined : JSON.stringify(body) });
+    return json(await r.json().catch(() => ({})), r.status);
+  };
+  if (op === 'new' && req.method === 'POST') {                        // a voice connection for someone in an open class
+    const code = url.searchParams.get('code') || ''; if (!/^\d{6}$/.test(code)) return json({ error: 'bad' }, 400);
+    const g = await (await roomStub(env, 's:' + code).fetch(new Request('https://room/get?path=meta/active', { headers: new Headers({ 'X-Room': 's:' + code }) }))).json().catch(() => ({}));
+    if (g.v !== true) return json({ error: 'no session' }, 404);
+    return call('POST', '/sessions/new');
+  }
+  const sid = url.searchParams.get('sid') || ''; if (!/^[A-Za-z0-9_-]{8,100}$/.test(sid)) return json({ error: 'bad' }, 400);
+  const txt = await req.text(); if (txt.length > 200000) return json({ error: 'big' }, 413);
+  let body; try { body = JSON.parse(txt) } catch (e) { return json({ error: 'bad' }, 400) }
+  if (op === 'tracks' && req.method === 'POST') return call('POST', `/sessions/${sid}/tracks/new`, body);
+  if (op === 'reneg' && req.method === 'PUT') return call('PUT', `/sessions/${sid}/renegotiate`, body);
+  if (op === 'close' && req.method === 'PUT') return call('PUT', `/sessions/${sid}/tracks/close`, body);
+  return json({ error: 'not found' }, 404);
+}
+
 /* ---------------- Worker entry ---------------- */
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     try {
+      if (url.pathname.startsWith('/api/voice/')) return await voice(req, url, env);
       if (url.pathname === '/api/ws') {
         if ((req.headers.get('upgrade') || '').toLowerCase() !== 'websocket') return json({ error: 'expected websocket' }, 426);
         const room = url.searchParams.get('room') || '', id = await verify(url.searchParams.get('t') || '', env);
@@ -297,6 +324,12 @@ export class Room extends DurableObject {
       if (!['name', 'online', 'hand', 'joined', 'renamed', 'feel'].includes(s[2]) || s.length > 3) return false;
       if (s[2] === 'feel') return v == null || (typeof v === 'object' && ['g', 'y', 'r'].includes(v.v) && typeof v.id === 'string' && v.id.length <= 24 && Object.keys(v).length === 2);   // check for understanding
       return s[2] !== 'name' || (typeof v === 'string' && v.trim().length > 0 && v.length <= 30);
+    }
+    if (s[0] === 'voice' && s.length >= 2 && s.length <= 3) {          // live voice: each student announces their own microphone
+      if (getIn(this.tree, ['roster', s[1]]) == null) return false;
+      if (v == null) return true;
+      if (s.length === 3) return s[2] === 'm' && typeof v === 'boolean';
+      return typeof v === 'object' && JSON.stringify(v).length < 300 && Object.keys(v).every(k => ['s', 'tr', 'm', 'n'].includes(k));
     }
     if (s[0] === 'sb' && s.length >= 2) return getIn(this.tree, ['roster', s[1]]) != null && JSON.stringify(v || '').length < 400000;
     if (s[0] === 'media' && s.length >= 2 && s.length <= 4) {          // student voice / video notes: media/<sid>/<mid>/<c0..c9|m|n|d>
