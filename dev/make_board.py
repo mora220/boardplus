@@ -494,6 +494,8 @@ import feat_photo
 s = feat_photo.apply(s, _r1)
 import feat_emails
 s = feat_emails.apply(s, _r1)
+import feat_ui2
+s = feat_ui2.apply(s, _r1)
 import feat_autoupd
 s = feat_autoupd.apply(s, _r1)
 

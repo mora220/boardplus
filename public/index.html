@@ -1314,6 +1314,38 @@ html[lang="en"] .sc.guest .nm::after{content:"Guest"}
 .phdlg{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
 .phdlg img{width:128px;height:128px;border-radius:50%;object-fit:cover;box-shadow:0 10px 26px -12px rgba(0,0,0,.45);border:4px solid #fff}
 .phdlg .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+html[data-pal="blue"],html[data-pal="blue"] body.kid,html[data-pal="blue"] .kj{--accent:#2f6fe0;--accent-2:#1d4fae;--accent-soft:#e6efff;--ring:#d4e3ff;--wall:#eef3fc;--k-grape:#2f6fe0;--k-grape-d:#1d4fae;--k-grape-s:#e6efff;--k-ring:#d4e3ff;--surface-2:#e6efff}
+html[data-pal="green"],html[data-pal="green"] body.kid,html[data-pal="green"] .kj{--accent:#16a34a;--accent-2:#0f7a37;--accent-soft:#e3f6ea;--ring:#c9ecd5;--wall:#eef8f1;--k-grape:#16a34a;--k-grape-d:#0f7a37;--k-grape-s:#e3f6ea;--k-ring:#c9ecd5;--surface-2:#e3f6ea}
+html[data-pal="orange"],html[data-pal="orange"] body.kid,html[data-pal="orange"] .kj{--accent:#f97316;--accent-2:#c2570c;--accent-soft:#fff0e3;--ring:#ffd9bb;--wall:#fdf6ef;--k-grape:#f97316;--k-grape-d:#c2570c;--k-grape-s:#fff0e3;--k-ring:#ffd9bb;--surface-2:#fff0e3}
+html[data-pal="pink"],html[data-pal="pink"] body.kid,html[data-pal="pink"] .kj{--accent:#e0457b;--accent-2:#b8285c;--accent-soft:#fde8f0;--ring:#f6cddd;--wall:#fcf2f6;--k-grape:#e0457b;--k-grape-d:#b8285c;--k-grape-s:#fde8f0;--k-ring:#f6cddd;--surface-2:#fde8f0}
+html[data-pal="teal"],html[data-pal="teal"] body.kid,html[data-pal="teal"] .kj{--accent:#0d9488;--accent-2:#0b6f66;--accent-soft:#dff5f2;--ring:#bfe8e2;--wall:#eef8f7;--k-grape:#0d9488;--k-grape-d:#0b6f66;--k-grape-s:#dff5f2;--k-ring:#bfe8e2;--surface-2:#dff5f2}
+html[data-pal="navy"],html[data-pal="navy"] body.kid,html[data-pal="navy"] .kj{--accent:#334155;--accent-2:#1e293b;--accent-soft:#e7ebf1;--ring:#d2d9e3;--wall:#f1f4f8;--k-grape:#334155;--k-grape-d:#1e293b;--k-grape-s:#e7ebf1;--k-ring:#d2d9e3;--surface-2:#e7ebf1}
+html[data-pal]:not([data-pal="grape"]) :is(.btn.pri,.btn.pri:hover,.tb button[data-t].on,.codebox,.empty .bigcode,#kjoin #jGo,.h-code,#qsOpts .opt.pick,.jguest button,.jgnote button){background:linear-gradient(color-mix(in srgb,var(--accent) 78%,#fff),var(--accent))!important;border-color:transparent!important}
+html[data-pal]:not([data-pal="grape"]) :is(.btn.pri,.codebox,#kjoin #jGo){box-shadow:0 4px 0 var(--accent-2)!important}
+html[data-pal]:not([data-pal="grape"]) :is(.owlt .rg .pr){stroke:var(--accent)!important}
+html[data-pal]:not([data-pal="grape"]) .owlt .bb{background:var(--accent)!important}
+/* no avatar picker */
+#kjMe,.field:has(> #kjAvas){display:none!important}
+.kme-ava.ini{background:var(--accent);color:#fff;font:800 20px/1 var(--k-f1,inherit)}
+/* theme picker */
+.thpop{position:fixed;z-index:80;background:var(--surface);border-radius:16px;padding:12px;box-shadow:0 20px 40px -16px rgba(0,0,0,.4),0 0 0 1px var(--line);display:grid;grid-template-columns:repeat(4,auto);gap:10px}
+.thpop button{border:0;background:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;font:700 11.5px inherit;color:var(--ink)}
+.thpop button i{width:34px;height:34px;border-radius:50%;box-shadow:inset 0 -4px 0 rgba(0,0,0,.18)}
+.thpop button.on i{outline:3px solid var(--ink);outline-offset:2px}
+.thpop h4{grid-column:1/-1;margin:0;font:800 14px var(--f-display,inherit)}
+/* tools above the boards */
+.tgrp .btn{--ic:var(--accent);padding:4px 3px!important}
+.tgrp{gap:1px!important}
+.tgrp .btn .ico{width:30px;height:30px;padding:6.5px;border-radius:10px;background:color-mix(in srgb,var(--ic) 14%,transparent);color:var(--ic);transition:transform .15s,background .15s}
+.tgrp .btn:hover .ico{transform:translateY(-1px);background:color-mix(in srgb,var(--ic) 22%,transparent)}
+#tQuiz{--ic:#7c3aed}#tLB{--ic:#e2a400}#tTimerBtn{--ic:#0ea5e9}#tLock{--ic:#ef4444}#tPick{--ic:#f97316}#tFeel{--ic:#16a34a}#tPal{--ic:#ec4899}#tEnd{--ic:#64748b}#tNew{--ic:#2563eb}#tAdmin{--ic:#0d9488}
+#tLock.on .ico{background:var(--ic);color:#fff}
+.tgrp .btn.warn{background:transparent}
+@media (min-width:1600px){
+  .tgrp .btn{flex-direction:column;gap:3px;padding:4px 5px!important;min-width:56px;font-size:11px;line-height:1.1;font-weight:700;color:var(--muted)}
+  .tgrp .btn .hide-md{display:block!important;white-space:nowrap}
+  .tgrp .btn:hover{color:var(--ink)}
+}
 .selbox{position:absolute;z-index:3;border:2px dashed var(--red);background:rgba(224,36,47,.08);border-radius:4px;pointer-events:none}
 /* quiz */
 .qz{position:fixed;inset:0;z-index:30;background:var(--wall);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
@@ -2297,11 +2329,12 @@ body{font-family:var(--f-body)}
     <button class="btn" id="tQuiz" title="كويز سريع"><svg class="ico"><use href="#i-quiz"/></svg><span class="hide-md">كويز</span></button>
     <button class="btn" id="tLB" title="لوحة الصدارة"><svg class="ico"><use href="#i-trophy"/></svg><span class="hide-md">الصدارة</span></button>
     <button class="btn" id="tTimerBtn" title="مؤقت للحل"><svg class="ico"><use href="#i-timer"/></svg><span class="hide-md">مؤقت</span></button>
-    <button class="btn warn" id="tLock" title="قفل سبورات الطلاب"><svg class="ico"><use href="#i-lock"/></svg><span class="hide-md">قفل سبورات الطلاب</span></button>
-    <button class="btn" id="tPick" title="اختيار طالب من الرافعين أيديهم ✋">🎯 <span class="hide-md">من يجيب؟</span></button>
-    <button class="btn" id="tFeel" title="كيف فهمتم؟ كل طالب يقيّم فهمه، والإجابات تصلك أنت فقط">🚦 <span class="hide-md">كيف فهمتم؟</span></button>
+    <button class="btn warn" id="tLock" title="قفل سبورات الطلاب"><svg class="ico"><use href="#i-lock"/></svg><span class="hide-md">قفل السبورات</span></button>
+    <button class="btn" id="tPick" title="اختيار طالب من الرافعين أيديهم ✋"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M12 1.8v3M12 19.2v3M1.8 12h3M19.2 12h3"/></svg><span class="hide-md">من يجيب؟</span></button>
+    <button class="btn" id="tFeel" title="كيف فهمتم؟ كل طالب يقيّم فهمه، والإجابات تصلك أنت فقط"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5s1.2 1.8 3.5 1.8 3.5-1.8 3.5-1.8"/><path d="M9 9.5h.01M15 9.5h.01" stroke-width="3"/></svg><span class="hide-md">كيف فهمتم؟</span></button>
+    <button class="btn" id="tPal" type="button" title="ألوان الموقع"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 100 18c1.1 0 1.6-.8 1.6-1.6 0-.9-.7-1.3-.7-2.2 0-1 .8-1.7 1.8-1.7H17a4 4 0 004-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2" fill="currentColor"/><circle cx="10.5" cy="7.2" r="1.2" fill="currentColor"/><circle cx="15" cy="7.5" r="1.2" fill="currentColor"/></svg><span class="hide-md">الألوان</span></button>
     <button class="btn" id="tEnd" title="إنهاء الحصة للجميع بدون فتح حصة جديدة"><svg class="ico"><use href="#i-x"/></svg><span class="hide-md">إنهاء الحصة</span></button>
-    <button class="btn" id="tNew" title="جلسة جديدة"><svg class="ico"><use href="#i-plus"/></svg><span class="hide-md">جلسة جديدة</span></button></div>
+    <button class="btn" id="tNew" title="جلسة جديدة"><svg class="ico"><use href="#i-plus"/></svg><span class="hide-md">حصة جديدة</span></button></div>
     <button class="btn langbtn" id="tLang" type="button"></button>
     <button class="btn icon" id="tOut" title="خروج" aria-label="خروج"><svg class="ico"><use href="#i-out"/></svg></button>
     <div class="mtabs" style="width:100%"><button class="btn on" id="mtBoard">سبورتي</button><button class="btn" id="mtStud">الطلاب <span class="count" id="mtCount">0</span></button></div>
@@ -3298,7 +3331,7 @@ function attach(code, watch) {
   T.unsubs.push(DB.onValue(b + '/meta', m => {
     if (!m) return; T.meta = m;
     if (!m.locked) { AU.first = null; AU.seen = new Set() }
-    $('#tLock').classList.toggle('on', !!m.locked); $('#tLock').lastElementChild.textContent = m.locked ? 'فتح سبورات الطلاب' : 'قفل سبورات الطلاب'; $('#tLock').title = m.locked ? 'فتح سبورات الطلاب' : 'قفل سبورات الطلاب';
+    $('#tLock').classList.toggle('on', !!m.locked); $('#tLock').lastElementChild.textContent = m.locked ? 'فتح السبورات' : 'قفل السبورات'; $('#tLock').title = m.locked ? 'فتح سبورات الطلاب' : 'قفل سبورات الطلاب';
     if (T.bg.type !== m.bgType) { T.bg.type = m.bgType; baseChanged() }
     renderPager();
     if (!IE.drag) { const tr = m.imgT || null; if (JSON.stringify(tr) !== JSON.stringify(T.bg.tr || null)) { T.bg.tr = tr; baseChanged(); IE.on && placeBox() } }
@@ -4960,7 +4993,7 @@ function pickedMe(v) {
 /* ======================= leaderboard stage ======================= */
 const LBP = { played: false };
 function lbAva(r) {
-  const a = r.a; if (a != null && !isNaN(+a) && typeof KID_AVA !== 'undefined') return `<span class="av" style="--t:${KID_AVA.color(+a)[2]}">${KID_AVA.svg(+a)}</span>`;
+  const a = null; if (a != null && !isNaN(+a) && typeof KID_AVA !== 'undefined') return `<span class="av" style="--t:${KID_AVA.color(+a)[2]}">${KID_AVA.svg(+a)}</span>`;
   return `<span class="av">${esc((r.n || '؟').trim()[0] || '؟')}</span>`;
 }
 function lbConfetti(host) {
@@ -6164,6 +6197,24 @@ function openPhoto() {
 }
 document.addEventListener('click', e => { if (e.target.closest('#teacher .brand .ava') && !T.watch) openPhoto() });
 
+/* ======================= colour themes ======================= */
+const PALS = [["grape", "بنفسجي", "#7c5cff"], ["blue", "أزرق", "#2f6fe0"], ["green", "أخضر", "#16a34a"], ["orange", "برتقالي", "#f97316"], ["pink", "وردي", "#e0457b"], ["teal", "فيروزي", "#0d9488"], ["navy", "كحلي", "#334155"]];
+function applyPal(id) { if (!PALS.some(p => p[0] === id)) id = 'grape'; document.documentElement.dataset.pal = id; const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = PALS.find(p => p[0] === id)[2]; return id }
+let MYPAL = applyPal(ls.get('bp_pal') || 'grape');
+function openPal(btn) {
+  const old = $('.thpop'); if (old) { old.remove(); return }
+  const d = document.createElement('div'); d.className = 'thpop'; d.innerHTML = '<h4>🎨 ألوان الموقع</h4>' + PALS.map(([id, n, a]) => `<button type="button" data-p="${id}" class="${id === MYPAL ? 'on' : ''}"><i style="background:${a}"></i>${n}</button>`).join('');
+  document.body.appendChild(d); const r = btn.getBoundingClientRect(); d.style.top = (r.bottom + 8) + 'px'; d.style.left = Math.max(8, Math.min(innerWidth - d.offsetWidth - 8, r.left + r.width / 2 - d.offsetWidth / 2)) + 'px';
+  d.onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; MYPAL = applyPal(b.dataset.p); ls.set('bp_pal', MYPAL); d.querySelectorAll('[data-p]').forEach(x => x.classList.toggle('on', x === b)); if (T.code && !T.watch) DB.update(`sessions/${T.code}/meta`, { pal: MYPAL }).catch(() => {}) };
+  setTimeout(() => document.addEventListener('click', function off(e) { if (!d.contains(e.target) && e.target !== btn && !btn.contains(e.target)) { d.remove(); document.removeEventListener('click', off) } }), 0);
+}
+document.addEventListener('click', e => { const b = e.target.closest('#tPal'); if (b) { e.stopPropagation(); openPal(b) } }, true);
+setInterval(() => {                                                   // the class follows the teacher's colour
+  let role = ''; try { role = ROLE } catch (e) {}
+  if (role === 't' && T.code && !T.watch && T.meta && T.meta.pal !== MYPAL) { T.meta.pal = MYPAL; DB.update(`sessions/${T.code}/meta`, { pal: MYPAL }).catch(() => {}) }
+  else if (role === 's' && S.meta && S.meta.pal && document.documentElement.dataset.pal !== S.meta.pal) applyPal(S.meta.pal);
+}, 1500);
+
 /* ======================= STUDENT ======================= */
 const S = { code: null, sid: null, meta: {}, tMap: new Map(), mine: new Map(), marks: new Map(), bg: { type: 'plain', img: null }, unsubs: [], board: null, tool: null, seen: false, ready: false };
 function initStudentUI() {
@@ -6196,7 +6247,7 @@ async function studentJoin(code, name) {
   if (prev && prev.renamed && prev.name) name = prev.name;
   S.name = name;
   const guest = prev ? !!prev.guest && !prev.renamed : JG.on;
-  await DB.set(rp, { name, ava: KID.ava, online: true, hand: prev ? !!prev.hand : false, joined: prev && prev.joined || DB.now(), ...(prev && prev.renamed ? { renamed: true } : {}), ...(guest ? { guest: true } : {}) });
+  await DB.set(rp, { name, ava: null, online: true, hand: prev ? !!prev.hand : false, joined: prev && prev.joined || DB.now(), ...(prev && prev.renamed ? { renamed: true } : {}), ...(guest ? { guest: true } : {}) });
   show('student'); initStudentUI(); history.replaceState(null, '', location.href.split('#')[0] + '#j-' + code);
   $('#stName').textContent = name; $('#stCode').textContent = code;
   DB.get(`sessions/${code}/tinfo`).then(ti => { ti = ti || {}; const nm = ti.name || ADMIN_NAME; $('#stTeacher').textContent = nm; $('#student .brand .ava').src = photoOf(nm, ti.photo); $('#student .brand .ava').alt = nm }).catch(() => {});
@@ -7523,7 +7574,7 @@ function kidSnd() {
 }
 function kidMute() { KID.muted = !KID.muted; window.KMUTE = KID.muted; ls.set('bp_mute', KID.muted ? '1' : '0'); kidSnd(); KSFX.pop(); const g = kGS(); g && g.fromTo('.ksnd svg', { scale: .6 }, { scale: 1, duration: .5, ease: 'back.out(3)' }) }
 const kAvaTint = i => KID_AVA.color(i)[2];
-function kidMe() { const el = $('#kMeAva'); if (el) { el.innerHTML = KID_AVA.svg(KID.ava); el.style.setProperty('--t', kAvaTint(KID.ava)) } }
+function kidMe() { const el = $('#kMeAva'); if (el) { el.textContent = ((S.name || '؟').trim()[0] || '؟'); el.classList.add('ini') } }
 
 /* moments: a character on a card, optional confetti */
 function kidBurst({ anim, title, sub, conf, ms = 2300, bad }) {
@@ -7598,7 +7649,7 @@ function kjSay(html, snd) {
 }
 function kjMood() {
   const t = $('#jTeacher'), c = $('#jCode').value;
-  if (t && !t.hidden && !t.classList.contains('bad') && c.length === 6) { const nm = (t.querySelector('b') || {}).textContent || ''; kjSay(EN ? `Class of <b>${esc(nm)}</b> 🎉 now your name` : `حصة <b>${esc(nm)}</b> 🎉 اكتب اسمك واختر صاحبك`, () => KSFX.ding()) }
+  if (t && !t.hidden && !t.classList.contains('bad') && c.length === 6) { const nm = (t.querySelector('b') || {}).textContent || ''; kjSay(EN ? `Class of <b>${esc(nm)}</b> 🎉 now your name` : `حصة <b>${esc(nm)}</b> 🎉 اكتب اسمك`, () => KSFX.ding()) }
   else if (t && !t.hidden && t.classList.contains('bad')) kjSay(EN ? 'Hmm… check the code with your teacher 🤔' : 'أمم… تأكد من الكود مع معلمك 🤔', () => KSFX.oops());
   else kjSay(EN ? 'Hi! Type your class code 👋' : 'أهلًا! اكتب كود الحصة 👋');
 }
@@ -7720,7 +7771,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = 'd4258d7e52';
+const BUILD = 'b2a0373347';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
