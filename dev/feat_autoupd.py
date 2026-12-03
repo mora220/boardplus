@@ -1,4 +1,5 @@
-"""Pages update themselves: every build gets an id (written into the page and into public/version.json). Open pages
+"""Pages no longer reload by themselves (the user refreshes when he wants); a new build only shows the teacher a
+small «نسخة أحدث متاحة · تحديث» button. Original note — pages update themselves: every build gets an id (written into the page and into public/version.json). Open pages
 check version.json now and then (every 90 s and whenever the tab comes back), and when a newer build is out they
 reload at a safe moment: not during a running quiz/game/match, not while someone is typing, and only after 8 s
 without touching the screen (or at once if the tab is in the background). Teachers and students come back into their
@@ -19,13 +20,13 @@ const BUILD = '__BUILD__';
   const check = async () => {
     try { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return; const v = (await r.json()).v; if (v && v !== BUILD) fresh = v } catch (e) {}
   };
+  // no automatic reload: the page only updates when the user refreshes it; the teacher gets a small hint
   setInterval(() => {
-    if (!fresh || busy()) return;
-    let tried = ''; try { tried = sessionStorage.getItem('bp_upd') || '' } catch (e) {}
-    if (tried === fresh) return;                                                 // already reloaded for this version once
-    try { sessionStorage.setItem('bp_upd', fresh) } catch (e) {}
-    location.reload();
-  }, 3000);
+    if (!fresh || document.getElementById('updPill')) return; let role = ''; try { role = ROLE } catch (e) {} if (role !== 't') return;
+    const b = document.createElement('button'); b.id = 'updPill'; b.type = 'button'; b.textContent = '🔄 نسخة أحدث متاحة · تحديث';
+    b.style.cssText = 'position:fixed;left:14px;bottom:14px;z-index:70;border:0;border-radius:99px;padding:8px 14px;background:#141a33;color:#fff;font:700 13px inherit;box-shadow:0 8px 20px -8px rgba(0,0,0,.5);cursor:pointer;opacity:.85';
+    b.onclick = () => location.reload(); document.body.appendChild(b);
+  }, 5000);
   setInterval(check, 90000); setTimeout(check, 15000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check() });
 })();

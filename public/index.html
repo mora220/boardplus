@@ -7714,7 +7714,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = 'e3d9a47e15';
+const BUILD = '3528c23413';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
@@ -7727,13 +7727,13 @@ const BUILD = 'e3d9a47e15';
   const check = async () => {
     try { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return; const v = (await r.json()).v; if (v && v !== BUILD) fresh = v } catch (e) {}
   };
+  // no automatic reload: the page only updates when the user refreshes it; the teacher gets a small hint
   setInterval(() => {
-    if (!fresh || busy()) return;
-    let tried = ''; try { tried = sessionStorage.getItem('bp_upd') || '' } catch (e) {}
-    if (tried === fresh) return;                                                 // already reloaded for this version once
-    try { sessionStorage.setItem('bp_upd', fresh) } catch (e) {}
-    location.reload();
-  }, 3000);
+    if (!fresh || document.getElementById('updPill')) return; let role = ''; try { role = ROLE } catch (e) {} if (role !== 't') return;
+    const b = document.createElement('button'); b.id = 'updPill'; b.type = 'button'; b.textContent = '🔄 نسخة أحدث متاحة · تحديث';
+    b.style.cssText = 'position:fixed;left:14px;bottom:14px;z-index:70;border:0;border-radius:99px;padding:8px 14px;background:#141a33;color:#fff;font:700 13px inherit;box-shadow:0 8px 20px -8px rgba(0,0,0,.5);cursor:pointer;opacity:.85';
+    b.onclick = () => location.reload(); document.body.appendChild(b);
+  }, 5000);
   setInterval(check, 90000); setTimeout(check, 15000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check() });
 })();
