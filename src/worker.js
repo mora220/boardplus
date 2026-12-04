@@ -337,7 +337,8 @@ export class Room extends DurableObject {
     }
     if (s[0] === 'voice' && s.length >= 2 && s.length <= 3) {          // live voice: each student announces their own microphone
       if (getIn(this.tree, ['roster', s[1]]) == null) return false;
-      if (v == null) return true;
+      if (v == null || (s.length === 3 && s[2] === 'm' && v === true)) return true;     // leaving or muting is always fine
+      if (getIn(this.tree, ['meta', 'vmic']) !== true) return false;      // talking needs the teacher's permission
       if (s.length === 3) return s[2] === 'm' && typeof v === 'boolean';
       return typeof v === 'object' && JSON.stringify(v).length < 300 && Object.keys(v).every(k => ['s', 'tr', 'm', 'n'].includes(k));
     }

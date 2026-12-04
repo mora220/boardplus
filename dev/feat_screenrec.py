@@ -3,20 +3,20 @@ code), everywhere on the site: a small «⏺ تسجيل الشاشة» button fl
 of the screen (also inside full-screen views such as the football match). It records the screen / window / this tab
 (the browser asks which) together with the teacher's microphone — and the tab's own sounds when the browser offers
 them — with a 3-2-1 count-down, a running timer, pause/resume and stop. The video is saved on the teacher's device
-(MP4 when the browser can, otherwise WebM). Phones cannot record their screen from a web page, so the button only
+(MP4 when the browser can, otherwise WebM). The button is a small floating dot that can be dragged anywhere; while
+recording it shrinks to a timer and a small stop button. Phones cannot record their screen from a web page, so the button only
 appears where it can work. Nothing is uploaded."""
 
 CSS = r"""
-#srec{position:fixed;left:14px;bottom:62px;z-index:2147483000;display:flex;align-items:center;gap:6px;background:#141a33;color:#fff;border-radius:99px;padding:5px;box-shadow:0 10px 24px -10px rgba(0,0,0,.55);font:700 13px var(--f-body,inherit);direction:rtl;user-select:none}
+#srec{position:fixed;left:14px;bottom:62px;z-index:2147483000;display:flex;align-items:center;gap:5px;background:#141a33;color:#fff;border-radius:99px;padding:3px;box-shadow:0 8px 20px -8px rgba(0,0,0,.55);font:700 11.5px var(--f-body,inherit);direction:ltr;user-select:none;touch-action:none;cursor:grab}
 #srec[hidden]{display:none}
-#srec button{border:0;border-radius:99px;height:32px;padding:0 12px;font:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:6px;background:#fff;color:#141a33}
-#srec .go{background:#e0243c;color:#fff}
-#srec .go i{width:10px;height:10px;border-radius:50%;background:#fff;display:inline-block}
-#srec.on .dot{width:10px;height:10px;border-radius:50%;background:#ff3b52;animation:srecB 1s infinite}
-#srec.paused .dot{animation:none;background:#fbbf24}
-#srec .tm{font-variant-numeric:tabular-nums;min-width:44px;text-align:center;direction:ltr}
-#srec .x{background:transparent;color:#cbd5e1;padding:0 8px}
-#srec.min{padding:4px}#srec.min .lbl{display:none}
+#srec.drag{cursor:grabbing;opacity:.85}
+#srec button{border:0;border-radius:50%;width:28px;height:28px;padding:0;cursor:pointer;display:grid;place-items:center;background:#e0243c;color:#fff}
+#srec .go i{width:10px;height:10px;border-radius:50%;background:#fff;display:block}
+#srec .st i{width:10px;height:10px;border-radius:2px;background:#fff;display:block}
+#srec.on{padding:3px 3px 3px 9px}
+#srec.on .dot{width:7px;height:7px;border-radius:50%;background:#ff3b52;animation:srecB 1s infinite}
+#srec .tm{font-variant-numeric:tabular-nums;min-width:34px;text-align:center}
 @keyframes srecB{50%{opacity:.25}}
 .srec-cd{position:fixed;inset:0;z-index:2147483001;display:grid;place-items:center;background:rgba(15,23,42,.35);color:#fff;font:900 140px/1 var(--f-display,inherit);text-shadow:0 10px 40px rgba(0,0,0,.5);pointer-events:none}
 """
@@ -26,10 +26,20 @@ JS = r"""
 const SREC = { rec: null, chunks: [], t0: 0, acc: 0, tick: 0, streams: [], ctx: null };
 function srecUI() {
   let el = $('#srec'); if (el) return el;
-  el = document.createElement('div'); el.id = 'srec'; el.hidden = true; document.body.appendChild(el); srecIdle(); return el;
+  el = document.createElement('div'); el.id = 'srec'; el.hidden = true; document.body.appendChild(el); srecIdle(); requestAnimationFrame(() => SREC.place && SREC.place(el)); return el;
 }
-function srecIdle() { const el = $('#srec'); if (!el) return; el.className = ''; el.innerHTML = '<button class="go" type="button" data-r="start" title="تسجيل الشاشة مع صوتك"><i></i><span class="lbl">تسجيل الشاشة</span></button>' }
-function srecLive() { const el = $('#srec'); el.className = 'on'; el.innerHTML = '<span class="dot"></span><span class="tm">00:00</span><button type="button" data-r="pause">⏸ إيقاف مؤقت</button><button type="button" class="go" data-r="stop">⏹ إنهاء وحفظ</button>' }
+function srecIdle() { const el = $('#srec'); if (!el) return; el.className = ''; el.innerHTML = '<button class="go" type="button" data-r="start" title="تسجيل الشاشة مع صوتك (اسحبه لتحريكه)"><i></i></button>' }
+function srecLive() { const el = $('#srec'); el.className = 'on'; el.innerHTML = '<span class="dot"></span><span class="tm">00:00</span><button type="button" class="st" data-r="stop" title="إنهاء التسجيل وحفظه"><i></i></button>' }
+// drag it anywhere; the place is remembered on this device
+(function () {
+  let st = null;
+  const place = (el, x, y) => { x = Math.max(4, Math.min(innerWidth - el.offsetWidth - 4, x)); y = Math.max(4, Math.min(innerHeight - el.offsetHeight - 4, y)); el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.bottom = 'auto'; return [x, y] };
+  document.addEventListener('pointerdown', e => { const el = e.target.closest('#srec'); if (!el || e.button) return; const r = el.getBoundingClientRect(); st = { el, dx: e.clientX - r.left, dy: e.clientY - r.top, x0: e.clientX, y0: e.clientY, moved: false } }, true);
+  document.addEventListener('pointermove', e => { if (!st) return; if (!st.moved && Math.hypot(e.clientX - st.x0, e.clientY - st.y0) < 5) return; st.moved = true; st.el.classList.add('drag'); st.pos = place(st.el, e.clientX - st.dx, e.clientY - st.dy) }, true);
+  document.addEventListener('pointerup', () => { if (!st) return; st.el.classList.remove('drag'); if (st.moved) { SREC.noClick = Date.now(); try { ls.set('bp_srec_pos', JSON.stringify(st.pos)) } catch (e) {} } st = null }, true);
+  SREC.place = el => { let p = null; try { p = JSON.parse(ls.get('bp_srec_pos') || 'null') } catch (e) {} if (p) place(el, p[0], p[1]) };
+  addEventListener('resize', () => { const el = $('#srec'); if (el && el.style.top) place(el, parseFloat(el.style.left), parseFloat(el.style.top)) });
+})();
 const srecFmt = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 function srecTime() { return (SREC.acc + (SREC.rec && SREC.rec.state === 'recording' ? Date.now() - SREC.t0 : 0)) / 1000 }
 async function srecStart() {
@@ -65,7 +75,7 @@ function srecSave() {
   SREC.rec = null; SREC.chunks = []; srecIdle();
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest('#srec [data-r]'); if (!b) return; const r = b.dataset.r;
+  const b = e.target.closest('#srec [data-r]'); if (!b) return; if (Date.now() - (SREC.noClick || 0) < 300) return; const r = b.dataset.r;
   if (r === 'start') srecStart();
   else if (r === 'stop' && SREC.rec) { if (SREC.rec.state === 'paused') SREC.rec.resume(); SREC.acc += SREC.rec.state === 'recording' ? Date.now() - SREC.t0 : 0; SREC.t0 = Date.now(); SREC.rec.stop() }
   else if (r === 'pause' && SREC.rec) {
@@ -77,7 +87,7 @@ document.addEventListener('click', e => {
 setInterval(() => {
   let role = ''; try { role = ROLE } catch (e) {}
   const can = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !matchMedia('(pointer:coarse)').matches;
-  const el = srecUI(); el.hidden = !(can && ((role === 't' && ME.admin && !T.watch) || SREC.rec));
+  const el = srecUI(); const was = el.hidden; el.hidden = !(can && ((role === 't' && ME.admin && !T.watch) || SREC.rec)); if (was && !el.hidden && SREC.place) SREC.place(el);
   const fs = document.fullscreenElement || document.body; if (el.parentNode !== fs) fs.appendChild(el);
 }, 700);
 window.addEventListener('beforeunload', e => { if (SREC.rec && SREC.rec.state !== 'inactive') { e.preventDefault(); e.returnValue = '' } });

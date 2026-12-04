@@ -1,32 +1,37 @@
 """Live voice in the class (BoardPro only): like a Zoom call, audio only.
-Every one in the class hears the teacher and any student whose microphone is open. Anyone can open their own
-microphone; the teacher can mute one student (tap their name) or everyone at once. The voice goes through
+Everyone in the class hears the teacher and any student whose microphone is open. The teacher's mic is in the top
+icons with a menu: open/close his own mic, let students open theirs (off by default), mute one student or everyone.
+Students get a mic button in their top bar only while the teacher allows it. The voice goes through
 Cloudflare Realtime (an SFU), so each device sends its voice once whatever the class size. The bar only appears
 when the server has a Realtime app configured (/api/voice/cfg), so BoardPlus itself shows nothing."""
 
 CSS = r"""
-#vc{position:fixed;left:14px;bottom:14px;z-index:2147482990;display:flex;align-items:center;gap:6px;max-width:calc(100vw - 28px);background:#141a33;color:#fff;border-radius:99px;padding:5px;box-shadow:0 10px 24px -10px rgba(0,0,0,.55);font:700 13px var(--f-body,inherit);direction:rtl;user-select:none}
-#vc[hidden]{display:none}
-#vc button{border:0;border-radius:99px;height:34px;padding:0 12px;font:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:6px;background:#fff;color:#141a33;white-space:nowrap}
-#vc .mic{background:#e0243c;color:#fff;min-width:34px;justify-content:center}
-#vc .mic.live{background:#16a34a}
-#vc .mic svg{width:18px;height:18px}
-#vc .ppl{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;max-width:46vw}
-#vc .ppl::-webkit-scrollbar{display:none}
-#vc .p{flex:none;display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border-radius:99px;background:rgba(255,255,255,.12);font-size:12px;cursor:default;transition:box-shadow .12s,background .12s}
-#vc .p.talk{background:#16a34a;box-shadow:0 0 0 3px rgba(22,163,74,.35)}
-#vc .p.mut{opacity:.55}
-#vc.t .p.st{cursor:pointer}
-#vc .all{background:transparent;color:#fecaca;border:1px solid rgba(254,202,202,.5)}
-#vc .snd{background:#fbbf24;color:#141a33}
-#vc .ttl{padding:0 6px;color:#cbd5e1;font-weight:600}
-#vc.t{top:78px;bottom:auto}#vc.s{top:66px;bottom:auto}
-@media (max-width:640px){#vc{left:8px}#vc.t{top:auto;bottom:8px}#vc .ttl{display:none}#vc .ppl{max-width:52vw}}
+#tMic{--ic:#16a34a;position:relative}
+#tMic.live .ico{background:var(--ic);color:#fff}
+#tMic.talk .ico{box-shadow:0 0 0 3px color-mix(in srgb,var(--ic) 35%,transparent)}
+#tMic .vcn{position:absolute;top:0;inset-inline-end:0;min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:#e0243c;color:#fff;font:800 10.5px/17px var(--f-body,inherit);text-align:center}
+.vcpop{position:fixed;z-index:80;width:270px;background:var(--surface);border-radius:16px;padding:12px;box-shadow:0 20px 40px -16px rgba(0,0,0,.4),0 0 0 1px var(--line);display:grid;gap:8px;direction:rtl;font:600 13px var(--f-body,inherit);color:var(--ink)}
+.vcpop h4{margin:0 0 2px;font:800 14px var(--f-display,inherit)}
+.vcpop .row{display:flex;align-items:center;gap:10px;width:100%;border:0;border-radius:12px;padding:9px 10px;background:var(--surface-2,#f4f4fb);color:var(--ink);font:inherit;cursor:pointer;text-align:start}
+.vcpop .row svg{width:20px;height:20px;flex:none}
+.vcpop .row b{flex:1}
+.vcpop .row small{color:var(--muted);font-weight:700}
+.vcpop .row.live{background:#dcfce7;color:#14532d}.vcpop .row.live small{color:#15803d}
+.vcpop .sw{width:38px;height:22px;border-radius:99px;background:#cbd5e1;position:relative;flex:none;transition:background .15s}
+.vcpop .sw::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:inset-inline-start .15s}
+.vcpop .on .sw{background:#16a34a}.vcpop .on .sw::after{inset-inline-start:19px}
+.vcpop .row.danger{background:#fee2e2;color:#991b1b}
+.vcpop .ppl{display:flex;flex-wrap:wrap;gap:6px}
+.vcpop .p{border:0;display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border-radius:99px;background:var(--surface-2,#f1f5f9);color:var(--ink);font:700 12px var(--f-body,inherit);cursor:pointer}
+.vcpop .p.talk{background:#16a34a;color:#fff}
+.vcpop .none{color:var(--muted);font-size:12px}
+.kmic.live{background:#16a34a;color:#fff;box-shadow:0 3px 0 #0f7a37}
+#vcSnd{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:2147482990;border:0;border-radius:99px;padding:10px 18px;background:#fbbf24;color:#141a33;font:800 14px var(--f-body,inherit);box-shadow:0 10px 24px -10px rgba(0,0,0,.5);cursor:pointer}
 """
 
 JS = r"""
 /* ======================= live voice (BoardPro): the class hears the teacher and open microphones ======================= */
-const VC = { on: null, ctx: '', code: '', key: '', name: '', base: '', pc: null, sid: '', mic: null, tx: null, muted: true, list: {}, pulled: new Map(), byMid: new Map(), q: Promise.resolve(), uns: [], els: new Map(), lastAll: 0, fail: new Map(), blocked: false };
+const VC = { on: null, allow: false, ctx: '', code: '', key: '', name: '', base: '', pc: null, sid: '', mic: null, tx: null, muted: true, list: {}, pulled: new Map(), byMid: new Map(), q: Promise.resolve(), uns: [], els: new Map(), lastAll: 0, fail: new Map(), blocked: false };
 const VC_ICO = { on: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg>',
   off: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 9.5V6a3 3 0 00-5.8-1M9 9v2a3 3 0 004.6 2.5M5.5 11a6.5 6.5 0 0010.9 4.8M18.5 11a6.4 6.4 0 01-.5 2.4M12 17.5V21M3 3l18 18"/></svg>' };
 async function vcApi(op, q, method, body) {
@@ -39,7 +44,7 @@ async function vcPC() {
   const j = await vcApi('new', { code: VC.code }, 'POST');
   const pc = new RTCPeerConnection({ iceServers: j.iceServers || [{ urls: 'stun:stun.cloudflare.com:3478' }], bundlePolicy: 'max-bundle' });
   pc.ontrack = e => { const key = VC.byMid.get(e.transceiver.mid); if (key) vcPlay(key, e.track) };
-  pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed' && VC.pc === pc) { vcLeave(); VC.ctx = ''; setTimeout(() => vcTick(), 1500) } };
+  pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed' && VC.pc === pc) { vcLeave(); setTimeout(() => vcTick(), 1500) } };
   VC.sid = j.sessionId; VC.pc = pc; return pc;
 }
 function vcLinked(pc, ms) {                            // wait until the audio connection is up
@@ -54,7 +59,7 @@ async function vcReneg(res) {
 function vcPlay(key, track) {
   let el = VC.els.get(key); if (!el) { el = document.createElement('audio'); el.autoplay = true; el.playsInline = true; el.style.display = 'none'; document.body.appendChild(el); VC.els.set(key, el) }
   el.srcObject = new MediaStream([track]);
-  el.play().then(() => {}).catch(() => { VC.blocked = true; vcUI() });
+  el.play().catch(() => { VC.blocked = true; vcUI() });
 }
 async function vcPull(key, x) {
   const pc = await vcPC();
@@ -110,43 +115,68 @@ function vcLeave() {
   if (VC.mic && VC.base) { DB.cancelDisconnect(`${VC.base}/${VC.key}`); DB.remove(`${VC.base}/${VC.key}`).catch(() => {}) }
   try { VC.mic && VC.mic.stop() } catch (e) {} VC.mic = null; VC.tx = null; VC.muted = true;
   try { VC.pc && VC.pc.close() } catch (e) {} VC.pc = null; VC.sid = '';
-  VC.els.forEach(el => { el.srcObject = null; el.remove() }); VC.els.clear(); VC.pulled.clear(); VC.byMid.clear(); VC.list = {}; VC.q = Promise.resolve(); VC.blocked = false;
-  const el = $('#vc'); if (el) el.hidden = true;
+  VC.els.forEach(el => { el.srcObject = null; el.remove() }); VC.els.clear(); VC.pulled.clear(); VC.byMid.clear(); VC.list = {}; VC.q = Promise.resolve(); VC.blocked = false; VC.allow = false;
+  VC.ctx = ''; vcUI(); const pop = $('.vcpop'); if (pop) pop.remove();
 }
 function vcEnter(ctx, code, key, name) {
-  VC.ctx = ctx; VC.code = code; VC.key = key; VC.name = name; VC.base = `sessions/${code}/voice`;
+  VC.ctx = ctx; VC.code = code; VC.key = key; VC.name = name; VC.base = `sessions/${code}/voice`; VC.allow = false;
   VC.uns.push(DB.onValue(VC.base, v => {
     VC.list = v || {};
     const me = VC.list[VC.key];
-    if (VC.mic && !VC.muted && me && me.m === true) { vcMicOff(true); if (VC.key !== 't') toast('المعلم قفل المايك بتاعك') }
+    if (VC.mic && !VC.muted && me && me.m === true) { vcMicOff(true); if (VC.key !== 't') toast('المعلم قفل المايك') }
     vcSync(); vcUI();
+  }));
+  VC.uns.push(DB.onValue(`sessions/${code}/meta/vmic`, v => {         // the teacher decides whether students may talk
+    VC.allow = v === true;
+    if (!VC.allow && VC.key !== 't' && VC.mic && !VC.muted) { vcMicOff(); toast('المعلم قفل المايكات') }
+    vcUI();
   }));
   vcUI();
 }
+const vcOpen = () => Object.entries(VC.list || {}).filter(([k, x]) => k !== 't' && x && x.s && x.m !== true);
 function vcUI() {
-  let el = $('#vc'); if (!el) { el = document.createElement('div'); el.id = 'vc'; document.body.appendChild(el) }
-  el.hidden = !VC.ctx; if (!VC.ctx) return;
-  const isT = VC.key === 't'; el.classList.toggle('t', isT); el.classList.toggle('s', !isT);
-  const ppl = Object.entries(VC.list || {}).filter(([k, x]) => x && x.s && k !== VC.key).sort((a, b) => (a[0] === 't' ? -1 : b[0] === 't' ? 1 : (a[1].m === true) - (b[1].m === true)));
-  const chip = ([k, x]) => `<span class="p${k === 't' ? '' : ' st'}${x.m === true ? ' mut' : ''}" data-k="${esc(k)}" title="${isT && k !== 't' && x.m !== true ? 'اضغط لقفل مايكه' : ''}">${x.m === true ? '🔇' : '🎙️'} ${esc(k === 't' ? 'المعلم' : (x.n || 'طالب'))}</span>`;
-  el.innerHTML = `<button type="button" class="mic${VC.muted ? '' : ' live'}" data-v="mic" title="${VC.muted ? 'افتح المايك' : 'اقفل المايك'}">${VC.muted ? VC_ICO.off : VC_ICO.on}<span class="ttl" style="color:inherit;padding:0">${VC.muted ? 'المايك مقفول' : 'المايك مفتوح'}</span></button>`
-    + (VC.blocked ? '<button type="button" class="snd" data-v="snd">🔊 شغّل الصوت</button>' : '')
-    + `<span class="ppl">${ppl.map(chip).join('')}</span>`
-    + (isT && ppl.some(([k, x]) => k !== 't' && x.m !== true) ? '<button type="button" class="all" data-v="all">قفل الكل</button>' : '');
+  const isT = VC.ctx && VC.key === 't', isS = VC.ctx && VC.key !== 't';
+  const tb = $('#tMic'); if (tb) {
+    tb.hidden = !isT; tb.classList.toggle('live', !!isT && !VC.muted);
+    const n = isT ? vcOpen().length : 0; let c = tb.querySelector('.vcn'); if (n && !c) { c = document.createElement('span'); c.className = 'vcn'; tb.appendChild(c) } if (c) { c.hidden = !n; c.textContent = n }
+  }
+  const sb = $('#kMic'); if (sb) { sb.hidden = !(isS && (VC.allow || !VC.muted)); sb.classList.toggle('live', !VC.muted); sb.innerHTML = VC.muted ? VC_ICO.off : VC_ICO.on; sb.title = VC.muted ? 'افتح المايك' : 'اقفل المايك' }
+  let snd = $('#vcSnd'); if (VC.ctx && VC.blocked) { if (!snd) { snd = document.createElement('button'); snd.id = 'vcSnd'; snd.type = 'button'; snd.textContent = '🔊 اضغط لتشغيل الصوت'; document.body.appendChild(snd) } } else if (snd) snd.remove();
+  const pop = $('.vcpop'); if (pop) { if (isT) vcPopFill(pop); else pop.remove() }
 }
+function vcPopFill(d) {
+  const ppl = vcOpen();
+  d.innerHTML = '<h4>🎙️ الصوت في الحصة</h4>'
+    + `<button type="button" class="row${VC.muted ? '' : ' live'}" data-v="mic">${VC.muted ? VC_ICO.off : VC_ICO.on}<b>مايكي</b><small>${VC.muted ? 'مقفول' : 'مفتوح، الكل يسمعك'}</small></button>`
+    + `<button type="button" class="row${VC.allow ? ' on' : ''}" data-v="allow"><b>السماح للطلاب بفتح المايك</b><span class="sw"></span></button>`
+    + `<button type="button" class="row danger" data-v="all"><b>قفل مايكات الجميع</b></button>`
+    + `<div class="ppl">${ppl.length ? ppl.map(([k, x]) => `<button type="button" class="p" data-k="${esc(k)}" title="اضغط لقفل مايكه">🎙️ ${esc(x.n || 'طالب')} ✕</button>`).join('') : '<span class="none">مفيش طالب فاتح المايك</span>'}</div>`;
+}
+function vcPop(btn) {
+  const old = $('.vcpop'); if (old) { old.remove(); return }
+  const d = document.createElement('div'); d.className = 'vcpop'; vcPopFill(d); document.body.appendChild(d);
+  const r = btn.getBoundingClientRect(); d.style.top = (r.bottom + 8) + 'px'; d.style.left = Math.max(8, Math.min(innerWidth - d.offsetWidth - 8, r.left + r.width / 2 - d.offsetWidth / 2)) + 'px';
+  setTimeout(() => document.addEventListener('click', function off(e) { if (!d.isConnected) return document.removeEventListener('click', off); if (!d.contains(e.target) && !btn.contains(e.target)) { d.remove(); document.removeEventListener('click', off) } }), 0);
+}
+function vcMuteAll() { const u = {}; for (const [k] of vcOpen()) u[k + '/m'] = true; if (Object.keys(u).length) DB.update(VC.base, u).catch(() => {}) }
 document.addEventListener('click', e => {
-  const b = e.target.closest('#vc [data-v], #vc .p.st'); if (!b) return;
-  if (b.dataset.v === 'mic') { VC.muted ? vcMicOn() : vcMicOff(); return }
-  if (b.dataset.v === 'snd') { VC.blocked = false; VC.els.forEach(a => a.play().catch(() => { VC.blocked = true })); vcUI(); return }
-  if (VC.key !== 't') return;
-  if (b.dataset.v === 'all') { const u = {}; for (const [k, x] of Object.entries(VC.list || {})) if (k !== 't' && x && x.m !== true) u[k + '/m'] = true; if (Object.keys(u).length) DB.update(VC.base, u).catch(() => {}); return }
-  const k = b.dataset.k, x = (VC.list || {})[k]; if (k && x && x.m !== true) DB.update(`${VC.base}/${k}`, { m: true }).catch(() => {});
-});
+  if (e.target.closest('#tMic')) { e.stopPropagation(); vcPop(e.target.closest('#tMic')); return }
+  if (e.target.closest('#kMic')) { VC.muted ? (VC.allow ? vcMicOn() : toast('المعلم لم يفتح المايكات بعد')) : vcMicOff(); return }
+  if (e.target.closest('#vcSnd')) { VC.blocked = false; VC.els.forEach(a => a.play().catch(() => { VC.blocked = true; vcUI() })); vcUI(); return }
+  const b = e.target.closest('.vcpop [data-v], .vcpop .p[data-k]'); if (!b || VC.key !== 't') return;
+  const v = b.dataset.v;
+  if (v === 'mic') VC.muted ? vcMicOn() : vcMicOff();
+  else if (v === 'allow') { DB.update(`sessions/${VC.code}/meta`, { vmic: !VC.allow }).catch(() => {}); if (VC.allow) vcMuteAll() }
+  else if (v === 'all') { DB.update(`sessions/${VC.code}/meta`, { vmic: false }).catch(() => {}); vcMuteAll(); toast('تم قفل مايكات الجميع') }
+  else if (b.dataset.k) DB.update(`${VC.base}/${b.dataset.k}`, { m: true }).catch(() => {});
+}, true);
 setInterval(() => {                                    // who is talking (from the audio levels the browser already measures)
-  if (!VC.pc || !VC.ctx) return; const el = $('#vc'); if (!el) return;
+  if (!VC.pc || !VC.ctx) return;
   const lv = new Map();
   for (const r of VC.pc.getReceivers()) { const tx = VC.pc.getTransceivers().find(t => t.receiver === r), key = tx && VC.byMid.get(tx.mid); if (!key) continue; const s = (r.getSynchronizationSources ? r.getSynchronizationSources() : [])[0]; if (s && Date.now() - s.timestamp < 600) lv.set(key, s.audioLevel || 0) }
-  el.querySelectorAll('.p[data-k]').forEach(p => p.classList.toggle('talk', (lv.get(p.dataset.k) || 0) > 0.04));
+  const talk = k => (lv.get(k) || 0) > 0.04;
+  document.querySelectorAll('.vcpop .p[data-k]').forEach(p => p.classList.toggle('talk', talk(p.dataset.k)));
+  const tb = $('#tMic'); if (tb) tb.classList.toggle('talk', [...lv.keys()].some(talk));
 }, 250);
 async function vcTick() {
   let role = ''; try { role = ROLE } catch (e) {}
@@ -154,7 +184,7 @@ async function vcTick() {
   if (role === 't' && T.code && !T.watch) { code = T.code; key = 't'; name = 'المعلم'; ctx = 't:' + code }
   else if (role === 's' && S.code && S.sid && !S.kicked) { code = S.code; key = S.sid; name = S.name || ''; ctx = 's:' + code + ':' + key }
   if (ctx === VC.ctx) return;
-  if (VC.ctx) vcLeave(); VC.ctx = '';
+  if (VC.ctx) vcLeave();
   if (!ctx || !window.RTCPeerConnection) return;
   if (VC.on === null) { try { const r = await fetch('/api/voice/cfg'); VC.on = r.ok && (await r.json()).on === true } catch (e) { VC.on = false } }
   if (VC.on) vcEnter(ctx, code, key, name);
@@ -167,4 +197,7 @@ window.addEventListener('pagehide', () => { if (VC.ctx) vcLeave() });
 def apply(s, rep):
     s = rep(s, '.selbox{', CSS.strip() + '\n.selbox{')
     s = rep(s, "/* ======================= STUDENT ======================= */", JS.strip() + "\n\n/* ======================= STUDENT ======================= */")
+    ico = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg>'
+    s = rep(s, '<span class="hide-md">الألوان</span></button>', '<span class="hide-md">الألوان</span></button>\n    <button class="btn" id="tMic" type="button" title="الصوت: المايكات" hidden>' + ico + '<span class="hide-md">الصوت</span></button>')
+    s = rep(s, '<button class="kbtn ksnd" type="button" id="kSnd"></button>', '<button class="kbtn ksnd" type="button" id="kSnd"></button>\n    <button class="kbtn ksnd kmic" type="button" id="kMic" hidden></button>')
     return s
