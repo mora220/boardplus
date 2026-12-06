@@ -1,7 +1,9 @@
 """Natural sounds instead of synthesized noise: real recordings (all CC0 / public domain, from freesound.org, trimmed,
 softened and levelled into public/snd/) for the football match, the car race and the shared cheers:
-- stadium  : football crowd ambience (Vogyik, #868982)      - goal    : soccer crowd goal roar (Kinoton, #348978)
-- cheer    : arena crowd cheer (kyles, #629884)              - applause: crowd cheer (FoolBoyMedia, #397434)
+- stadium  : football crowd ambience (Vogyik, #868982)      - goal    : soccer stadium goal reaction (itmightgetloud, #829453)
+- cheer    : steady crowd roar (benfree, #130568)            - applause: outdoor applause (kyles, #629852)
+- race_crowd: outdoor cheering crowd for the race grandstands (kyles, #455659)
+(segments chosen without horns, whistles or single loud voices)
 - whistle / whistle_long : referee whistles (Rosa-Orenes256 #538422, SpliceSound #218318)
 - kick     : soccer ball kick (bittermelonheart, #555042)
 - race     : IndyCar race ambience (Josh Herman, #235261)    - pass1..3: race cars passing (Heigh-hoo, #14833)
@@ -55,9 +57,9 @@ function sndBed(n, vol = 0) {                     // a seamless loop (overlappin
     const b = SND.buf.cheer; if (!b) { sndLoad('cheer'); return c0(d, v) }
     const now = performance.now(); if (now - lastCheer < 350 || live >= 2) return; lastCheer = now;
     const len = Math.min(b.duration - .2, d + 1.2), off = Math.random() * Math.max(0, b.duration - len);
-    const h = sndPlay('cheer', Math.min(1, v * 2.4), { off, dur: len, fin: .2, fout: 1 }); if (h) { live++; h.s.onended = () => live-- }
+    const h = sndPlay('cheer', Math.min(.9, v * 2.1), { off, dur: len, fin: .2, fout: 1 }); if (h) { live++; h.s.onended = () => live-- }
   };
-  SFX.applause = () => { if (!sndPlay('applause', .6, { dur: 9, fin: .3, fout: 3 })) a0() };
+  SFX.applause = () => { if (!sndPlay('applause', .6, { fin: .3 })) a0() };
   const pre = () => { ['whistle', 'whistle_long', 'cheer', 'applause'].forEach(sndLoad); removeEventListener('pointerdown', pre, true) };
   addEventListener('pointerdown', pre, true);
 })();
@@ -74,14 +76,14 @@ def apply(s, rep):
     s = rep(s, "function sfxKick() { try { SFX.tone(95, 0, .09, .22, 'sine'); SFX.tone(180, 0, .04, .06, 'square') } catch (e) {} }",
             "function sfxKick() { try { if (!sndPlay('kick', .55, { rate: .9 + Math.random() * .2 })) { SFX.tone(95, 0, .09, .22, 'sine'); SFX.tone(180, 0, .04, .06, 'square') } } catch (e) {} }")
     s = rep(s, "try { FX.cheer(3.2, .42); SFX.applause() } catch (e) {} roar(.16, 4.5);",
-            "try { if (!sndPlay('goal', .95, { dur: 9, fin: .15, fout: 2.5 })) { FX.cheer(3.2, .42); SFX.applause() } } catch (e) {} roar(.16, 4.5);")
+            "try { if (!sndPlay('goal', .95, { fin: .1 })) { FX.cheer(3.2, .42); SFX.applause() } } catch (e) {} roar(.16, 4.5);")
     s = rep(s, "try { crowd && crowd.s.stop() } catch (e) {}", "try { crowd && crowd.bed.stop(); crowd && clearTimeout(crowd.tm); crowd = null } catch (e) {}")
     # ---- car race: real race ambience + crowd, cars passing the trackside cameras, a real bump ----
     s = rep(s, """  let snd = null; if (!lite) { try { const a = audio(); if (a) { const o = a.createOscillator(), o2 = a.createOscillator(), f = a.createBiquadFilter(), g = a.createGain(); o.type = 'sawtooth'; o2.type = 'square'; o.frequency.value = 70; o2.frequency.value = 71.5; f.type = 'lowpass'; f.frequency.value = 700; g.gain.value = 0; o.connect(f); o2.connect(f); f.connect(g).connect(a.destination); o.start(); o2.start();
     const nb = a.createBuffer(1, a.sampleRate * 2, a.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const ns = a.createBufferSource(); ns.buffer = nb; ns.loop = true; const nf = a.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 900; nf.Q.value = .6; const ng = a.createGain(); ng.gain.value = 0; ns.connect(nf).connect(ng).connect(a.destination); ns.start();
     snd = { o, o2, g, ng, ns, a } } } catch (e) {} }
   const sT = setInterval(() => { if (!snd) return; let v = 0; C.forEach(c => { v = Math.max(v, c.v) }); const t = snd.a.currentTime, f = 55 + v * 3.2, on = !document.hidden; snd.o.frequency.setTargetAtTime(f, t, .25); snd.o2.frequency.setTargetAtTime(f * 1.02, t, .25); snd.g.gain.setTargetAtTime(on ? .01 + Math.min(.03, v * .0006) : 0, t, .3); snd.ng.gain.setTargetAtTime(on ? .012 + excite * .05 + (celebrate > 0 ? .05 : 0) : 0, t, .5) }, 250);""",
-            """  let snd = null; if (!lite) { try { const race = sndBed('race', 0), crowd = sndBed('stadium', 0); if (race) { snd = { race, crowd, pt: 0 }; ['pass1', 'pass2', 'pass3', 'crash'].forEach(sndLoad) } } catch (e) {} }
+            """  let snd = null; if (!lite) { try { const race = sndBed('race', 0), crowd = sndBed('race_crowd', 0); if (race) { snd = { race, crowd, pt: 0 }; ['pass1', 'pass2', 'pass3', 'crash'].forEach(sndLoad) } } catch (e) {} }
   const sT = setInterval(() => {                    // race ambience follows the pace, the crowd swells at the stands, cars flash past trackside cameras
     if (!snd) return; let v = 0; C.forEach(c => { v = Math.max(v, c.v) }); const on = !document.hidden;
     snd.race.set(on ? (v > 1 ? .3 + Math.min(.3, v * .005) : .08) : 0, 1.2); snd.crowd.set(on ? .12 + excite * .6 + (celebrate > 0 ? .35 : 0) : 0, 1);

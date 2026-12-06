@@ -362,6 +362,10 @@ export class Room extends DurableObject {
     }
     if (s[0] === 'qa' && s.length === 3) {
       const [, qid, sid] = s;
+      if (v == null) {                                                 // take an answer back while more than 7 s remain (answers are hidden until the reveal)
+        const q = getIn(this.tree, ['quiz']) || {};
+        return q.st === 'q' && q.qid === qid && getIn(this.tree, ['roster', sid]) != null && (+q.lim || 0) - (Date.now() - (+q.start || 0)) / 1000 > 6.5;
+      }
       return getIn(this.tree, ['quiz', 'st']) === 'q' && getIn(this.tree, ['quiz', 'qid']) === qid && getIn(this.tree, ['qa', qid, sid]) == null
         && getIn(this.tree, ['roster', sid]) != null && !!v && typeof v.c === 'string' && /^[ABCD]$/.test(v.c);
     }

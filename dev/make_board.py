@@ -508,6 +508,12 @@ import feat_voice
 s = feat_voice.apply(s, _r1)
 import feat_snd
 s = feat_snd.apply(s, _r1)
+import feat_undoans
+s = feat_undoans.apply(s, _r1)
+import feat_footreal
+s = feat_footreal.apply(s, _r1)
+import feat_gt
+s = feat_gt.apply(s, _r1)
 
 # sanity: no leftovers
 for bad in ['__AVATAR__', 'ADMIN_HASH', 'ADMIN_EMAIL', 'emailOf(', 'createUser(', 'AVATAR_SRC', 'quizragab.html', "'teacher/q"]:
