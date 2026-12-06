@@ -1432,6 +1432,17 @@ html[data-pal]:not([data-pal="grape"]) .owlt .bb{background:var(--accent)!import
 .qed .tfr{display:flex;gap:8px}
 .qed .tfr button{flex:1;border:1.5px solid var(--line);border-radius:12px;padding:12px;background:var(--surface);font:800 16px var(--f-body,inherit);cursor:pointer;color:var(--ink)}
 .qed .tfr button.on{border-color:#16a34a;background:#16a34a;color:#fff}
+.qed .rf{min-height:46px;border:1.5px solid var(--line);border-radius:12px;padding:6px 12px;font:600 18px/2.3 var(--f-body,inherit);color:var(--ink);background:var(--surface);outline:0;white-space:pre-wrap;word-break:break-word}
+.qed .rf.q{min-height:90px}
+.qed .rf:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.qed .op .rf{flex:1;min-width:0;border:0;box-shadow:none!important;padding:2px 0;min-height:40px}
+.qfr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 4px;line-height:1;user-select:none}
+.qfr input{width:2.6em;text-align:center;border:1.5px solid var(--line);border-radius:7px;padding:2px;font:800 16px var(--f-body,inherit);color:var(--ink);background:var(--surface-2,#f6f7fb)}
+.qfr input:focus{outline:0;border-color:var(--accent)}
+.qfr i{display:block;width:100%;height:2.5px;border-radius:2px;background:var(--ink);margin:3px 0}
+.qed .frb{justify-self:start;display:inline-flex;align-items:center;gap:8px}
+.qed .frb .mini{display:inline-flex;flex-direction:column;align-items:center;font:900 12px/1 var(--f-body,inherit)}
+.qed .frb .mini i{width:12px;height:2px;background:currentColor;margin:2px 0}
 .qed .err{color:#dc2626;font-weight:700;font-size:13px;min-height:16px}
 .qed .act{display:flex;gap:8px;justify-content:flex-start}
 .qed .pv{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
@@ -6949,6 +6960,9 @@ async function motmSave(btn) {
 document.addEventListener('click', e => { const b = e.target.closest('[data-motm-shot]'); if (b && !b.disabled) motmSave(b) });
 
 /* ======================= edit an AI question (text, choices, right answer) ======================= */
+function rfFrac(n, d) { const s = document.createElement('span'); s.className = 'qfr'; s.contentEditable = 'false'; s.innerHTML = `<input inputmode="numeric" aria-label="البسط" placeholder="بسط"><i></i><input inputmode="numeric" aria-label="المقام" placeholder="مقام">`; const [a, b] = s.querySelectorAll('input'); a.value = n; b.value = d; return s }
+function rfSet(el, v) { el.textContent = ''; String(v || '').replace(/([0-9٠-٩]+)\s*\/\s*([0-9٠-٩]+)/g, '\u0000$1/$2\u0000').split('\u0000').forEach(p => { const m = p.match(/^([0-9٠-٩]+)\/([0-9٠-٩]+)$/); el.appendChild(m ? rfFrac(m[1], m[2]) : document.createTextNode(p)) }) }
+function rfGet(el) { let out = ''; el.childNodes.forEach(n => { if (n.nodeType === 3) out += n.textContent; else if (n.classList && n.classList.contains('qfr')) { const [a, b] = n.querySelectorAll('input'); if (a.value.trim() || b.value.trim()) out += ` ${a.value.trim() || '؟'}/${b.value.trim() || '؟'} ` } else if (n.nodeName === 'BR') out += ' '; else out += rfGet(n) }); return out.replace(/\s+/g, ' ').trim() }
 async function qEdit(id) {
   const q = QZ.bank.find(x => x.id === id); if (!q || !q.text) return;
   let kind = q.kind === 'tf' ? 'tf' : 'mc', opts = (q.opts || []).slice(0, 4); while (opts.length < 4) opts.push('');
@@ -6956,31 +6970,41 @@ async function qEdit(id) {
   const bg = document.createElement('div'); bg.className = 'qed-bg';
   bg.innerHTML = `<div class="qed" role="dialog" aria-label="تعديل السؤال"><h3>✏️ تعديل السؤال</h3>
     <div class="seg kseg" style="justify-self:start"><button type="button" data-k="mc">اختيار من متعدد</button><button type="button" data-k="tf">صح / خطأ</button></div>
-    <label class="f">نص السؤال<textarea id="qedQ" maxlength="400"></textarea></label>
-    <div id="qedBody"></div><div class="pv" hidden><img alt="معاينة السؤال"></div><div class="err" id="qedErr"></div>
+    <label class="f">نص السؤال</label><div class="rf q" id="qedQ" contenteditable="true" role="textbox" aria-multiline="true" aria-label="نص السؤال"></div><button type="button" class="btn frb" id="qedFr" title="يُدرج كسرًا في المكان الذي تكتب فيه (السؤال أو أحد الخيارات)"><span class="mini">٣<i></i>٤</span>إدراج كسر</button>
+    <div id="qedBody"></div><div class="pv"><img alt="معاينة السؤال"></div><div class="err" id="qedErr"></div>
     <div class="act"><button type="button" class="btn pri" id="qedSave">حفظ التعديل</button><button type="button" class="btn" id="qedPv">معاينة</button><button type="button" class="btn" id="qedX">إلغاء</button></div></div>`;
-  document.body.appendChild(bg); const $q = s => bg.querySelector(s); $q('#qedQ').value = q.text;
-  const paint = () => {
+  document.body.appendChild(bg); const $q = s => bg.querySelector(s); rfSet($q('#qedQ'), q.text); let lastRf = $q('#qedQ'), lastRange = null, pvT = 0;
+  let paint = () => {
     bg.querySelectorAll('[data-k]').forEach(b => b.classList.toggle('on', b.dataset.k === kind));
-    $q('#qedBody').innerHTML = kind === 'tf'
+    read(true); $q('#qedBody').innerHTML = kind === 'tf'
       ? `<label class="f">الإجابة الصحيحة</label><div class="tfr"><button type="button" data-a="A" class="${ans === 'A' ? 'on' : ''}">صح ✓</button><button type="button" data-a="B" class="${ans === 'B' ? 'on' : ''}">خطأ ✗</button></div>`
-      : `<label class="f">الخيارات (اضغط «الصحيحة» بجانب الإجابة الصحيحة)</label><div class="qeops">${'ABCD'.split('').map((c, i) => `<div class="op${ans === c ? ' ok' : ''}"><b>${optLabel(c, 'mc')}</b><input type="text" data-o="${i}" maxlength="80" value="${esc(opts[i] || '')}" aria-label="الخيار ${optLabel(c, 'mc')}"><label class="right"><input type="radio" name="qedA" value="${c}" ${ans === c ? 'checked' : ''}>الصحيحة</label></div>`).join('')}</div>`;
+      : `<label class="f">الخيارات (اضغط «الصحيحة» بجانب الإجابة الصحيحة)</label><div class="qeops">${'ABCD'.split('').map((c, i) => `<div class="op${ans === c ? ' ok' : ''}"><b>${optLabel(c, 'mc')}</b><div class="rf" contenteditable="true" role="textbox" data-o="${i}" aria-label="الخيار ${optLabel(c, 'mc')}"></div><label class="right"><input type="radio" name="qedA" value="${c}" ${ans === c ? 'checked' : ''}>الصحيحة</label></div>`).join('')}</div>`;
   };
+  const read = keep => { bg.querySelectorAll('[data-o]').forEach(d => opts[+d.dataset.o] = rfGet(d)) };
+  const fill = () => bg.querySelectorAll('[data-o]').forEach(d => rfSet(d, opts[+d.dataset.o] || ''));
+  const paint0 = paint; paint = () => { paint0(); fill() };
   paint();
-  const read = () => { bg.querySelectorAll('[data-o]').forEach(inp => opts[+inp.dataset.o] = inp.value) };
   const build = async () => {
-    read(); const text = arDigits($q('#qedQ').value.trim()), err = $q('#qedErr'); err.textContent = '';
-    if (!text) { err.textContent = 'اكتب نص السؤال.'; return null }
+    read(); const text = arDigits(rfGet($q('#qedQ')).trim()), err = $q('#qedErr'); err.textContent = '';
+    if (!text) { err.textContent = 'اكتب نص السؤال.'; return null } if (/؟\/|\/؟/.test([text, ...(kind === 'mc' ? opts : [])].join(' '))) { err.textContent = 'أكمل البسط والمقام في كل كسر.'; return null }
     if (kind === 'mc') { const o = opts.map(x => arDigits(String(x || '').trim())); if (o.some(x => !x)) { err.textContent = 'اكتب الخيارات الأربعة.'; return null } if (new Set(o).size < 4) { err.textContent = 'في خيارين متشابهين، غيّر واحد منهم.'; return null } if (!'ABCD'.includes(ans) || !ans) { err.textContent = 'اختر الإجابة الصحيحة.'; return null } return { text, opts: o, ans, kind, img: await drawQuestion(text, o, 'mc') } }
     if (ans !== 'A' && ans !== 'B') { err.textContent = 'اختر صح أو خطأ.'; return null }
     return { text, opts: null, ans, kind, img: await drawQuestion(text, [], 'tf') };
   };
+  const preview = async () => { read(); const text = arDigits(rfGet($q('#qedQ')).trim()); if (!text) return; const o = opts.map(v => arDigits(String(v || '').trim())); $q('.pv img').src = await drawQuestion(text, kind === 'tf' ? [] : o, kind) };
+  const later = () => { clearTimeout(pvT); pvT = setTimeout(preview, 350) };
+  bg.addEventListener('focusin', e => { const f = e.target.closest('.rf'); if (f) lastRf = f });
+  document.addEventListener('selectionchange', function sc() { if (!bg.isConnected) return document.removeEventListener('selectionchange', sc); const sel = getSelection(); if (sel.rangeCount && lastRf && lastRf.contains(sel.anchorNode)) lastRange = sel.getRangeAt(0).cloneRange() });
+  bg.addEventListener('input', e => { const f = e.target; if (f.matches && f.matches('.qfr input')) { const v = arDigits(f.value.replace(/[^0-9٠-٩]/g, '')); if (v !== f.value) f.value = v } later() });
+  bg.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest('.rf') && (e.target.closest('[data-o]') || e.target.closest('.qfr'))) e.preventDefault() });
+  preview();
   const close = () => bg.remove();
   bg.addEventListener('click', async e => {
     if (e.target === bg || e.target.closest('#qedX')) return close();
-    const k = e.target.closest('[data-k]'); if (k) { read(); if (k.dataset.k !== kind) { kind = k.dataset.k; ans = '' } paint(); return }
-    const a = e.target.closest('[data-a]'); if (a) { ans = a.dataset.a; paint(); return }
-    if (e.target.matches('input[name=qedA]')) { read(); ans = e.target.value; paint(); return }
+    const k = e.target.closest('[data-k]'); if (k) { read(); if (k.dataset.k !== kind) { kind = k.dataset.k; ans = '' } paint(); later(); return }
+    const a = e.target.closest('[data-a]'); if (a) { ans = a.dataset.a; paint(); later(); return }
+    if (e.target.matches('input[name=qedA]')) { read(); ans = e.target.value; paint(); later(); return }
+    if (e.target.closest('#qedFr')) { e.preventDefault(); const sp = rfFrac('', ''), f = lastRf && lastRf.isConnected ? lastRf : $q('#qedQ'); if (lastRange && f.contains(lastRange.startContainer) && !lastRange.startContainer.closest?.('.qfr')) { lastRange.collapse(false); lastRange.insertNode(sp) } else f.appendChild(sp); sp.after(document.createTextNode(' ')); sp.querySelector('input').focus(); later(); return }
     if (e.target.closest('#qedPv')) { const r = await build(); if (r) { const pv = $q('.pv'); pv.hidden = false; pv.firstElementChild.src = r.img } return }
     if (e.target.closest('#qedSave')) {
       const b = e.target.closest('#qedSave'); b.disabled = true; const r = await build(); if (!r) { b.disabled = false; return }
@@ -6988,7 +7012,7 @@ async function qEdit(id) {
     }
   });
   bg.addEventListener('keydown', e => { if (e.key === 'Escape') close() });
-  setTimeout(() => $q('#qedQ').focus(), 30);
+  setTimeout(() => $q('#qedQ').focus(), 30); bg.querySelector('#qedPv').hidden = true;
 }
 document.addEventListener('click', e => { const b = e.target.closest('#qList [data-qedit]'); if (b) { e.stopPropagation(); qEdit(b.closest('.qcard').dataset.id) } }, true);
 
@@ -7834,6 +7858,7 @@ function aiPrompt(n, type, level) {
 - Keep each question short and clear (under 25 words) with short options.
 - Multiple choice: exactly 4 options, only one correct, plausible distractors.
 - True/false: write a full statement; mix true and false statements.
+- Write every fraction as numerator/denominator like 3/4, and mixed numbers like 2 3/4.
 - If there is any calculation, compute it carefully and double-check the answer.
 - Do not put letters or numbers before the options.
 Return JSON only, no other text, in this shape:
@@ -7845,6 +7870,7 @@ Return JSON only, no other text, in this shape:
 - اختيار من متعدد: 4 خيارات بالضبط، خيار واحد صحيح فقط، والخيارات الخاطئة معقولة ومتقاربة.
 - صح وخطأ: اكتب عبارة كاملة، ونوّع بين العبارات الصحيحة والخاطئة.
 - إن وُجدت عمليات حسابية فاحسبها بدقة وتحقق من الإجابة مرتين.
+- اكتب أي كسر بالشكل بسط/مقام مثل 3/4، والعدد الكسري مثل 2 3/4 (بمسافة بين العدد والكسر).
 - لا تضع حروفًا أو أرقامًا قبل الخيارات.
 أعد JSON فقط دون أي نص آخر، بهذا الشكل:
 [{"type":"mc","q":"نص السؤال","options":["...","...","...","..."],"answer":0},{"type":"tf","q":"نص العبارة","answer":true}]`;
@@ -7858,6 +7884,7 @@ function aiTopicPrompt(n, type, level, t) {
 - Keep each question short and clear (under 25 words) with short options.
 - Multiple choice: exactly 4 options, only one correct, plausible distractors.
 - True/false: write a full statement; mix true and false statements.
+- Write every fraction as numerator/denominator like 3/4, and mixed numbers like 2 3/4.
 - If there is any calculation, compute it carefully and double-check the answer.
 - Do not put letters or numbers before the options.
 Return JSON only, no other text, in this shape:
@@ -7869,6 +7896,7 @@ Return JSON only, no other text, in this shape:
 - اختيار من متعدد: 4 خيارات بالضبط، خيار واحد صحيح فقط، والخيارات الخاطئة معقولة ومتقاربة.
 - صح وخطأ: اكتب عبارة كاملة، ونوّع بين العبارات الصحيحة والخاطئة.
 - إن وُجدت عمليات حسابية فاحسبها بدقة وتحقق من الإجابة مرتين.
+- اكتب أي كسر بالشكل بسط/مقام مثل 3/4، والعدد الكسري مثل 2 3/4 (بمسافة بين العدد والكسر).
 - لا تضع حروفًا أو أرقامًا قبل الخيارات.
 أعد JSON فقط دون أي نص آخر، بهذا الشكل:
 [{"type":"mc","q":"نص السؤال","options":["...","...","...","..."],"answer":0},{"type":"tf","q":"نص العبارة","answer":true}]`;
@@ -8090,30 +8118,58 @@ async function drawQuestion(q, opts, kind) {
   const c = document.createElement('canvas'); c.width = 1600; c.height = 1000; const x = c.getContext('2d');
   const F = (s, w = 700) => `${w} ${s}px "IBM Plex Sans Arabic", "Readex Pro", Tahoma, sans-serif`;
   x.fillStyle = '#ffffff'; x.fillRect(0, 0, 1600, 1000);
-  const rtl = isAr(q); x.direction = rtl ? 'rtl' : 'ltr'; x.textAlign = rtl ? 'right' : 'left'; x.textBaseline = 'top'; x.fillStyle = '#15213a';
-  const top = 70, bottom = kind === 'tf' ? 760 : 520; let fs = kind === 'tf' ? 104 : 88, lines = [];
-  for (; fs >= 32; fs -= 4) { x.font = F(fs); lines = wrapLines(x, q, 1440); if (lines.length * fs * 1.4 <= bottom - top) break }
-  const bh0 = lines.length * fs * 1.4, y0 = kind === 'tf' ? top + (bottom - top - bh0) / 2 : top + Math.max(0, (bottom - top - bh0) / 2 - 20);
-  if (kind === 'tf') x.textAlign = 'center';
-  lines.forEach((ln, i) => x.fillText(ln, kind === 'tf' ? 800 : rtl ? 1520 : 80, y0 + i * fs * 1.4));
+  const rtl = isAr(q); x.fillStyle = '#15213a';
+  const top = 70, bottom = kind === 'tf' ? 760 : 520; let fs = kind === 'tf' ? 104 : 88, L = null;
+  for (; fs >= 32; fs -= 4) { L = rtLayout(x, q, 1440, fs, F, 700); if (rtHeight(L, fs) <= bottom - top) break }
+  const bh0 = rtHeight(L, fs), y0 = kind === 'tf' ? top + (bottom - top - bh0) / 2 : top + Math.max(0, (bottom - top - bh0) / 2 - 20);
+  rtDraw(x, L, kind === 'tf' ? 800 : rtl ? 1520 : 80, y0, fs, F, 700, rtl, kind === 'tf' ? 'center' : 'start', '#15213a');
   if (kind === 'tf') {
-    x.direction = 'rtl'; x.textAlign = 'center'; x.font = F(50, 600); x.fillStyle = '#5b6983'; x.fillText(EN ? 'True or false?' : 'صح أم خطأ؟', 800, 860);
+    x.direction = 'rtl'; x.textAlign = 'center'; x.textBaseline = 'top'; x.font = F(50, 600); x.fillStyle = '#5b6983'; x.fillText(EN ? 'True or false?' : 'صح أم خطأ؟', 800, 860);
     return c.toDataURL('image/jpeg', .86);
   }
   const COL = { A: '#2f5bd3', B: '#e07b16', C: '#1f9d55', D: '#7b3fc4' }, TINT = { A: '#eaf0fd', B: '#fdf1e5', C: '#e6f5ec', D: '#f1eafa' };
   const bw = 700, bh = 190, cols = rtl ? [820, 80] : [80, 820], rows = [560, 780];
-  'ABCD'.split('').forEach((L, i) => {
+  'ABCD'.split('').forEach((Lt, i) => {
     const bx = cols[i % 2], by = rows[i >> 1];
-    x.fillStyle = TINT[L]; x.strokeStyle = COL[L]; x.lineWidth = 4; rrect(x, bx, by, bw, bh, 24); x.fill(); x.stroke();
+    x.fillStyle = TINT[Lt]; x.strokeStyle = COL[Lt]; x.lineWidth = 4; rrect(x, bx, by, bw, bh, 24); x.fill(); x.stroke();
     const cx = rtl ? bx + bw - 62 : bx + 62, cy = by + bh / 2;
-    x.fillStyle = COL[L]; x.beginPath(); x.arc(cx, cy, 40, 0, Math.PI * 2); x.fill();
-    x.fillStyle = '#fff'; x.font = F(42); x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'rtl'; x.fillText(LET[L], cx, cy + 2);
-    const t = String(opts[i] || ''); x.direction = isAr(t) ? 'rtl' : 'ltr'; x.fillStyle = '#15213a';
-    let s = 60, ol = []; for (; s >= 26; s -= 3) { x.font = F(s, 600); ol = wrapLines(x, t, bw - 160); if (ol.length <= 2) break } ol = ol.slice(0, 2);
-    const lh = s * 1.3, ty = cy - (ol.length - 1) * lh / 2; x.textAlign = rtl ? 'right' : 'left';
-    ol.forEach((l, j) => x.fillText(l, rtl ? bx + bw - 122 : bx + 122, ty + j * lh));
+    x.fillStyle = COL[Lt]; x.beginPath(); x.arc(cx, cy, 40, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#fff'; x.font = F(42); x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'rtl'; x.fillText(LET[Lt], cx, cy + 2);
+    const t = String(opts[i] || ''), ort = isAr(t) || (rtl && !/[A-Za-z]/.test(t));
+    let s = 60, OL = null; for (; s >= 26; s -= 3) { OL = rtLayout(x, t, bw - 160, s, F, 600); if (OL.lines.length <= 2 && rtHeight(OL, s) <= bh - 16) break } OL.lines = OL.lines.slice(0, 2);
+    rtDraw(x, OL, rtl ? bx + bw - 122 : bx + 122, cy - rtHeight(OL, s) / 2, s, F, 600, ort, 'start', '#15213a');
   });
   return c.toDataURL('image/jpeg', .86);
+}
+// rich text for question pictures: words + stacked fractions a/b
+const RT_FR = /([0-9٠-٩]+)\/([0-9٠-٩]+)/g;
+function rtParts(w) { const out = []; let last = 0, m; RT_FR.lastIndex = 0; while ((m = RT_FR.exec(w))) { if (m.index > last) out.push({ t: w.slice(last, m.index) }); out.push({ f: [m[1], m[2]] }); last = m.index + m[0].length } if (last < w.length) out.push({ t: w.slice(last) }); return out }
+function rtLayout(x, text, maxW, fs, F, wt) {
+  const words = String(text).replace(/([0-9٠-٩]+)\s*\/\s*([0-9٠-٩]+)/g, '$1/$2').split(/\s+/).filter(Boolean).map(wd => {
+    const parts = rtParts(wd); let w = 0;
+    for (const p of parts) { if (p.t != null) { x.font = F(fs, wt); p.w = x.measureText(p.t).width } else { x.font = F(fs * .74, wt); p.w = Math.max(x.measureText(p.f[0]).width, x.measureText(p.f[1]).width) + fs * .26 } w += p.w }
+    return { parts, w, fr: parts.some(p => p.f) };
+  });
+  x.font = F(fs, wt); const sp = x.measureText(' ').width, lines = []; let cur = [], cw = 0;
+  for (const wd of words) { const nw = cur.length ? cw + sp + wd.w : wd.w; if (nw > maxW && cur.length) { lines.push({ ws: cur, w: cw }); cur = [wd]; cw = wd.w } else { cur.push(wd); cw = nw } }
+  if (cur.length) lines.push({ ws: cur, w: cw }); lines.forEach(l => l.fr = l.ws.some(w => w.fr)); return { lines, sp };
+}
+const rtLH = (l, fs) => l.fr ? fs * 2.3 : fs * 1.4, rtHeight = (L, fs) => L.lines.reduce((h, l) => h + rtLH(l, fs), 0);
+function rtDraw(x, L, ax, y, fs, F, wt, rtl, align, col) {
+  for (const ln of L.lines) {
+    const lh = rtLH(ln, fs), cy = y + lh / 2; let cur = align === 'center' ? (rtl ? ax + ln.w / 2 : ax - ln.w / 2) : ax;
+    for (const wd of ln.ws) {
+      for (const p of wd.parts) {
+        x.fillStyle = col;
+        if (p.t != null) { x.font = F(fs, wt); x.textBaseline = 'middle'; x.direction = rtl ? 'rtl' : 'ltr'; x.textAlign = rtl ? 'right' : 'left'; x.fillText(p.t, cur, cy + fs * .05) }
+        else { const fx = rtl ? cur - p.w / 2 : cur + p.w / 2, bw = p.w - fs * .12; x.font = F(fs * .74, wt); x.textAlign = 'center'; x.direction = 'ltr';
+          x.textBaseline = 'bottom'; x.fillText(p.f[0], fx, cy - fs * .07); x.textBaseline = 'top'; x.fillText(p.f[1], fx, cy + fs * .1); x.fillRect(fx - bw / 2, cy - Math.max(2, fs * .03), bw, Math.max(3, fs * .06)) }
+        cur += rtl ? -p.w : p.w;
+      }
+      cur += rtl ? -L.sp : L.sp;
+    }
+    y += lh;
+  }
 }
 
 /* ---- leaderboard ---- */
@@ -8556,7 +8612,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '3ff5cdd3f1';
+const BUILD = 'fb4f38303d';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
