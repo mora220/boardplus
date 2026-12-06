@@ -52,4 +52,7 @@ def apply(s, rep):
     s = rep(s, "    else if (G.phase === 'var') {",
             "    else if (G.phase === 'pen' && G.pen) { const gx = oppGoalX(G.pen.t), d = Math.sign(gx); camPos.lerp(V3.set(gx - d * 23, 3.4, 3.5), Math.min(1, dt * 1.6)); camLook.lerp(V3.set(gx, 1.1, 0), Math.min(1, dt * 2.5)) }\n    else if (G.phase === 'var') {")
     s = rep(s, "(G.var ? 16000 : 8000)", "(G.var || G.pen ? 24000 : 8000)")
+    # the score waits for the ball to go in when the goal goes through VAR and a penalty
+    s = rep(s, "s.innerHTML = `<b>${Math.max(G.shown.r, G.want.r)}</b><i>-</i><b>${Math.max(G.shown.b, G.want.b)}</b>`;",
+            "const sh = t => (G.varQ && G.varQ[t] > 0) || (G.var && G.var.t === t) || (G.pen && G.pen.t === t) ? G.shown[t] : Math.max(G.shown[t], G.want[t]); s.innerHTML = `<b>${sh('r')}</b><i>-</i><b>${sh('b')}</b>`;")
     return s

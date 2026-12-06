@@ -5728,7 +5728,7 @@ function footEngine(host, sq, opt = {}) {
   function resize() { const w = host.clientWidth || 800, h = host.clientHeight || 450; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix() }
   const ro = new ResizeObserver(resize); ro.observe(host); resize();
   function banner(t, big, small) { const fx = host.querySelector('#tgFx') || host; const d = document.createElement('div'); d.className = 'fb-ban'; d.style.setProperty('--c', TEAMS[t] ? TEAMS[t].c : '#6c4ce6'); d.innerHTML = `<b>${big}</b>${small ? `<small>${esc(small)}</small>` : ''}`; host.appendChild(d); setTimeout(() => d.remove(), 3300) }
-  function scoreBug(pop) { const s = host.querySelector('#fbSc'); if (s) { s.innerHTML = `<b>${Math.max(G.shown.r, G.want.r)}</b><i>-</i><b>${Math.max(G.shown.b, G.want.b)}</b>`; if (pop) { s.classList.remove('pop'); void s.offsetWidth; s.classList.add('pop') } } }
+  function scoreBug(pop) { const s = host.querySelector('#fbSc'); if (s) { const sh = t => (G.varQ && G.varQ[t] > 0) || (G.var && G.var.t === t) || (G.pen && G.pen.t === t) ? G.shown[t] : Math.max(G.shown[t], G.want[t]); s.innerHTML = `<b>${sh('r')}</b><i>-</i><b>${sh('b')}</b>`; if (pop) { s.classList.remove('pop'); void s.offsetWidth; s.classList.add('pop') } } }
   // decisions of the player on the ball
   function decide(p) {
     const gx = oppGoalX(p.t), dist = Math.abs(gx - p.x), mine = G.want[p.t] > G.shown[p.t];
@@ -8489,7 +8489,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = 'b751495d22';
+const BUILD = '47d1f0a9ed';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
