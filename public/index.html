@@ -5655,7 +5655,7 @@ function footEngine(host, sq, opt = {}) {
       x.fillStyle = '#2a3142'; x.fillRect(18, 478, W - 36, 10); x.fillStyle = '#22d3ee'; x.fillRect(18, 478, (W - 36) * k, 10); x.fillStyle = '#ff2d3d'; x.fillRect(18 + (W - 36) * k - 3, 470, 6, 26);
       // status
       x.textAlign = 'center';
-      if (mode === 'goal') { x.fillStyle = '#16a34a'; x.fillRect(0, 506, W, 70); x.fillStyle = '#fff'; x.font = F(900, 44); x.fillText(`GOAL ✓  هدف لـ${gk.n}`, W / 2, 543) }
+      if (mode === 'goal' || mode === 'pen') { x.fillStyle = '#16a34a'; x.fillRect(0, 506, W, 70); x.fillStyle = '#fff'; x.font = F(900, 44); x.fillText(mode === 'pen' ? `PENALTY ✓  ضربة جزاء لـ${gk.n}` : `GOAL ✓  هدف لـ${gk.n}`, W / 2, 543) }
       else if (mode === 'check') { x.fillStyle = Math.floor(t * 2.5) % 2 ? '#f59e0b' : '#b45309'; x.fillRect(0, 506, W, 70); x.fillStyle = '#111'; x.font = F(900, 40); x.fillText('CHECKING… · المراجعة: من أنهى أسرع؟', W / 2, 543) }
       else { x.fillStyle = '#111827'; x.fillRect(0, 506, W, 70); x.fillStyle = 'rgba(255,255,255,.7)'; x.font = F(800, 34); x.fillText('VIDEO ASSISTANT REFEREE', W / 2, 543) }
       tex.needsUpdate = true;
@@ -5676,15 +5676,31 @@ function footEngine(host, sq, opt = {}) {
       m.AL.s.rotation.set(x, 0, z); m.AR.s.rotation.set(x, 0, -z); m.AL.el.rotation.x = m.AR.el.rotation.x = -.15; return }
     if (G.refSig && t - G.refSig < 2.4) { m.AR.s.rotation.set(-1.45, 0, -.1); m.AR.el.rotation.x = 0; p.face = Math.atan2(-p.x, -p.z) }
   }
+  function penVar(p) {                                                       // the attacker goes down in the box: VAR check
+    G.phase = 'var'; G.ts = 1; G.var = { t: p.t, tz: 0, step: 'go', st: now(), pen: true, p }; B.owner = null; B.fl = null; B.x = p.x + p.dir * .8; B.z = p.z; B.y = .22; p.down = now();
+    FX.whistle(.5); roar(.13, 3); footCom(`سقوط داخل منطقة الجزاء! الحكم يوقف اللعب… مراجعة VAR 🖥️`);
+    const d = document.createElement('div'); d.className = 'fb-var'; d.innerHTML = '🖥️ مراجعة VAR<small>هل هي ضربة جزاء؟ تعادل في نسبة الإجابات… والأسرع يستحقها</small>'; host.appendChild(d); G.var.el = d;
+  }
+  function penStep(t) {                                                      // set up, run up, kick
+    const pn = G.pen; if (!pn) return; const gx = oppGoalX(pn.t), d = Math.sign(gx), spot = gx - d * 11;
+    if (pn.step === 'setup') { B.owner = null; B.fl = null; B.x = spot; B.z = 0; B.y = .22; if (t - pn.st > 3.4) { pn.step = 'run'; pn.rs = t; footCom(`${pn.name} يستعد لتنفيذ ضربة الجزاء…`); roar(.08, 2) } }
+    else if (pn.step === 'run') { B.x = spot; B.z = 0; const k = pn.p;
+      if (Math.hypot(k.x - spot, k.z) < .75 || t - pn.rs > 5) {
+        pn.step = 'kick'; const side = Math.random() < .5 ? -1 : 1, tz = side * rnd(1.7, 2.9); G.varOK = true; G.phase = 'shot'; G.ts = .45; G.attack = { t: pn.t, p: k, until: now() + 1.2 };
+        B.owner = k; kick({ x: gx + d * .9, z: tz }, .62, 1.05, () => { G.pen = null; goal(pn.t, tz) });
+        const kp = P.find(q => q.t !== pn.t && q.role === 'gk'); if (kp) kp.dive = { side: -side, t: now() + .12 }; footCom(`${pn.name} يسدد ضربة الجزاء…`) } }
+  }
   function startVar(t, tz) {
     G.phase = 'var'; G.ts = 1; G.var = { t, tz, step: 'go', st: now() }; B.owner = null; B.fl = null; B.y = .5; B.x = oppGoalX(t) + (t === 'r' ? 1.4 : -1.4); B.z = tz;
     FX.whistle(.5); roar(.11, 3); footCom('الحكم يوقف اللعب… مراجعة VAR 🖥️');
     const d = document.createElement('div'); d.className = 'fb-var'; d.innerHTML = '🖥️ مراجعة VAR<small>تعادل في نسبة الإجابات الصحيحة… من أنهى أولًا؟</small>'; host.appendChild(d); G.var.el = d;
   }
   function varStep(t) {
-    const v = G.var; if (v) VS.draw(t, v.step === 'sign' ? 'goal' : 'check', v.t); if (!v || G.phase !== 'var') { if (v && v.el) v.el.remove(); if (G.phase !== 'var') G.var = null; return }
+    const v = G.var; if (v) VS.draw(t, v.step === 'sign' ? (v.pen ? 'pen' : 'goal') : 'check', v.t); if (!v || G.phase !== 'var') { if (v && v.el) v.el.remove(); if (G.phase !== 'var') G.var = null; return }
     if (v.step === 'go' && (Math.hypot(REF.x - VARM.x - .2, REF.z - VARM.z + 1.1) < .8 || t - v.st > 6)) { v.step = 'look'; v.st = t; footCom('الحكم يشاهد الإعادة على شاشة الـVAR…') }
+    else if (v.step === 'look' && t - v.st > 2.8 && v.pen) { v.step = 'sign'; v.st = t; footCom(`القرار: ضربة جزاء لـ${TEAMS[v.t].n}! أنهى إجاباته أسرع ⚡`); if (v.el) v.el.innerHTML = `✅ ضربة جزاء لـ${TEAMS[v.t].n}<small>نفس النسبة… لكن ${TEAMS[v.t].n} أنهى العشر إجابات أسرع ⚡</small>` }
     else if (v.step === 'look' && t - v.st > 2.8) { v.step = 'sign'; v.st = t; FX.whistle(.4); footCom(`القرار: هدف لـ${TEAMS[v.t].n}! أنهى إجاباته أسرع ⚡`); if (v.el) v.el.innerHTML = `✅ هدف لـ${TEAMS[v.t].n}<small>نفس النسبة… لكن ${TEAMS[v.t].n} أنهى العشر إجابات أسرع ⚡</small>` }
+    else if (v.step === 'sign' && t - v.st > 2.2 && v.pen) { if (v.el) setTimeout(() => v.el.remove(), 1500); G.var = null; G.phase = 'pen'; G.pen = { t: v.t, p: v.p, name: G.scorer[v.t] || TEAMS[v.t].n, st: t, step: 'setup' }; banner(v.t, 'ضربة جزاء! 🎯', TEAMS[v.t].n) }
     else if (v.step === 'sign' && t - v.st > 2.2) { if (v.el) setTimeout(() => v.el.remove(), 1500); G.var = null; G.phase = 'play'; G.varOK = true; goal(v.t, v.tz) }
   }
   // ball
@@ -5717,6 +5733,7 @@ function footEngine(host, sq, opt = {}) {
   function decide(p) {
     const gx = oppGoalX(p.t), dist = Math.abs(gx - p.x), mine = G.want[p.t] > G.shown[p.t];
     if (p === ME && !mine && now() - meT < 3.2) { G.next = now() + .5; return }
+    if (mine && G.varQ && G.varQ[p.t] > 0 && !G.varOK) { if (dist < 19) { G.varQ[p.t]--; return penVar(p) } G.next = now() + .25; return }
     if (mine && dist < 30) return shoot(p, true);
     const mates = P.filter(q => q.t === p.t && q !== p && q.role !== 'gk'), ahead = mates.filter(q => (q.x - p.x) * p.dir > 3);
     if (mine) { if (ahead.length && Math.random() < .75) { const q = ahead.sort((a, b) => Math.abs(gx - a.x) - Math.abs(gx - b.x))[0]; footCom(`${TEAMS[p.t].n} يبني هجمة خطيرة…`); return giveTo(q) } G.next = now() + rnd(.4, .8); return }
@@ -5747,6 +5764,7 @@ function footEngine(host, sq, opt = {}) {
   let step = function (dt) {
     const t = now();
     if (G.var) varStep(t);
+    if (G.pen) penStep(t);
     if (G.phase === 'goal' && t > G.until) { G.cel = null; kickoff(G.shown.r + G.shown.b ? (G.lastGoal === 'r' ? 'b' : 'r') : 'r') }
     if (G.phase === 'end') { }
     // ball flight / dribble
@@ -5766,6 +5784,11 @@ function footEngine(host, sq, opt = {}) {
       let tx, tz, sp = 5.2;
       if (p.role === 'ref') { const r = refTarget(p); tx = r.x; tz = r.z; sp = r.sp }
       else if (p.champ) { tx = p.x; tz = p.z; sp = 0 }
+      else if (G.phase === 'pen' && G.pen) { const pn = G.pen, gx = oppGoalX(pn.t), d = Math.sign(gx), spot = gx - d * 11;
+        if (p === pn.p) { if (pn.step === 'setup') { tx = spot - d * 2.8; tz = -1.3; sp = 3 } else { tx = spot - d * .25; tz = 0; sp = 4.4 } }
+        else if (p.role === 'gk' && p.t !== pn.t) { tx = gx - d * .35; tz = 0; sp = 3 }
+        else if (p.role === 'gk') { tx = p.hx; tz = 0; sp = 3 }
+        else { const sl = ((p.i * 7 + (p.t === pn.t ? 3 : 0)) % 11) - 5; tx = gx - d * (19 + (p.i % 3) * 1.7); tz = sl * 2.4; sp = 4.6 } }
       else if (G.phase === 'goal' && G.cel) { if (p.t === G.cel.t) { tx = oppGoalX(p.t) - p.dir * 8; tz = (p.z > 0 ? 1 : -1) * 28; sp = 7.5 } else { tx = p.x; tz = p.z; sp = 0 } }
       else if (G.phase === 'end' || G.phase === 'var') { tx = p.x; tz = p.z; sp = 0 }
       else if (p.role === 'gk') { tx = ownGoalX(p.t) + p.dir * (1 + Math.max(0, 6 - Math.abs(bx - ownGoalX(p.t)) * .1)); tz = clamp(bz * .12, -3, 3); sp = 4 }
@@ -5795,7 +5818,7 @@ function footEngine(host, sq, opt = {}) {
       if (G.phase === 'end') { if (p.t === G.end) { y = Math.abs(Math.sin(t * 6 + p.i)) * .45; m.AL.s.rotation.z = 2.7; m.AR.s.rotation.z = -2.7 } else if (G.end !== 'd') { m.root.rotation.x = 0; lean = .5 } }
       if (p.role === 'ref') { refPose(p, m, t); lean = Math.min(lean, .08); if (G.phase === 'end') y = 0 }
       if (p.champ) { m.AL.s.rotation.set(-2.9, 0, .25); m.AR.s.rotation.set(-2.9, 0, -.25); m.AL.el.rotation.x = m.AR.el.rotation.x = 0; y = Math.abs(Math.sin(t * 4)) * .25; lean = 0; p.face = 0 }
-      m.root.position.set(p.x, y, p.z); m.root.rotation.y = p.face; m.root.rotation.x = lean; if (!(p.role === 'gk' && p.dive) && G.phase === 'play') m.root.rotation.z = p.bank || 0;
+      m.root.position.set(p.x, y, p.z); m.root.rotation.y = p.face; m.root.rotation.x = lean; if (!(p.role === 'gk' && p.dive) && G.phase === 'play') m.root.rotation.z = p.bank || 0; if (p.down && t - p.down < 3) { m.root.rotation.x = Math.min(1.4, (t - p.down) * 5); m.root.position.y = .12 } else if (p.down) p.down = 0;
     }
     ball.position.set(B.x, B.y, B.z); const bs = B.owner ? Math.hypot(B.owner.vx, B.owner.vz) : B.fl ? 18 : 0; ball.rotation.x += bs * dt / .22 * .6; ball.rotation.z += bs * dt * .3;
     // crowd
@@ -5804,6 +5827,7 @@ function footEngine(host, sq, opt = {}) {
     body.instanceMatrix.needsUpdate = true; head.instanceMatrix.needsUpdate = true; }
     // camera: broadcast view; behind the goal for shots and goals
     if (G.cer && G.cer.p) { const c = G.cer.p; camPos.lerp(V3.set(c.x + Math.sin(t * .25) * 3, 2.6, c.z + 9), Math.min(1, dt * 1.5)); camLook.lerp(V3.set(0, 2.3, -5), Math.min(1, dt * 2)) }
+    else if (G.phase === 'pen' && G.pen) { const gx = oppGoalX(G.pen.t), d = Math.sign(gx); camPos.lerp(V3.set(gx - d * 23, 3.4, 3.5), Math.min(1, dt * 1.6)); camLook.lerp(V3.set(gx, 1.1, 0), Math.min(1, dt * 2.5)) }
     else if (G.phase === 'var') { camPos.lerp(V3.set(REF.x + 3.5, 2.5, REF.z - 5.5), Math.min(1, dt * 2)); camLook.lerp(V3.set((REF.x + VARM.x) / 2, 1.5, (REF.z + VARM.z) / 2), Math.min(1, dt * 3)) }
     else if (G.phase === 'shot' && G.attack || (G.phase === 'goal' && t < G.until - 2.6)) { const gx = oppGoalX(G.attack ? G.attack.t : G.cel.t), s = Math.sign(gx); camPos.lerp(V3.set(gx + s * 14, 7.5, bz * .3 + 13 * -s), Math.min(1, dt * 2.5)); camLook.lerp(V3.set(B.x, 1, B.z), Math.min(1, dt * 5)) }
     else if (ME) { const fx = B.owner === ME || G.phase !== 'play' ? bx : (ME.x * .6 + bx * .4), fz = B.owner === ME || G.phase !== 'play' ? bz : (ME.z * .6 + bz * .4); camPos.lerp(V3.set(fx - ME.dir * 4, 13, fz + 24), Math.min(1, dt * 2)); camLook.lerp(V3.set(fx + ME.dir * 3, 0, fz - 1), Math.min(1, dt * 3)) }
@@ -5878,7 +5902,7 @@ function footEngine(host, sq, opt = {}) {
       }, G.cer && now() - G.cer.t0 > 1.2 ? 60 : 1600));
     },
     done: () => G.phase === 'end',
-    final(w, gl) { if (G.phase === 'end') return; if ((G.want.r > G.shown.r || G.want.b > G.shown.b) && !G.hold) { G.hold = performance.now(); } if (G.hold && performance.now() - G.hold < (G.var ? 16000 : 8000) && (G.want.r > G.shown.r || G.want.b > G.shown.b)) return; G.shown = { ...gl }; scoreBug(true); G.phase = 'end'; G.end = w; G.ts = 1; B.owner = null; B.fl = null; FX.whistle(.6); setTimeout(() => FX.whistle(.6), 700); setTimeout(() => FX.whistle(1), 1400);
+    final(w, gl) { if (G.phase === 'end') return; if ((G.want.r > G.shown.r || G.want.b > G.shown.b) && !G.hold) { G.hold = performance.now(); } if (G.hold && performance.now() - G.hold < (G.var || G.pen ? 24000 : 8000) && (G.want.r > G.shown.r || G.want.b > G.shown.b)) return; G.shown = { ...gl }; scoreBug(true); G.phase = 'end'; G.end = w; G.ts = 1; B.owner = null; B.fl = null; FX.whistle(.6); setTimeout(() => FX.whistle(.6), 700); setTimeout(() => FX.whistle(1), 1400);
       banner(w === 'd' ? 'x' : w, 'نهاية المباراة', w === 'd' ? 'تعادل!' : `فاز ${TEAMS[w].n} ${gl.r} - ${gl.b}`); roar(.15, 5); const c = host.querySelector('#fbCk'); if (c) c.textContent = '90\'' },
     stop() { alive = false; cancelAnimationFrame(raf); ro.disconnect(); try { crowd && crowd.bed.stop(); crowd && clearTimeout(crowd.tm); crowd = null } catch (e) {} scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { m.map && m.map.dispose(); m.dispose() }) }); R.dispose(); R.domElement.remove() },
   };
@@ -8465,7 +8489,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '11f1f03354';
+const BUILD = 'b751495d22';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
