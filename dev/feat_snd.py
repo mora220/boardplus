@@ -4,7 +4,7 @@ softened and levelled into public/snd/) for the football match, the car race and
 - cheer    : steady crowd roar (benfree, #130568)            - applause: outdoor applause (kyles, #629852)
 - race_crowd: outdoor cheering crowd for the race grandstands (kyles, #455659)
 (segments chosen without horns, whistles or single loud voices)
-- whistle / whistle_long : referee whistles (Rosa-Orenes256 #538422, SpliceSound #218318)
+- (no referee whistle any more: its warble sounded like a loud «wee wee»)
 - kick     : soccer ball kick (bittermelonheart, #555042)
 - race     : IndyCar race ambience (Josh Herman, #235261)    - pass1..3: race cars passing (Heigh-hoo, #14833)
 - crash    : two cars bump (craigsmith, #675466)
@@ -52,7 +52,7 @@ function sndBed(n, vol = 0) {                     // a seamless loop (overlappin
 // the shared whistles, cheers and applause now use the recordings
 (() => {
   const w0 = FX.whistle.bind(FX), c0 = FX.cheer.bind(FX), a0 = SFX.applause.bind(SFX); let lastCheer = 0, live = 0;
-  FX.whistle = (d = .55) => { if (!sndPlay(d >= .6 ? 'whistle_long' : 'whistle', .7)) w0(d) };
+  FX.whistle = () => {};                                                // no referee whistle: its warble sounded like a loud «wee wee»
   FX.cheer = (d = 1.3, v = .3) => {
     const b = SND.buf.cheer; if (!b) { sndLoad('cheer'); return c0(d, v) }
     const now = performance.now(); if (now - lastCheer < 350 || live >= 2) return; lastCheer = now;
@@ -60,7 +60,7 @@ function sndBed(n, vol = 0) {                     // a seamless loop (overlappin
     const h = sndPlay('cheer', Math.min(.9, v * 2.1), { off, dur: len, fin: .2, fout: 1 }); if (h) { live++; h.s.onended = () => live-- }
   };
   SFX.applause = () => { if (!sndPlay('applause', .6, { fin: .3 })) a0() };
-  const pre = () => { ['whistle', 'whistle_long', 'cheer', 'applause'].forEach(sndLoad); removeEventListener('pointerdown', pre, true) };
+  const pre = () => { ['cheer', 'applause'].forEach(sndLoad); removeEventListener('pointerdown', pre, true) };
   addEventListener('pointerdown', pre, true);
 })();
 """
@@ -70,7 +70,7 @@ def apply(s, rep):
     s = rep(s, "/* ======================= STUDENT ======================= */", JS.strip() + "\n\n/* ======================= STUDENT ======================= */")
     # ---- football: a real stadium bed that swells, the goal roar, a real kick ----
     s = rep(s, "(() => { const a = audio(); if (!a) return; const n = a.sampleRate * 2, b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; const s = a.createBufferSource(); s.buffer = b; s.loop = true; const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 700; f.Q.value = .5; const g = a.createGain(); g.gain.value = .035; s.connect(f).connect(g).connect(a.destination); s.start(); crowd = { s, g, a } })();",
-            "(() => { const bed = sndBed('stadium', 0); if (!bed) return; bed.set(.45, 2); crowd = { bed, tm: 0 }; ['goal', 'kick', 'whistle', 'whistle_long'].forEach(sndLoad) })();")
+            "(() => { const bed = sndBed('stadium', 0); if (!bed) return; bed.set(.45, 2); crowd = { bed, tm: 0 }; ['goal', 'kick'].forEach(sndLoad) })();")
     s = rep(s, "const roar = (v, d) => { if (!crowd) return; const t = crowd.a.currentTime; crowd.g.gain.cancelScheduledValues(t); crowd.g.gain.setValueAtTime(crowd.g.gain.value, t); crowd.g.gain.linearRampToValueAtTime(v, t + .25); crowd.g.gain.linearRampToValueAtTime(.035, t + d) };",
             "const roar = (v, d) => { if (!crowd) return; crowd.bed.set(Math.min(1, .45 + v * 4), .3); clearTimeout(crowd.tm); crowd.tm = setTimeout(() => crowd && crowd.bed.set(.45, 2), d * 600) };")
     s = rep(s, "function sfxKick() { try { SFX.tone(95, 0, .09, .22, 'sine'); SFX.tone(180, 0, .04, .06, 'square') } catch (e) {} }",

@@ -3,7 +3,7 @@ carbon splitter and diffuser, mirrors), built as one smooth lofted body (cross-s
 a painted livery on it: windows, head- and tail-lights, a different two-colour design per car (side band, diagonal
 split, racing stripes, two-tone), invented sponsor words and the race number on the doors and roof. Real tyres with
 multi-spoke rims sit under the arches; the front wheels steer. No real car brands or sponsor logos.
-The circuit gets a catch fence with poles above the outer barrier, like the picture."""
+(A catch fence along the whole circuit was tried and removed: it read as a continuous roof.)"""
 
 CAR = r"""  // ---- the cars: GT3-style racers with a smooth lofted body, a painted livery, wide arches and a big rear wing
   const carbon = new T3.MeshStandardMaterial({ color: 0x15171c, roughness: .42, metalness: .4 }), tyreM = new T3.MeshStandardMaterial({ color: 0x141414, roughness: .88 }), rimM = new T3.MeshStandardMaterial({ color: 0x24262b, roughness: .25, metalness: .9 });
@@ -108,7 +108,6 @@ def apply(s, rep):
     i = s.index("  // ---- the cars: open-wheel racers with rounded bodywork")
     j = s.index("    scene.add(g); return { g, body, wheels, steer, flame, brake };\n  }\n", i) + len("    scene.add(g); return { g, body, wheels, steer, flame, brake };\n  }\n")
     s = s[:i] + CAR + s[j:]
-    s = rep(s, "  const grassT = tex('grass.jpg'); grassT.repeat.set(150, 150);", FENCE + "  const grassT = tex('grass.jpg'); grassT.repeat.set(150, 150);")
     s = rep(s, "else if (mode === 'onboard') { V3.set(gp.x - fx * .35, 1.42, gp.z - fz * .35);", "else if (mode === 'onboard') { V3.set(gp.x - fx * .3, 1.38, gp.z - fz * .3);")
     k = s.index("    cam.position.copy(camPos); cam.lookAt(camLook);", s.index("function gtLivery(hex, num)"))
     s = s[:k] + "    cam.position.copy(camPos); cam.lookAt(camLook); if (window.__CRDBG) window.__CRDBG(cam, C, T3);" + s[k + len("    cam.position.copy(camPos); cam.lookAt(camLook);"):]

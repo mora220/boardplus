@@ -11,10 +11,10 @@
 Phones keep a lighter player (fewer small parts) so the match stays smooth."""
 
 PLAYER = r"""  function makePlayer(t, gk, i, noNum) {
-    const k = kit[t], hi = !opt.lite, seed = i * 7 + (t === 'b' ? 3 : t === 'r' ? 0 : 5);
-    const shirt = mat(gk ? k.gk : k.shirt), shorts = mat(gk ? 0x1c1c28 : k.shorts), socks = mat(gk ? 0x1c1c28 : k.socks), trim = mat(gk ? 0x101010 : k.trim);
+    const ref = noNum === true, k = ref ? { shirt: 0xf5d50c, shorts: 0x111111, socks: 0x111111, trim: 0x111111 } : kit[t], hi = !opt.lite, seed = i * 7 + (t === 'b' ? 3 : t === 'r' ? 0 : 5);
+    const shirt = mat(gk ? k.gk : k.shirt), shorts = mat(gk ? 0x1c1c28 : k.shorts), socks = mat(gk ? 0x1c1c28 : k.socks), trim = mat(gk ? 0x101010 : k.trim); if (hi) { shirt.map = kitTex(); shirt.roughness = .78; shorts.map = kitTex(true) }
     const skinHex = FSKIN[seed % FSKIN.length], hairHex = FHAIR[(seed * 3 + 1) % FHAIR.length], style = FSTYLE[(seed * 5 + 2) % FSTYLE.length];
-    const skin = mat(skinHex); skin.emissive = new T3.Color(skinHex).convertSRGBToLinear().multiplyScalar(.08); const _u = 0, hairM = new T3.MeshStandardMaterial({ color: new T3.Color(hairHex).convertSRGBToLinear(), roughness: .9 }), boot = new T3.MeshStandardMaterial({ color: new T3.Color(FBOOT[(seed + 2) % FBOOT.length]).convertSRGBToLinear(), roughness: .35, metalness: .15 });
+    const skin = mat(skinHex); skin.emissive = new T3.Color(skinHex).convertSRGBToLinear().multiplyScalar(.08); const _u = 0, hairM = new T3.MeshStandardMaterial({ color: new T3.Color(hairHex).convertSRGBToLinear(), roughness: .9 }), boot = new T3.MeshStandardMaterial({ color: new T3.Color(ref ? 0x111111 : FBOOT[(seed + 2) % FBOOT.length]).convertSRGBToLinear(), roughness: .35, metalness: .15 });
     const glove = mat(t === 'r' ? 0xf5f5f5 : 0xb7f34a), part = (geo, m, x, y, z, sh) => { const o = new T3.Mesh(geo, m); o.position.set(x || 0, y || 0, z || 0); if (sh !== false) o.castShadow = true; return o };
     const root = new T3.Group(); root.rotation.order = 'YXZ';
     // hips, shorts and legs
@@ -25,7 +25,7 @@ PLAYER = r"""  function makePlayer(t, gk, i, noNum) {
       hip.add(cyl(.1, .094, .2, shorts)); const th = cyl(.088, .072, .29, skin); th.position.y = -.17; hip.add(th);
       const kn = new T3.Group(); kn.position.y = -.46; hip.add(kn);
       if (hi) kn.add(part(new T3.SphereGeometry(.068, 10, 8), skin, 0, .01, .012, false));
-      const sh = cyl(.072, .05, .42, socks); sh.position.y = -.02; kn.add(sh);
+      const sh = cyl(.072, .05, .42, socks); sh.position.y = -.02; kn.add(sh); if (hi) { const band = part(new T3.TorusGeometry(.071, .011, 5, 14), trim, 0, -.05, 0, false); band.rotation.x = Math.PI / 2; kn.add(band); const sole = part(new T3.BoxGeometry(.1, .018, .25), soleM, 0, -.488, .045, false); kn.add(sole) }
       if (hi) { const cf = part(new T3.SphereGeometry(.07, 10, 8), socks, 0, -.14, -.02); cf.scale.set(1, 1.7, 1.05); kn.add(cf) }
       const bt = part(new T3.SphereGeometry(.07, 12, 8), boot, 0, -.455, .045); bt.scale.set(.95, .62, 1.9); kn.add(bt);
       return { hip, kn };
@@ -58,6 +58,12 @@ PLAYER = r"""  function makePlayer(t, gk, i, noNum) {
       [1, -1].forEach(sd => { const e = part(new T3.SphereGeometry(.03, 8, 6), skin, .104 * sd, .095, -.005, false); e.scale.set(.55, 1, .8); hd.add(e) });
       const ns = part(new T3.SphereGeometry(.015, 8, 6), skin, 0, .086, .107, false); ns.scale.set(.75, 1.5, .8); hd.add(ns);
     }
+    if (ref && hi) {                                                    // referee: earpiece, badge, watch
+      const blk = mat(0x0c0c0c); const ep = part(new T3.SphereGeometry(.022, 8, 6), blk, -.112, .095, .01, false); hd.add(ep);
+      const wire = part(new T3.CylinderGeometry(.004, .004, .16, 4), blk, -.1, .0, -.01, false); wire.rotation.z = .3; hd.add(wire);
+      const bd = part(new T3.PlaneGeometry(.075, .085), new T3.MeshStandardMaterial({ map: refBadge(), transparent: true, roughness: .6, color: 0xfefefe }), .085, .43, .128, false); bd.rotation.y = .3; up.add(bd);
+      const wt = part(new T3.TorusGeometry(.04, .012, 6, 12), blk, 0, -.22, 0, false); wt.rotation.x = Math.PI / 2; AL.el.add(wt);
+    }
     // hair
     const cap = (th, sx, y, z, rx) => { const h = part(new T3.SphereGeometry(.124, hi ? 22 : 14, 10, 0, Math.PI * 2, 0, Math.PI * th), hairM, 0, y, z || 0, false); h.scale.set(.92 * sx, 1.1, 1.02 * sx); h.rotation.x = rx || 0; hd.add(h); return h };
     if (style === 'short') cap(.5, 1, .112, -.006, -.32);
@@ -76,7 +82,20 @@ HELPERS = r"""  // faces and kit details, painted on canvases
   const FIRIS = ['#4a2c17', '#3b2414', '#5a3a1e', '#2d1a0e', '#6b4a2b', '#3f6e8c', '#5c7a3a', '#3a2516'];
   const FNUM = [1, 2, 5, 4, 3, 6, 8, 10, 7, 9, 11];
   const css = h => '#' + new T3.Color(h).getHexString(), tint = (h, f, a) => { const c = new T3.Color(h); return `rgba(${Math.round(Math.min(255, c.r * 255 * f))},${Math.round(Math.min(255, c.g * 255 * f))},${Math.round(Math.min(255, c.b * 255 * f))},${a == null ? 1 : a})` };
-  const faceMemo = new Map(), numMemo = new Map();
+  const faceMemo = new Map(), numMemo = new Map(), soleM = new T3.MeshStandardMaterial({ color: 0xf2f2f2, roughness: .5 });
+  let kitMemo = null, shortMemo = null, badgeMemo = null;
+  function kitTex(shorts) {                                         // fabric: soft folds, darker side panels, a fine weave (multiplied by the kit colour)
+    if (shorts ? shortMemo : kitMemo) return shorts ? shortMemo : kitMemo;
+    const tx = cnv(256, 256, (x, w, h) => {
+      x.fillStyle = '#fff'; x.fillRect(0, 0, w, h);
+      if (!shorts) [.25, .75].forEach(u => { const g = x.createLinearGradient(w * (u - .09), 0, w * (u + .09), 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.5, 'rgba(0,0,0,.2)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(w * (u - .09), 0, w * .18, h) });
+      x.strokeStyle = 'rgba(0,0,0,.06)'; x.lineWidth = 6; for (let i = 0; i < 9; i++) { x.beginPath(); const y0 = 30 + i * 26; x.moveTo(0, y0); x.bezierCurveTo(w * .3, y0 + 10, w * .6, y0 - 12, w, y0 + 4); x.stroke() }
+      x.fillStyle = 'rgba(0,0,0,.045)'; for (let y = 0; y < h; y += 3) x.fillRect(0, y, w, 1);
+      const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,0,.12)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    });
+    if (shorts) shortMemo = tx; else kitMemo = tx; return tx;
+  }
+  function refBadge() { if (badgeMemo) return badgeMemo; badgeMemo = cnv(64, 72, (x, w, h) => { x.fillStyle = '#111'; x.beginPath(); x.moveTo(4, 4); x.lineTo(w - 4, 4); x.lineTo(w - 4, h * .6); x.lineTo(w / 2, h - 4); x.lineTo(4, h * .6); x.closePath(); x.fill(); x.strokeStyle = '#f5d50c'; x.lineWidth = 4; x.stroke(); x.fillStyle = '#f5d50c'; x.font = "900 22px Arial"; x.textAlign = 'center'; x.fillText('REF', w / 2, 38) }); return badgeMemo }
   function faceTex(skin, hair, o) {
     const key = [skin, hair, o.beard, o.iris, o.bald].join('|'); if (faceMemo.has(key)) return faceMemo.get(key);
     const tx = cnv(512, 256, (x, w, h) => {
@@ -152,7 +171,7 @@ def apply(s, rep):
     s = rep(s, "      m.root.position.set(p.x, y, p.z); m.root.rotation.y = p.face; m.root.rotation.x = lean;\n    }",
             "      m.root.position.set(p.x, y, p.z); m.root.rotation.y = p.face; m.root.rotation.x = lean; if (!(p.role === 'gk' && p.dive) && G.phase === 'play') m.root.rotation.z = p.bank || 0;\n    }")
     k = s.index("    cam.position.copy(camPos); cam.lookAt(camLook);", s.index("function makePlayer(t, gk, i, noNum)"))
-    s = s[:k] + "    cam.position.copy(camPos); cam.lookAt(camLook); if (window.__FBDBG) window.__FBDBG(cam, P, T3);" + s[k + len("    cam.position.copy(camPos); cam.lookAt(camLook);"):]
+    s = s[:k] + "    cam.position.copy(camPos); cam.lookAt(camLook); if (window.__FBDBG) window.__FBDBG(cam, P, T3, typeof VS !== 'undefined' ? VS : null);" + s[k + len("    cam.position.copy(camPos); cam.lookAt(camLook);"):]
     s = rep(s, "function kick(to, dur, h, after) { B.fl = {", "function kick(to, dur, h, after) { if (B.owner) B.owner.kickT = now(); B.fl = {")
     s = rep(s, "const REF = (() => { const m = makePlayer('r', false, 3),", "const REF = (() => { const m = makePlayer('r', false, 3, true),")
     return s
