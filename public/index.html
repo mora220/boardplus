@@ -5521,9 +5521,9 @@ function footEngine(host, sq, opt = {}) {
   }
   // sounds: a low crowd bed, kicks
   let crowd = null;
-  (() => { const a = audio(); if (!a) return; const n = a.sampleRate * 2, b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; const s = a.createBufferSource(); s.buffer = b; s.loop = true; const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 700; f.Q.value = .5; const g = a.createGain(); g.gain.value = .035; s.connect(f).connect(g).connect(a.destination); s.start(); crowd = { s, g, a } })();
-  const roar = (v, d) => { if (!crowd) return; const t = crowd.a.currentTime; crowd.g.gain.cancelScheduledValues(t); crowd.g.gain.setValueAtTime(crowd.g.gain.value, t); crowd.g.gain.linearRampToValueAtTime(v, t + .25); crowd.g.gain.linearRampToValueAtTime(.035, t + d) };
-  function sfxKick() { try { SFX.tone(95, 0, .09, .22, 'sine'); SFX.tone(180, 0, .04, .06, 'square') } catch (e) {} }
+  (() => { const bed = sndBed('stadium', 0); if (!bed) return; bed.set(.45, 2); crowd = { bed, tm: 0 }; ['goal', 'kick', 'whistle', 'whistle_long'].forEach(sndLoad) })();
+  const roar = (v, d) => { if (!crowd) return; crowd.bed.set(Math.min(1, .45 + v * 4), .3); clearTimeout(crowd.tm); crowd.tm = setTimeout(() => crowd && crowd.bed.set(.45, 2), d * 600) };
+  function sfxKick() { try { if (!sndPlay('kick', .55, { rate: .9 + Math.random() * .2 })) { SFX.tone(95, 0, .09, .22, 'sine'); SFX.tone(180, 0, .04, .06, 'square') } } catch (e) {} }
   let T0 = performance.now(), simT = 0; const now = () => simT;
   // camera
   const camPos = new T3.Vector3(0, 24, 54), camLook = new T3.Vector3();
@@ -5559,7 +5559,7 @@ function footEngine(host, sq, opt = {}) {
     G.shown[t]++; G.lastGoal = t; scoreBug(true); G.phase = 'goal'; G.ts = 1; G.until = now() + 4.2; B.owner = null; B.fl = null; B.y = .6; B.x = oppGoalX(t) + (t === 'r' ? 1.4 : -1.4); B.z = tz;
     const net = nets.find(n => n.s === (t === 'r' ? 1 : -1)); if (net) { net.back.position.x = net.s * 2.5; setTimeout(() => net.back.position.x = net.s * 2, 500) }
     banner(t, 'هـــدف! ⚽', `${G.scorer[t] || TEAMS[t].n} · ${TEAMS[t].n} ${TEAMS[t].e}`); footCom(`هدف! ${TEAMS[t].n} يسجّل — النتيجة ${G.shown.r} - ${G.shown.b}`);
-    FX.whistle(.6); G.refSig = now(); try { FX.cheer(3.2, .42); SFX.applause() } catch (e) {} roar(.16, 4.5); G.cel = { t, until: now() + 4.2 };
+    FX.whistle(.6); G.refSig = now(); try { if (!sndPlay('goal', .95, { dur: 9, fin: .15, fout: 2.5 })) { FX.cheer(3.2, .42); SFX.applause() } } catch (e) {} roar(.16, 4.5); G.cel = { t, until: now() + 4.2 };
   }
   // per-frame movement
   let step = function (dt) {
@@ -5673,7 +5673,7 @@ function footEngine(host, sq, opt = {}) {
     done: () => G.phase === 'end',
     final(w, gl) { if (G.phase === 'end') return; if ((G.want.r > G.shown.r || G.want.b > G.shown.b) && !G.hold) { G.hold = performance.now(); } if (G.hold && performance.now() - G.hold < (G.var ? 16000 : 8000) && (G.want.r > G.shown.r || G.want.b > G.shown.b)) return; G.shown = { ...gl }; scoreBug(true); G.phase = 'end'; G.end = w; G.ts = 1; B.owner = null; B.fl = null; FX.whistle(.6); setTimeout(() => FX.whistle(.6), 700); setTimeout(() => FX.whistle(1), 1400);
       banner(w === 'd' ? 'x' : w, 'نهاية المباراة', w === 'd' ? 'تعادل!' : `فاز ${TEAMS[w].n} ${gl.r} - ${gl.b}`); roar(.15, 5); const c = host.querySelector('#fbCk'); if (c) c.textContent = '90\'' },
-    stop() { alive = false; cancelAnimationFrame(raf); ro.disconnect(); try { crowd && crowd.s.stop() } catch (e) {} scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { m.map && m.map.dispose(); m.dispose() }) }); R.dispose(); R.domElement.remove() },
+    stop() { alive = false; cancelAnimationFrame(raf); ro.disconnect(); try { crowd && crowd.bed.stop(); crowd && clearTimeout(crowd.tm); crowd = null } catch (e) {} scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { m.map && m.map.dispose(); m.dispose() }) }); R.dispose(); R.domElement.remove() },
   };
 }
 /* the student: his own live match, his player follows his answers */
@@ -6017,7 +6017,7 @@ function carEngine(host, sq, opt = {}) {
       if (Math.abs(dd) < 4.7 && Math.abs(dl) < 1.95 && Math.min(c.v, o.v) > 12) {        // contact (only when racing)
         const push = (1.95 - Math.abs(dl)) * .55, s = dl >= 0 ? 1 : -1; c.lat += s * push; o.lat -= s * push; c.wob = o.wob = .5; c.v *= .985;
         const k = c.sid < o.sid ? c.sid + o.sid : o.sid + c.sid, now = performance.now();
-        if (!hits.has(k) || now - hits.get(k) > 6000) { hits.set(k, now); V3.copy(c.g.position).lerp(o.g.position, .5); emit(V3, 'spark', lite ? 6 : 14); if (!lite) { try { SFX.tone(95, 0, .14, .12, 'square'); SFX.tone(1800, .02, .08, .03, 'sawtooth') } catch (e) {} } opt.onHit && opt.onHit(c.sid, o.sid); setFocus(c.sid, 4000) }
+        if (!hits.has(k) || now - hits.get(k) > 6000) { hits.set(k, now); V3.copy(c.g.position).lerp(o.g.position, .5); emit(V3, 'spark', lite ? 6 : 14); if (!lite) { try { if (!sndPlay('crash', .4, { rate: .9 + Math.random() * .2 })) { SFX.tone(95, 0, .14, .12, 'square'); SFX.tone(1800, .02, .08, .03, 'sawtooth') } } catch (e) {} } opt.onHit && opt.onHit(c.sid, o.sid); setFocus(c.sid, 4000) }
       }
     }
     let lead = null;
@@ -6094,10 +6094,12 @@ function carEngine(host, sq, opt = {}) {
     if (lite) { FR.ema = FR.ema * .95 + (performance.now() - r0) * .05; if (!FR.slow && FR.ema > 13) FR.slow = true; else if (FR.slow && FR.ema < 6) FR.slow = false }
   }
   // sound (teacher): engines that follow the pace + a crowd that swells when the cars pass the stands
-  let snd = null; if (!lite) { try { const a = audio(); if (a) { const o = a.createOscillator(), o2 = a.createOscillator(), f = a.createBiquadFilter(), g = a.createGain(); o.type = 'sawtooth'; o2.type = 'square'; o.frequency.value = 70; o2.frequency.value = 71.5; f.type = 'lowpass'; f.frequency.value = 700; g.gain.value = 0; o.connect(f); o2.connect(f); f.connect(g).connect(a.destination); o.start(); o2.start();
-    const nb = a.createBuffer(1, a.sampleRate * 2, a.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const ns = a.createBufferSource(); ns.buffer = nb; ns.loop = true; const nf = a.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 900; nf.Q.value = .6; const ng = a.createGain(); ng.gain.value = 0; ns.connect(nf).connect(ng).connect(a.destination); ns.start();
-    snd = { o, o2, g, ng, ns, a } } } catch (e) {} }
-  const sT = setInterval(() => { if (!snd) return; let v = 0; C.forEach(c => { v = Math.max(v, c.v) }); const t = snd.a.currentTime, f = 55 + v * 3.2, on = !document.hidden; snd.o.frequency.setTargetAtTime(f, t, .25); snd.o2.frequency.setTargetAtTime(f * 1.02, t, .25); snd.g.gain.setTargetAtTime(on ? .01 + Math.min(.03, v * .0006) : 0, t, .3); snd.ng.gain.setTargetAtTime(on ? .012 + excite * .05 + (celebrate > 0 ? .05 : 0) : 0, t, .5) }, 250);
+  let snd = null; if (!lite) { try { const race = sndBed('race', 0), crowd = sndBed('stadium', 0); if (race) { snd = { race, crowd, pt: 0 }; ['pass1', 'pass2', 'pass3', 'crash'].forEach(sndLoad) } } catch (e) {} }
+  const sT = setInterval(() => {                    // race ambience follows the pace, the crowd swells at the stands, cars flash past trackside cameras
+    if (!snd) return; let v = 0; C.forEach(c => { v = Math.max(v, c.v) }); const on = !document.hidden;
+    snd.race.set(on ? (v > 1 ? .3 + Math.min(.3, v * .005) : .08) : 0, 1.2); snd.crowd.set(on ? .12 + excite * .6 + (celebrate > 0 ? .35 : 0) : 0, 1);
+    const now = performance.now(); if (on && v > 5 && (camMode === 'tv' || camMode === 'crowd') && now - snd.pt > 5000 && Math.random() < .3) { snd.pt = now; sndPlay('pass' + (1 + ((Math.random() * 3) | 0)), .5, { rate: .95 + Math.random() * .1 }) }
+  }, 250);
   frame();
   return {
     sync(list) { list.forEach(x => { const c = upsert(x.sid, x); c.tq = x.fin ? nQ : x.prog; c.fin = x.fin }) },
@@ -6105,7 +6107,7 @@ function carEngine(host, sq, opt = {}) {
     spin(sid) { const c = C.get(sid); if (c) { c.spin = 1.4; c.spinDir = Math.random() < .5 ? -1 : 1; c.bias += (Math.random() < .5 ? -1 : 1) * 3; setFocus(sid, 3000) } },
     party() { celebrate = 8 },
     ranks(order) { order.forEach((sid, i) => { const c = C.get(sid); if (!c || c.pos === i + 1) return; c.pos = i + 1; const txt = c.me ? `${c.name} · المركز ${i + 1}` : c.name ? `${c.name} · ${i + 1}` : `P${i + 1}`; const t = c.label.material.map, cv = t.image; tagDraw(cv.getContext('2d'), cv.width, cv.height, txt, c.col, c.me); t.needsUpdate = true }) },
-    stop() { alive = false; cancelAnimationFrame(raf); clearInterval(sT); ro.disconnect(); try { if (snd) { snd.g.gain.value = 0; snd.ng.gain.value = 0; snd.o.stop(); snd.o2.stop(); snd.ns.stop() } } catch (e) {} scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { m.map && m.map.dispose(); m.dispose() }) }); if (scene.environment) scene.environment.dispose(); R.dispose(); R.domElement.remove() },
+    stop() { alive = false; cancelAnimationFrame(raf); clearInterval(sT); ro.disconnect(); try { if (snd) { snd.race.stop(); snd.crowd.stop(); snd = null } } catch (e) {} scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { m.map && m.map.dispose(); m.dispose() }) }); if (scene.environment) scene.environment.dispose(); R.dispose(); R.domElement.remove() },
   };
 }
 /* the data → cars (same for the teacher and the students) */
@@ -6138,8 +6140,8 @@ function carBuild(el, sq) {
 }
 function carLights(host) {
   const d = document.createElement('div'); d.className = 'cr-lights'; d.innerHTML = '<i></i><i></i><i></i><i></i><i></i>'; host.appendChild(d);
-  const ls = [...d.children]; ls.forEach((l, i) => setTimeout(() => { l.classList.add('on'); try { SFX.tone(440, 0, .18, .12, 'square') } catch (e) {} }, 500 + i * 650));
-  setTimeout(() => { d.classList.add('go'); try { SFX.tone(880, 0, .45, .16, 'square'); FX.cheer(1.6, .25) } catch (e) {} carCom('🟢 انطلق السباق!') }, 500 + 5 * 650 + 400);
+  const ls = [...d.children]; ls.forEach((l, i) => setTimeout(() => { l.classList.add('on'); try { SFX.tone(440, 0, .22, .1, 'sine') } catch (e) {} }, 500 + i * 650));
+  setTimeout(() => { d.classList.add('go'); try { SFX.tone(880, 0, .5, .13, 'sine'); FX.cheer(1.6, .25) } catch (e) {} carCom('🟢 انطلق السباق!') }, 500 + 5 * 650 + 400);
   setTimeout(() => d.remove(), 500 + 5 * 650 + 1700);
 }
 function carCom(t) { const c = $('#crCom'); if (c) c.textContent = t }
@@ -6159,7 +6161,7 @@ function drawCarT(el) {
   const st = carStand(sq, RACE.a); CR.stand = st;
   carEvents(sq, 'seen', (sid, j, v) => {
     if (end || !cols[sid]) return; const c = cols[sid].col;
-    if (v.ok && v.p > 1) { CR.g && CR.g.nitro(sid); carFeed(c, `🚀 نيترو: ${names(sid)}`) } else if (v.ok) { CR.g && CR.g.nitro(sid) } else { CR.g && CR.g.spin(sid); carFeed(c, `💥 انزلاق: ${names(sid)}`); try { SFX.tone(160, 0, .3, .08, 'sawtooth') } catch (e) {} }
+    if (v.ok && v.p > 1) { CR.g && CR.g.nitro(sid); carFeed(c, `🚀 نيترو: ${names(sid)}`) } else if (v.ok) { CR.g && CR.g.nitro(sid) } else { CR.g && CR.g.spin(sid); carFeed(c, `💥 انزلاق: ${names(sid)}`); try { if (!sndPlay('crash', .2, { rate: 1.25 })) SFX.tone(160, 0, .3, .08, 'sawtooth') } catch (e) {} }
     if (j === n - 1 && !CR.fin.has(sid)) { CR.fin.add(sid); const pos = st.filter(x => x.fin).findIndex(x => x.sid === sid); carFeed(c, `🏁 ${names(sid)} يعبر خط النهاية`); carCom(`🏁 ${names(sid)} أنهى السباق${pos >= 0 ? ` · المركز ${pos + 1} حتى الآن` : ''}`); try { FX.cheer(1.4, .25) } catch (e) {} }
   });
   if (CR.g) { CR.g.sync(carList(sq, null)); CR.g.ranks(st.map(x => x.sid)) }
@@ -6553,6 +6555,58 @@ async function vcTick() {
 }
 setInterval(vcTick, 1500);
 window.addEventListener('pagehide', () => { if (VC.ctx) vcLeave() });
+
+/* ======================= natural sounds (CC0 recordings in /snd) ======================= */
+const SND = { buf: {}, loading: {}, bus: null };
+function sndOut(a) {
+  if (SND.bus && SND.bus.context === a) return SND.bus;
+  const c = a.createDynamicsCompressor(); c.threshold.value = -14; c.knee.value = 12; c.ratio.value = 3; c.attack.value = .01; c.release.value = .25;
+  const g = a.createGain(); g.gain.value = .9; g.connect(c).connect(a.destination); SND.bus = g; return g;
+}
+function sndLoad(n) {
+  const a = audio(); if (!a) return Promise.resolve(null); if (SND.buf[n]) return Promise.resolve(SND.buf[n]);
+  if (!SND.loading[n]) SND.loading[n] = fetch('/snd/' + n + '.mp3').then(r => { if (!r.ok) throw 0; return r.arrayBuffer() }).then(b => new Promise((ok, no) => a.decodeAudioData(b, ok, no))).then(b => (SND.buf[n] = b)).catch(() => { delete SND.loading[n]; return null });
+  return SND.loading[n];
+}
+function sndPlay(n, vol = 1, opt = {}) {          // a one-shot; null when not loaded yet (the caller falls back)
+  const a = audio(), b = SND.buf[n]; if (!a || !b) { if (a) sndLoad(n); return null }
+  const s = a.createBufferSource(); s.buffer = b; s.playbackRate.value = opt.rate || 1;
+  const g = a.createGain(), t = a.currentTime + (opt.at || 0), off = opt.off || 0, dur = Math.min(opt.dur || b.duration, b.duration - off);
+  g.gain.setValueAtTime(opt.fin ? 0 : vol, t); if (opt.fin) g.gain.linearRampToValueAtTime(vol, t + opt.fin);
+  if (opt.dur) { g.gain.setValueAtTime(vol, t + Math.max(opt.fin || 0, dur - (opt.fout || .8))); g.gain.linearRampToValueAtTime(0, t + dur) }
+  s.connect(g).connect(sndOut(a)); s.start(t, off, dur + .02); return { s, g };
+}
+function sndBed(n, vol = 0) {                     // a seamless loop (overlapping copies that crossfade); set() moves its level smoothly
+  const a = audio(); if (!a) return null;
+  const out = a.createGain(); out.gain.value = vol; out.connect(sndOut(a));
+  let alive = true, tm = 0; const X = 1.5, srcs = new Set();
+  const go = () => {
+    if (!alive) return; const b = SND.buf[n]; if (!b) { sndLoad(n).then(x => alive && x && go()); return }
+    const s = a.createBufferSource(), g = a.createGain(), t = a.currentTime, D = b.duration;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + X); g.gain.setValueAtTime(1, t + D - X); g.gain.linearRampToValueAtTime(0, t + D);
+    s.buffer = b; s.connect(g).connect(out); s.start(t); s.stop(t + D + .05); srcs.add(s); s.onended = () => srcs.delete(s);
+    tm = setTimeout(go, (D - X) * 1000);
+  };
+  go();
+  return {
+    set(v, r = .5) { const t = a.currentTime; out.gain.cancelScheduledValues(t); out.gain.setTargetAtTime(Math.max(0, v), t, r / 3) },
+    stop() { alive = false; clearTimeout(tm); const t = a.currentTime; out.gain.cancelScheduledValues(t); out.gain.setTargetAtTime(0, t, .15); setTimeout(() => { srcs.forEach(s => { try { s.stop() } catch (e) {} }); out.disconnect() }, 900) },
+  };
+}
+// the shared whistles, cheers and applause now use the recordings
+(() => {
+  const w0 = FX.whistle.bind(FX), c0 = FX.cheer.bind(FX), a0 = SFX.applause.bind(SFX); let lastCheer = 0, live = 0;
+  FX.whistle = (d = .55) => { if (!sndPlay(d >= .6 ? 'whistle_long' : 'whistle', .7)) w0(d) };
+  FX.cheer = (d = 1.3, v = .3) => {
+    const b = SND.buf.cheer; if (!b) { sndLoad('cheer'); return c0(d, v) }
+    const now = performance.now(); if (now - lastCheer < 350 || live >= 2) return; lastCheer = now;
+    const len = Math.min(b.duration - .2, d + 1.2), off = Math.random() * Math.max(0, b.duration - len);
+    const h = sndPlay('cheer', Math.min(1, v * 2.4), { off, dur: len, fin: .2, fout: 1 }); if (h) { live++; h.s.onended = () => live-- }
+  };
+  SFX.applause = () => { if (!sndPlay('applause', .6, { dur: 9, fin: .3, fout: 3 })) a0() };
+  const pre = () => { ['whistle', 'whistle_long', 'cheer', 'applause'].forEach(sndLoad); removeEventListener('pointerdown', pre, true) };
+  addEventListener('pointerdown', pre, true);
+})();
 
 /* ======================= STUDENT ======================= */
 const S = { code: null, sid: null, meta: {}, tMap: new Map(), mine: new Map(), marks: new Map(), bg: { type: 'plain', img: null }, unsubs: [], board: null, tool: null, seen: false, ready: false };
@@ -8111,7 +8165,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = 'd898332c62';
+const BUILD = '5683b050e0';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
