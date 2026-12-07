@@ -5822,8 +5822,8 @@ function footEngine(host, sq, opt = {}) {
   function decide(p) {
     const gx = oppGoalX(p.t), dist = Math.abs(gx - p.x), mine = G.want[p.t] > G.shown[p.t];
     if (p === ME && !mine && now() - meT < 3.2) { G.next = now() + .5; return }
-    if (mine && G.varQ && G.varQ[p.t] > 0 && !G.varOK) { if (dist < 19) { G.varQ[p.t]--; return penVar(p) } G.next = now() + .25; return }
-    if (mine && dist < 30) return shoot(p, true);
+    if (mine && G.varQ && G.varQ[p.t] > 0 && !G.varOK && dist < 30 && p.role !== 'gk') { if (dist < 19) { G.varQ[p.t]--; G.varT = 0; return penVar(p) } G.next = now() + .25; return }
+    if (mine && dist < 30 && !(G.varQ && G.varQ[p.t] > 0 && !G.varOK)) return shoot(p, true);
     const mates = P.filter(q => q.t === p.t && q !== p && q.role !== 'gk'), ahead = mates.filter(q => (q.x - p.x) * p.dir > 3);
     if (mine) { if (ahead.length && Math.random() < .75) { const q = ahead.sort((a, b) => Math.abs(gx - a.x) - Math.abs(gx - b.x))[0]; footCom(`${TEAMS[p.t].n} يبني هجمة خطيرة…`); return giveTo(q) } G.next = now() + rnd(.4, .8); return }
     if (dist < 22 && Math.random() < .4) return shoot(p, false);
@@ -5854,6 +5854,7 @@ function footEngine(host, sq, opt = {}) {
     const t = now();
     if (G.var) varStep(t);
     if (G.pen) penStep(t);
+    if (G.phase === 'play' && G.varQ && !G.varOK && (G.varQ.r > 0 || G.varQ.b > 0)) { G.varT = G.varT || t; if (t - G.varT > 14) { const tm = G.varQ.r > 0 ? 'r' : 'b', q = P.find(x => x.t === tm && x.role === 'fw') || P.find(x => x.t === tm && x.role !== 'gk'); if (q) { G.varQ[tm]--; G.varT = 0; penVar(q) } } } else if (G.phase === 'play') G.varT = 0;
     if (G.phase === 'goal' && t > G.until) { G.cel = null; kickoff(G.shown.r + G.shown.b ? (G.lastGoal === 'r' ? 'b' : 'r') : 'r') }
     if (G.phase === 'end') { }
     // ball flight / dribble
@@ -8698,7 +8699,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '2e2bca26a6';
+const BUILD = '96744a68f8';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();

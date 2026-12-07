@@ -31,7 +31,7 @@ def apply(s, rep):
     s = rep(s, "  function startVar(t, tz) {", PEN + "  function startVar(t, tz) {")
     # the scoring attack becomes the penalty incident when VAR is due
     s = rep(s, "    if (mine && dist < 30) return shoot(p, true);",
-            "    if (mine && G.varQ && G.varQ[p.t] > 0 && !G.varOK) { if (dist < 19) { G.varQ[p.t]--; return penVar(p) } G.next = now() + .25; return }\n    if (mine && dist < 30) return shoot(p, true);")
+            "    if (mine && G.varQ && G.varQ[p.t] > 0 && !G.varOK && dist < 30 && p.role !== 'gk') { if (dist < 19) { G.varQ[p.t]--; G.varT = 0; return penVar(p) } G.next = now() + .25; return }\n    if (mine && dist < 30 && !(G.varQ && G.varQ[p.t] > 0 && !G.varOK)) return shoot(p, true);")
     # decision: penalty instead of a goal
     s = rep(s, "    else if (v.step === 'look' && t - v.st > 2.8) { v.step = 'sign'; v.st = t; FX.whistle(.4); footCom(`القرار: هدف لـ${TEAMS[v.t].n}! أنهى إجاباته أسرع ⚡`);",
             "    else if (v.step === 'look' && t - v.st > 2.8 && v.pen) { v.step = 'sign'; v.st = t; footCom(`القرار: ضربة جزاء لـ${TEAMS[v.t].n}! أنهى إجاباته أسرع ⚡`); if (v.el) v.el.innerHTML = `✅ ضربة جزاء لـ${TEAMS[v.t].n}<small>نفس النسبة… لكن ${TEAMS[v.t].n} أنهى العشر إجابات أسرع ⚡</small>` }\n"
@@ -43,7 +43,7 @@ def apply(s, rep):
     s = rep(s, "      if (mode === 'goal') { x.fillStyle = '#16a34a'; x.fillRect(0, 506, W, 70); x.fillStyle = '#fff'; x.font = F(900, 44); x.fillText(`GOAL ✓  هدف لـ${gk.n}`, W / 2, 543) }",
             "      if (mode === 'goal' || mode === 'pen') { x.fillStyle = '#16a34a'; x.fillRect(0, 506, W, 70); x.fillStyle = '#fff'; x.font = F(900, 44); x.fillText(mode === 'pen' ? `PENALTY ✓  ضربة جزاء لـ${gk.n}` : `GOAL ✓  هدف لـ${gk.n}`, W / 2, 543) }")
     # the penalty runs every frame
-    s = rep(s, "    if (G.var) varStep(t);\n", "    if (G.var) varStep(t);\n    if (G.pen) penStep(t);\n")
+    s = rep(s, "    if (G.var) varStep(t);\n", "    if (G.var) varStep(t);\n    if (G.pen) penStep(t);\n    if (G.phase === 'play' && G.varQ && !G.varOK && (G.varQ.r > 0 || G.varQ.b > 0)) { G.varT = G.varT || t; if (t - G.varT > 14) { const tm = G.varQ.r > 0 ? 'r' : 'b', q = P.find(x => x.t === tm && x.role === 'fw') || P.find(x => x.t === tm && x.role !== 'gk'); if (q) { G.varQ[tm]--; G.varT = 0; penVar(q) } } } else if (G.phase === 'play') G.varT = 0;\n")
     # positions during the penalty, the fallen attacker
     s = rep(s, "      else if (p.champ) { tx = p.x; tz = p.z; sp = 0 }\n", "      else if (p.champ) { tx = p.x; tz = p.z; sp = 0 }\n" + TARGET)
     s = rep(s, "if (!(p.role === 'gk' && p.dive) && G.phase === 'play') m.root.rotation.z = p.bank || 0;",
