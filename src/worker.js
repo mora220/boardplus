@@ -169,6 +169,20 @@ async function voice(req, url, env) {
   return json({ error: 'not found' }, 404);
 }
 
+/* ---------------- handwriting → text (the board's handwriting pen) ---------------- */
+async function handwriting(req) {
+  if (req.method !== 'POST') return json({ error: 'method' }, 405);
+  const t = await req.text(); if (t.length > 200000) return json({ error: 'big' }, 413);
+  let b; try { b = JSON.parse(t) } catch (e) { return json({ error: 'bad' }, 400) }
+  const lang = ['ar', 'en', 'fr'].includes(b.lang) ? b.lang : 'ar', ink = Array.isArray(b.ink) ? b.ink.slice(0, 200) : [];
+  if (!ink.length) return json({ c: [] });
+  const body = { options: 'enable_pre_space', requests: [{ writing_guide: { writing_area_width: Math.max(1, +b.w || 400), writing_area_height: Math.max(1, +b.h || 200) }, ink, language: lang }] };
+  try {
+    const r = await fetch('https://inputtools.google.com/request?ime=handwriting&app=mobilesearch&cs=1&oe=UTF-8', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json(); return json({ c: j && j[0] === 'SUCCESS' && j[1] && j[1][0] ? (j[1][0][1] || []).slice(0, 8) : [] });
+  } catch (e) { return json({ c: [] }) }
+}
+
 /* ---------------- Worker entry ---------------- */
 export default {
   async fetch(req, env) {
@@ -176,6 +190,7 @@ export default {
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     try {
       if (url.pathname.startsWith('/api/voice/')) return await voice(req, url, env);
+      if (url.pathname === '/api/hw') return await handwriting(req);
       if (url.pathname === '/api/ws') {
         if ((req.headers.get('upgrade') || '').toLowerCase() !== 'websocket') return json({ error: 'expected websocket' }, 426);
         const room = url.searchParams.get('room') || '', id = await verify(url.searchParams.get('t') || '', env);

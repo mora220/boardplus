@@ -1447,6 +1447,13 @@ html[data-pal]:not([data-pal="grape"]) .owlt .bb{background:var(--accent)!import
 .qed .act{display:flex;gap:8px;justify-content:flex-start}
 .qed .pv{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
 .qed .pv img{display:block;width:100%}
+.tb [data-t="hw"]{--ic:#0f766e}
+.hwbar{position:absolute;z-index:6;display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:92%;background:var(--surface);border-radius:14px;padding:6px;box-shadow:0 12px 28px -12px rgba(0,0,0,.45),0 0 0 1px var(--line);direction:rtl;transform:translateY(6px)}
+.hwbar button{border:0;border-radius:10px;padding:6px 12px;background:var(--surface-2,#f1f5f9);color:var(--ink);font:700 16px var(--f-body,inherit);cursor:pointer;white-space:nowrap}
+.hwbar button.on{background:var(--accent);color:#fff}
+.hwbar .k{background:none;color:var(--muted);font-size:13px}
+.hwbusy{position:absolute;z-index:6;border:2px dashed #0f766e;border-radius:12px;pointer-events:none;animation:hwP 1s ease-in-out infinite}
+@keyframes hwP{50%{opacity:.35}}
 .selbox{position:absolute;z-index:3;border:2px dashed var(--red);background:rgba(224,36,47,.08);border-radius:4px;pointer-events:none}
 /* quiz */
 .qz{position:fixed;inset:0;z-index:30;background:var(--wall);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
@@ -2634,6 +2641,7 @@ body{font-family:var(--f-body)}
     <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8.5 21h7"/></symbol>
     <symbol id="i-cam" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/></symbol>
     <symbol id="i-show" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M10 8.5v5l4.5-2.5z"/><path d="M8 21h8M12 17v4"/></symbol>
+    <symbol id="i-hw" viewBox="0 0 24 24"><path d="M3 21l3-.8 8.6-8.6-2.2-2.2L3.8 18 3 21z"/><path d="M12.6 9.6l2.2 2.2"/><path d="M14 4h7M17.5 4v7"/></symbol>
     <symbol id="i-smart" viewBox="0 0 24 24"><path d="M4 20l4-1 9.5-9.5-3-3L5 16l-1 4z"/><path d="M13 8l3 3"/><path d="M19 2.5v4M17 4.5h4"/></symbol>
     <symbol id="i-cal" viewBox="0 0 24 24"><path d="M15.5 3.5l5 5L10 19l-6 1.5L5.5 14.5z"/><path d="M5.5 14.5l4.5 4.5"/><path d="M13 6l5 5"/></symbol>
     <symbol id="i-graph" viewBox="0 0 24 24"><path d="M3 12h18M12 3v18"/><path d="M5 20c3-9 5-13 7-13s4 4 7 13" /></symbol>
@@ -3024,9 +3032,9 @@ class Board {
     }
     if (t.t === 'stamp') { const sid = uid(); this.commit(sid, { t: 'stamp', k: t.k, x, y, z: 80 }); this.onStamp && this.onStamp(x, y, t.k, sid); return }
     e.preventDefault(); this.ov.setPointerCapture(e.pointerId); this.pid = e.pointerId;
-    const shape = ['line', 'arrow', 'rect', 'ell'].includes(t.t), smart = t.t === 'smart';
-    const s = { t: smart ? 'pen' : t.t, c: t.c, w: t.w, p: shape ? [x, y, x, y] : [x, y] };
-    const id = uid(); this.cur = { id, s, shape, smart }; ACTIVE.add(id); this.map.set(id, s); this.mark(this.target);
+    const shape = ['line', 'arrow', 'rect', 'ell'].includes(t.t), smart = t.t === 'smart', hw = t.t === 'hw'; if (hw && this.hwg) clearTimeout(this.hwg.tm); if (this.hwb) { this.hwb.remove(); this.hwb = null }
+    const s = { t: smart || hw ? 'pen' : t.t, c: t.c, w: hw ? Math.min(t.w, 6) : t.w, p: shape ? [x, y, x, y] : [x, y] };
+    const id = uid(); this.cur = { id, s, shape, smart, hw }; ACTIVE.add(id); this.map.set(id, s); this.mark(this.target);
     this.sink.write(id, s); this.last = performance.now();
   }
   move(e) {
@@ -3061,13 +3069,51 @@ class Board {
       if (this.onLasso) this.onLasso(pts, done, this); else done(); return;
     }
     if (!this.cur || e.pointerId !== this.pid) return;
-    let { id, s, smart } = this.cur; this.cur = null;
+    let { id, s, smart, hw } = this.cur; this.cur = null;
     if (smart) { const r = recognizeShape(s.p); if (r) { s = { t: r.t, c: s.c, w: s.w, p: r.p.map(v => Math.round(v)) }; this.map.set(id, s); this.mark(this.target) } }
-    this.sink.write(id, s); this.hist.push(id);
+    this.sink.write(id, s); this.hist.push(id); if (hw) this.hwAdd(id, s);
     if (s.t === 'er' && this.onErase) this.onErase(s);
     setTimeout(() => ACTIVE.delete(id), 600); this.redoS = [];
   }
   drawSel() { const s = this.sel; Object.assign(s.box.style, { left: Math.min(s.x0, s.x1) / W * 100 + '%', top: Math.min(s.y0, s.y1) / H * 100 + '%', width: Math.abs(s.x1 - s.x0) / W * 100 + '%', height: Math.abs(s.y1 - s.y0) / H * 100 + '%' }) }
+  // handwriting pen: ink → typed text
+  hwAdd(id, s) { if (!this.hwg) this.hwg = { ids: [], c: s.c, w: s.w }; this.hwg.ids.push(id); clearTimeout(this.hwg.tm); this.hwg.tm = setTimeout(() => this.hwRun(), 1100) }
+  async hwRun(lang, again) {
+    const g = again || this.hwg; if (!again) this.hwg = null; if (!g) return;
+    const strokes = g.ids.map(id => this.map.get(id)).filter(s => s && s.p && s.p.length >= 2); if (!strokes.length && !g.strokes) return;
+    const ss = g.strokes || strokes; let a = 1e9, b = 1e9, c = -1e9, d = -1e9;
+    ss.forEach(s => { for (let i = 0; i < s.p.length; i += 2) { a = Math.min(a, s.p[i]); c = Math.max(c, s.p[i]); b = Math.min(b, s.p[i + 1]); d = Math.max(d, s.p[i + 1]) } });
+    const bw = Math.max(20, c - a), bh = Math.max(20, d - b); let tt = 0;
+    const ink = ss.map(s => { const X = [], Y = [], T = []; for (let i = 0; i < s.p.length; i += 2) { X.push(Math.round(s.p[i] - a)); Y.push(Math.round(s.p[i + 1] - b)); T.push(tt += 12) } tt += 120; return [X, Y, T] });
+    const busy = document.createElement('div'); busy.className = 'hwbusy'; Object.assign(busy.style, { left: (a - 10) / W * 100 + '%', top: (b - 10) / H * 100 + '%', width: (bw + 20) / W * 100 + '%', height: (bh + 20) / H * 100 + '%' }); this.host.appendChild(busy);
+    let cands = []; lang = lang || HW_LANG;
+    try { const r = await fetch('/api/hw', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ w: Math.round(bw), h: Math.round(bh), ink, lang }) }); const j = await r.json(); cands = (j.c || []).filter(Boolean) } catch (e) {}
+    busy.remove();
+    if (!cands.length) { if (!again) toast('ما قدرت أقرأ الكتابة… اكتب أوضح شوية أو بحجم أكبر', true); return }
+    cands = [...new Set(cands.map(x => (lang === 'ar' && typeof arDigits === 'function' ? arDigits(x) : x).trim()).filter(Boolean))].slice(0, 6);
+    const keep = t => /[\u0621-\u064A]/.test(t) ? t : '\u202D' + t + '\u202C';             // numbers and symbols stay in the order they were written
+    const z = Math.max(22, Math.min(220, Math.round(bh * .78))), mk = t0 => { const txt = keep(t0), cx = document.createElement('canvas').getContext('2d'); cx.font = `600 ${z}px "IBM Plex Sans Arabic", "Readex Pro", sans-serif`; const wd = Math.round(Math.max(cx.measureText(txt).width, 10)) + 6, ar = isAr(txt); return { t: 'text', x: Math.round(ar ? c - wd : a), y: Math.round(b + bh / 2 - z * .72), s: txt, c: g.c, z, wd } };
+    if (again) { const s = mk(cands[0]); this.map.set(again.tid, s); this.mark(this.target); this.sink.write(again.tid, s); return this.hwBar(again, cands, s, lang) }
+    // swap the ink for the text, as one undo step
+    const tid = uid(), ts = mk(cands[0]), ids = g.ids.filter(id => this.map.has(id));
+    ids.forEach(id => { this.map.delete(id); this.sink.remove(id) }); this.hist = this.hist.filter(h => !ids.includes(h));
+    this.map.set(tid, ts); this.mark(this.target); this.sink.write(tid, ts);
+    const ent = { tid, strokes, ids, undo: () => { this.map.delete(tid); this.sink.remove(tid); ids.forEach((id, i) => { this.map.set(id, strokes[i]); this.sink.write(id, strokes[i]) }); this.mark(this.target) }, redo: () => { ids.forEach(id => { this.map.delete(id); this.sink.remove(id) }); const s = this.map.get(tid) || ent.last || ts; this.map.set(tid, s); this.sink.write(tid, s); this.mark(this.target) } };
+    this.record(ent); this.hwBar({ tid, strokes, ids, ent }, cands, ts, lang);
+  }
+  hwBar(g, cands, s, lang) {
+    if (this.hwb) this.hwb.remove(); const el = document.createElement('div'); el.className = 'hwbar'; this.hwb = el;
+    el.innerHTML = cands.map((t, i) => `<button type="button" data-i="${i}" class="${i ? '' : 'on'}">${/[\u0621-\u064A]/.test(t) ? esc(t) : `<bdo dir="ltr">${esc(t)}</bdo>`}</button>`).join('') + `<button type="button" class="k" data-l="${lang === 'en' ? 'ar' : 'en'}">${lang === 'en' ? 'عربي' : 'English'}</button><button type="button" class="k" data-keep>✍️ أبقِ خط اليد</button>`;
+    Object.assign(el.style, { left: Math.max(0, s.x) / W * 100 + '%', top: Math.min(H - 60, s.y + s.z * 1.4) / H * 100 + '%' }); this.host.appendChild(el);
+    const bye = () => { el.remove(); if (this.hwb === el) this.hwb = null }; let tm = setTimeout(bye, 6000);
+    el.addEventListener('pointerdown', e => e.stopPropagation());
+    el.addEventListener('click', e => {
+      clearTimeout(tm); tm = setTimeout(bye, 6000); const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.i != null) { const cur = this.map.get(g.tid); if (!cur) return bye(); const txt = (/[\u0621-\u064A]/.test(cands[+b.dataset.i]) ? cands[+b.dataset.i] : '\u202D' + cands[+b.dataset.i] + '\u202C'), cx = document.createElement('canvas').getContext('2d'); cx.font = `600 ${cur.z}px "IBM Plex Sans Arabic", sans-serif`; const wd = Math.round(cx.measureText(txt).width) + 6, right = cur.x + cur.wd, ns = { ...cur, s: txt, wd, x: isAr(txt) ? right - wd : cur.x }; this.map.set(g.tid, ns); this.sink.write(g.tid, ns); this.mark(this.target); if (g.ent) g.ent.last = ns; el.querySelectorAll('[data-i]').forEach(x => x.classList.toggle('on', x === b)); return }
+      if (b.dataset.l) { bye(); return this.hwRun(b.dataset.l, { tid: g.tid, strokes: g.strokes, ent: g.ent, ids: g.ids }) }
+      if (b.dataset.keep != null) { bye(); if (g.ent) { g.ent.undo(); this.hist = this.hist.filter(h => h !== g.ent) } }
+    });
+  }
   commit(id, s) { this.map.set(id, s); this.mark(this.target); this.sink.write(id, s); this.hist.push(id); this.redoS = [] }
   record(entry) { this.hist.push(entry); this.redoS = [] }
   clearHist() { this.hist = []; this.redoS = [] }
@@ -3106,7 +3152,7 @@ class Board {
 /* ======================= toolbar ======================= */
 function makeToolbar(el, { tools, colors, stamps, extras = [], lead = [] }) {
   const st = { t: tools[0], c: colors[0], w: 6, k: 'ok', z: 44 }; const ZS = [20, 26, 32, 38, 44, 54, 64, 80, 100, 130, 170, 220];
-  const names = { pen: 'قلم', cal: 'قلم الخط العربي', smart: 'قلم ذكي: ارسم شكلًا باليد ويتعدّل تلقائيًا (خط، سهم، مستطيل، مثلث، دائرة)', hl: 'قلم تظليل', er: 'ممحاة', text: 'كتابة نص', line: 'خط', arrow: 'سهم', rect: 'مستطيل', ell: 'دائرة', cut: 'تحديد وحذف كتابة الطالب', lasso: 'قص حر: ارسم حول أي جزء لحذفه', laser: 'مؤشر ليزر: يراه الطلاب ولا يكتب' };
+  const names = { pen: 'قلم', hw: 'قلم الكتابة الذكي: اكتب بخط يدك ويتحول لكلام مكتوب (عربي، أرقام، رموز)', cal: 'قلم الخط العربي', smart: 'قلم ذكي: ارسم شكلًا باليد ويتعدّل تلقائيًا (خط، سهم، مستطيل، مثلث، دائرة)', hl: 'قلم تظليل', er: 'ممحاة', text: 'كتابة نص', line: 'خط', arrow: 'سهم', rect: 'مستطيل', ell: 'دائرة', cut: 'تحديد وحذف كتابة الطالب', lasso: 'قص حر: ارسم حول أي جزء لحذفه', laser: 'مؤشر ليزر: يراه الطلاب ولا يكتب' };
   let h = tools.map(t => `<button data-t="${t}" title="${names[t]}" aria-label="${names[t]}">${svgI(t)}</button>`).join('');
   if (tools.includes('text')) h += '<span class="tsz" hidden title="حجم النص"><button data-zs="-" title="أصغر">A−</button><b class="zv">44</b><button data-zs="+" title="أكبر">A+</button></span>';
   if (stamps) h += '<span class="sep"></span>' + [['ok', '✓', 'علامة صح', 'color:#1f9d55'], ['no', '✗', 'علامة خطأ', 'color:#e0242f'], ['star', '★', 'نجمة', 'color:#e8a10f'], ['great', 'ممتاز', 'ختم ممتاز', ''], ['q', '؟', 'راجع الحل', 'color:#e07b16']]
@@ -3331,7 +3377,7 @@ function initTeacherUI() {
   const base = () => `sessions/${T.code}`;
   $('#pgPrev').onclick = () => stepPage(-1); $('#pgNext').onclick = () => stepPage(1); $('#pgAdd').onclick = addPage; $('#pgLbl').onclick = pagesMenu;
   tTool = makeToolbar($('#tTools'), {
-    tools: ['pen', 'cal', 'smart', 'hl', 'er', 'lasso', 'laser', 'text'],
+    tools: ['pen', 'cal', 'smart', 'hw', 'hl', 'er', 'lasso', 'laser', 'text'],
     colors: ['#15213a', '#2f5bd3', '#e0242f', '#1f9d55', '#e07b16', '#7b3fc4'],
     lead: [{ icon: 'undo', label: 'تراجع (Ctrl+Z)', onClick: () => tBoard.undo() }, { icon: 'redo', label: 'إعادة (Ctrl+Y)', onClick: () => tBoard.redo() }],
     extras: [
@@ -3354,7 +3400,7 @@ function initTeacherUI() {
   tb.addEventListener('drop', e => { e.preventDefault(); tb.classList.remove('drop'); const f = [...e.dataTransfer.files].find(x => x.type.startsWith('image/')); f && setQuestionImage(f) });
 
   fTool = makeToolbar($('#fTools'), {
-    tools: ['pen', 'cal', 'smart', 'hl', 'er', 'text', 'cut', 'lasso'], stamps: true,
+    tools: ['pen', 'cal', 'smart', 'hw', 'hl', 'er', 'text', 'cut', 'lasso'], stamps: true,
     colors: ['#e0242f', '#1f9d55', '#2f5bd3', '#e07b16'],
     lead: [{ icon: 'undo', label: 'تراجع (Ctrl+Z)', onClick: () => fBoard.undo() }, { icon: 'redo', label: 'إعادة (Ctrl+Y)', onClick: () => fBoard.redo() }],
     extras: [
@@ -4103,7 +4149,7 @@ function raceSub(b, isT) {
 
 /* ======================= select & move handwriting and text (inside the move mode) ======================= */
 const SEL = { ids: new Set(), bx: null, bar: null };
-const FREE_T = ['pen', 'cal', 'hl', 'smart'];
+const FREE_T = ['pen', 'cal', 'hl', 'smart', 'hw'];
 function segDist(px, py, ax, ay, bx, by) { const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy; let t = L ? ((px - ax) * dx + (py - ay) * dy) / L : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(px - ax - t * dx, py - ay - t * dy) }
 function hitItem([x, y]) {
   const ents = [...T.tMap.entries()].reverse();
@@ -7021,12 +7067,15 @@ async function qEdit(id) {
 }
 document.addEventListener('click', e => { const b = e.target.closest('#qList [data-qedit]'); if (b) { e.stopPropagation(); qEdit(b.closest('.qcard').dataset.id) } const w = e.target.closest('#qWrite'); if (w) qEdit(null) }, true);
 
+/* ======================= handwriting pen: language ======================= */
+let HW_LANG = 'ar';
+
 /* ======================= STUDENT ======================= */
 const S = { code: null, sid: null, meta: {}, tMap: new Map(), mine: new Map(), marks: new Map(), bg: { type: 'plain', img: null }, unsubs: [], board: null, tool: null, seen: false, ready: false };
 function initStudentUI() {
   if (S.board) return;
   S.tool = makeToolbar($('#sTools'), {
-    tools: ['pen', 'cal', 'smart', 'hl', 'er', 'lasso', 'text'],
+    tools: ['pen', 'cal', 'smart', 'hw', 'hl', 'er', 'lasso', 'text'],
     colors: ['#15213a', '#2f5bd3', '#1f9d55', '#7b3fc4', '#e07b16'],
     lead: [{ icon: 'undo', label: 'تراجع (Ctrl+Z)', onClick: () => S.board.undo() }, { icon: 'redo', label: 'إعادة (Ctrl+Y)', onClick: () => S.board.redo() }],
     extras: [
@@ -8617,7 +8666,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = 'd1f1625028';
+const BUILD = '441394112d';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
