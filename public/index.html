@@ -6737,11 +6737,14 @@ async function srecStart() {
   // mix the microphone with the tab sounds into one audio track
   const tracks = [...scr.getVideoTracks()]; let ctx = null;
   const sa = scr.getAudioTracks(), ma = mic ? mic.getAudioTracks() : [];
-  if (sa.length || ma.length) { ctx = new (window.AudioContext || window.webkitAudioContext)(); const dst = ctx.createMediaStreamDestination();
+  if (sa.length && !ma.length) tracks.push(...sa);                                       // only the page's sound
+  else if (ma.length && !sa.length) tracks.push(...ma);                                  // only the microphone
+  else if (sa.length || ma.length) { ctx = SREC.ac || new (window.AudioContext || window.webkitAudioContext)(); try { await ctx.resume() } catch (e) {} const dst = ctx.createMediaStreamDestination();
     if (sa.length) ctx.createMediaStreamSource(new MediaStream(sa)).connect(dst);
     if (ma.length) { const g = ctx.createGain(); g.gain.value = 1.2; ctx.createMediaStreamSource(new MediaStream(ma)).connect(g).connect(dst) }
     tracks.push(...dst.stream.getAudioTracks()) }
-  const types = ['video/mp4;codecs=avc1,mp4a', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'], type = types.find(t => MediaRecorder.isTypeSupported(t)) || '';
+  if (tracks.length < 2) toast('التسجيل بدون صوت: اسمح للموقع بالمايك، أو فعّل «مشاركة صوت التبويب» عند اختيار الشاشة', true);
+  const types = ['video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'], type = types.find(t => MediaRecorder.isTypeSupported(t)) || '';
   SREC.streams = [scr, mic].filter(Boolean); SREC.ctx = ctx; SREC.chunks = []; SREC.type = type;
   // 3-2-1, then record
   const cd = document.createElement('div'); cd.className = 'srec-cd'; (document.fullscreenElement || document.body).appendChild(cd);
@@ -6762,7 +6765,7 @@ function srecSave() {
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('#srec [data-r]'); if (!b) return; if (Date.now() - (SREC.noClick || 0) < 300) return; const r = b.dataset.r;
-  if (r === 'start') srecStart();
+  if (r === 'start') { try { SREC.ac = SREC.ac && SREC.ac.state !== 'closed' ? SREC.ac : new (window.AudioContext || window.webkitAudioContext)(); SREC.ac.resume() } catch (e) {} srecStart() }   // the sound mixer is made on the click, so it is allowed to run
   else if (r === 'stop' && SREC.rec) { if (SREC.rec.state === 'paused') SREC.rec.resume(); SREC.acc += SREC.rec.state === 'recording' ? Date.now() - SREC.t0 : 0; SREC.t0 = Date.now(); SREC.rec.stop() }
   else if (r === 'pause' && SREC.rec) {
     if (SREC.rec.state === 'recording') { SREC.rec.pause(); SREC.acc += Date.now() - SREC.t0; $('#srec').classList.add('paused'); b.textContent = '▶ متابعة' }
@@ -8720,7 +8723,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = 'c67a8ee846';
+const BUILD = '22a3196118';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
