@@ -1462,6 +1462,15 @@ html[data-pal]:not([data-pal="grape"]) .owlt .bb{background:var(--accent)!import
 .hwbar .k{background:none;color:var(--muted);font-size:13px}
 .hwbusy{position:absolute;z-index:6;border:2px dashed #0f766e;border-radius:12px;pointer-events:none;animation:hwP 1s ease-in-out infinite}
 @keyframes hwP{50%{opacity:.35}}
+.i3{width:26px;height:26px;display:block;object-fit:contain;pointer-events:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.12))}
+.tb button .i3{width:27px;height:27px}
+.tb button.on .i3{transform:scale(1.08)}
+.tb button:hover .i3{transform:translateY(-1px)}
+.tgrp .btn img.ico{background:color-mix(in srgb,var(--ic) 12%,transparent)!important;padding:3px!important;object-fit:contain;filter:drop-shadow(0 1px 1px rgba(0,0,0,.12))}
+#tLock.on img.ico{background:color-mix(in srgb,var(--ic) 32%,transparent)!important}
+#tMic.live img.ico{background:color-mix(in srgb,#16a34a 40%,transparent)!important}
+.tb .stp.i3w{display:block}
+#sHand img.ico{width:28px;height:28px;filter:drop-shadow(0 1px 0 rgba(0,0,0,.35)) drop-shadow(0 0 3px rgba(255,255,255,.7))}
 .selbox{position:absolute;z-index:3;border:2px dashed var(--red);background:rgba(224,36,47,.08);border-radius:4px;pointer-events:none}
 /* quiz */
 .qz{position:fixed;inset:0;z-index:30;background:var(--wall);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
@@ -2526,7 +2535,7 @@ body{font-family:var(--f-body)}
     <button class="kbtn ksnd" type="button" id="kSnd"></button>
     <button class="kbtn ksnd kmic" type="button" id="kMic" hidden></button>
     <span class="pill" id="sConn"><span class="dot"></span><span>...</span></span>
-    <button class="btn hand" id="sHand"><svg class="ico"><use href="#i-hand"/></svg><span>ارفع يدك</span></button>
+    <button class="btn hand" id="sHand"><img class="ico i3" src="/ico/hand.webp" alt="" draggable="false"><span>ارفع يدك</span></button>
   </header>
   <div class="stage"><div id="sBoard"></div></div>
   <div class="tbwrap gut"><div class="tb" id="sTools"></div></div>
@@ -3157,14 +3166,23 @@ class Board {
   }
 }
 
+/* ======================= 3D icons (Fluent Emoji, MIT) ======================= */
+const ICO3 = { pen: 'pen', cal: 'cal', smart: 'smart', hw: 'hw', hl: 'hl', er: 'er', lasso: 'lasso', laser: 'laser', text: 'text', cut: 'cut' };
+const ico3 = (k, cls = 'i3') => `<img class="${cls}" src="/ico/${k}.webp" alt="" draggable="false" decoding="async">`;
+(function headIcons() {                                                      // the teacher's top bar
+  const map = { tQuiz: 'quiz', tLB: 'lb', tTimerBtn: 'timer', tLock: 'lock', tPick: 'pick', tFeel: 'feel', tPal: 'pal', tEnd: 'end', tNew: 'new', tAdmin: 'admin', tMic: 'mic' };
+  const run = () => Object.entries(map).forEach(([id, k]) => { const b = document.getElementById(id); if (!b) return; const old = b.querySelector('svg.ico'); if (old) { const im = document.createElement('img'); im.className = 'ico'; im.src = `/ico/${k}.webp`; im.alt = ''; im.draggable = false; old.replaceWith(im) } });
+  run(); document.addEventListener('DOMContentLoaded', run); setTimeout(run, 1500);
+})();
+
 /* ======================= toolbar ======================= */
 function makeToolbar(el, { tools, colors, stamps, extras = [], lead = [] }) {
   const st = { t: tools[0], c: colors[0], w: 6, k: 'ok', z: 44 }; const ZS = [20, 26, 32, 38, 44, 54, 64, 80, 100, 130, 170, 220];
   const names = { pen: 'قلم', hw: 'قلم الكتابة الذكي: اكتب بخط يدك ويتحول لكلام مكتوب (عربي، أرقام، رموز)', cal: 'قلم الخط العربي', smart: 'قلم ذكي: ارسم شكلًا باليد ويتعدّل تلقائيًا (خط، سهم، مستطيل، مثلث، دائرة)', hl: 'قلم تظليل', er: 'ممحاة', text: 'كتابة نص', line: 'خط', arrow: 'سهم', rect: 'مستطيل', ell: 'دائرة', cut: 'تحديد وحذف كتابة الطالب', lasso: 'قص حر: ارسم حول أي جزء لحذفه', laser: 'مؤشر ليزر: يراه الطلاب ولا يكتب' };
-  let h = tools.map(t => `<button data-t="${t}" title="${names[t]}" aria-label="${names[t]}">${svgI(t)}</button>`).join('');
+  let h = tools.map(t => `<button data-t="${t}" title="${names[t]}" aria-label="${names[t]}">${ICO3[t] ? ico3(ICO3[t]) : svgI(t)}</button>`).join('');
   if (tools.includes('text')) h += '<span class="tsz" hidden title="حجم النص"><button data-zs="-" title="أصغر">A−</button><b class="zv">44</b><button data-zs="+" title="أكبر">A+</button></span>';
   if (stamps) h += '<span class="sep"></span>' + [['ok', '✓', 'علامة صح', 'color:#1f9d55'], ['no', '✗', 'علامة خطأ', 'color:#e0242f'], ['star', '★', 'نجمة', 'color:#e8a10f'], ['great', 'ممتاز', 'ختم ممتاز', ''], ['q', '؟', 'راجع الحل', 'color:#e07b16']]
-    .map(([k, g, n, c]) => `<button data-st="${k}" title="${n}" aria-label="${n}"><span class="stp${k === 'great' ? ' w' : ''}" style="${c}">${g}</span></button>`).join('');
+    .map(([k, g, n, c]) => `<button data-st="${k}" title="${n}" aria-label="${n}">${ico3(k)}</button>`).join('');
   const pal = colors.map(c => `<button data-c="${c}" title="لون" aria-label="لون"><span class="sw" style="background:${c}"></span></button>`).join('')
 ;
   h += `<span class="sep"></span><span class="palwrap"><button data-pal class="palbtn" title="اللون والسُّمك" aria-label="اللون والسُّمك"><span class="sw"><i></i></span></button><span class="palpop" hidden>${pal}</span></span><span class="szwrap"><button data-szb class="szbtn" title="سُمك القلم" aria-label="سُمك القلم"><span class="szi"><i></i></span></button><span class="szpop" hidden>${[3, 6, 12, 20].map(w => `<button data-w="${w}" class="sz" title="سُمك القلم" aria-label="سمك ${w}"><i style="width:${3 + w * .55}px;height:${3 + w * .55}px"></i></button>`).join('')}</span></span>`;
@@ -8498,9 +8516,9 @@ function kidSnd() {
   const on = !KID.muted;
   const h = on ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"/></svg>'
     : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>';
-  document.querySelectorAll('.ksnd').forEach(b => { b.innerHTML = h; b.classList.toggle('off', !on); b.title = on ? 'إيقاف الأصوات' : 'تشغيل الأصوات'; b.setAttribute('aria-label', b.title) });
+  document.querySelectorAll('.ksnd:not(.kmic)').forEach(b => { b.innerHTML = ico3(on ? 'snd' : 'mute'); b.classList.toggle('off', !on); b.title = on ? 'إيقاف الأصوات' : 'تشغيل الأصوات'; b.setAttribute('aria-label', b.title) });
 }
-function kidMute() { KID.muted = !KID.muted; window.KMUTE = KID.muted; ls.set('bp_mute', KID.muted ? '1' : '0'); kidSnd(); KSFX.pop(); const g = kGS(); g && g.fromTo('.ksnd svg', { scale: .6 }, { scale: 1, duration: .5, ease: 'back.out(3)' }) }
+function kidMute() { KID.muted = !KID.muted; window.KMUTE = KID.muted; ls.set('bp_mute', KID.muted ? '1' : '0'); kidSnd(); KSFX.pop(); const g = kGS(); g && g.fromTo('.ksnd:not(.kmic) img', { scale: .6 }, { scale: 1, duration: .5, ease: 'back.out(3)' }) }
 const kAvaTint = i => KID_AVA.color(i)[2];
 function kidMe() { const el = $('#kMeAva'); if (el) { el.textContent = ((S.name || '؟').trim()[0] || '؟'); el.classList.add('ini') } }
 
@@ -8616,7 +8634,7 @@ function kjClose() { const k = $('#kjoin'); if (!k || k.hidden) return; k.hidden
   $('#toStudent').onclick = () => { $('#adminCard').hidden = true; $('#kidTeaser').hidden = false };
   $('#kjBack').onclick = () => { kjClose(); KSFX.tap(); if (/^#j-/.test(location.hash)) history.replaceState(null, '', location.href.split('#')[0]) };
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#kjoin').hidden && !document.querySelector('.veil')) $('#kjBack').click() });
-  document.querySelectorAll('.ksnd').forEach(b => b.onclick = kidMute); kidSnd();
+  document.querySelectorAll('.ksnd:not(.kmic)').forEach(b => b.onclick = kidMute); kidSnd();
   // six code boxes over the real input
   const inp = $('#jCode'), wrap = document.createElement('div'); wrap.className = 'kj-code';
   inp.before(wrap); wrap.appendChild(inp); wrap.insertAdjacentHTML('afterbegin', '<div class="kj-dig" id="kjDig" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>');
@@ -8699,7 +8717,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '96744a68f8';
+const BUILD = 'e96af90adf';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
