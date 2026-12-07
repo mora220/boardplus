@@ -34,6 +34,14 @@ CSS = r"""
 .qed .frb{justify-self:start;display:inline-flex;align-items:center;gap:8px}
 .qed .frb .mini{display:inline-flex;flex-direction:column;align-items:center;font:900 12px/1 var(--f-body,inherit)}
 .qed .frb .mini i{width:12px;height:2px;background:currentColor;margin:2px 0}
+.qed .hwpad{display:grid;gap:8px;border:1.5px dashed #0f766e;border-radius:14px;padding:8px;background:#f0fdfa}
+.qed .hwpad[hidden]{display:none}
+.qed .hwpad canvas{width:100%;height:auto;aspect-ratio:1200/330;background:#fff;border-radius:10px;touch-action:none;cursor:crosshair;box-shadow:inset 0 -2px 0 #e2e8f0}
+.qed .hwc{display:flex;flex-wrap:wrap;gap:6px;min-height:34px;align-items:center}
+.qed .hwc button{border:0;border-radius:10px;padding:6px 14px;background:#fff;color:var(--ink);font:700 17px var(--f-body,inherit);cursor:pointer;box-shadow:0 0 0 1.5px var(--line)}
+.qed .hwc button.on{background:#0f766e;color:#fff;box-shadow:none}
+.qed .hwc .hint{color:var(--muted);font-size:13px;font-weight:700}
+.qed .hwa{display:flex;gap:8px}
 .qed .err{color:#dc2626;font-weight:700;font-size:13px;min-height:16px}
 .qed .act{display:flex;gap:8px;justify-content:flex-start}
 .qed .pv{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
@@ -45,6 +53,29 @@ JS = r"""
 function rfFrac(n, d) { const s = document.createElement('span'); s.className = 'qfr'; s.contentEditable = 'false'; s.innerHTML = `<input inputmode="numeric" aria-label="البسط" placeholder="بسط"><i></i><input inputmode="numeric" aria-label="المقام" placeholder="مقام">`; const [a, b] = s.querySelectorAll('input'); a.value = n; b.value = d; return s }
 function rfSet(el, v) { el.textContent = ''; String(v || '').replace(/([0-9٠-٩]+)\s*\/\s*([0-9٠-٩]+)/g, '\u0000$1/$2\u0000').split('\u0000').forEach(p => { const m = p.match(/^([0-9٠-٩]+)\/([0-9٠-٩]+)$/); el.appendChild(m ? rfFrac(m[1], m[2]) : document.createTextNode(p)) }) }
 function rfGet(el) { let out = ''; el.childNodes.forEach(n => { if (n.nodeType === 3) out += n.textContent; else if (n.classList && n.classList.contains('qfr')) { const [a, b] = n.querySelectorAll('input'); if (a.value.trim() || b.value.trim()) out += ` ${a.value.trim() || '؟'}/${b.value.trim() || '؟'} ` } else if (n.nodeName === 'BR') out += ' '; else out += rfGet(n) }); return out.replace(/\s+/g, ' ').trim() }
+function rfInsert(f, text, range) { const tmp = document.createElement('span'); rfSet(tmp, text); const frag = document.createDocumentFragment(); [...tmp.childNodes].forEach(n => frag.appendChild(n)); frag.appendChild(document.createTextNode(' ')); if (range && f.contains(range.startContainer) && !(range.startContainer.closest && range.startContainer.closest('.qfr'))) { range.collapse(false); range.insertNode(frag) } else f.appendChild(frag) }
+function hwPad(host, onPick) {                                   // a small handwriting pad: write, pick the reading, it goes into the field
+  host.innerHTML = '<canvas width="1200" height="330" aria-label="اكتب هنا بخط يدك"></canvas><div class="hwc"><span class="hint">اكتب هنا بخط يدك… ثم اختر القراءة الصحيحة لتُضاف حيث يقف المؤشر</span></div><div class="hwa"><button type="button" class="btn" data-hw="clr">مسح</button><button type="button" class="btn" data-hw="lang">English</button></div>';
+  const cv = host.querySelector('canvas'), x = cv.getContext('2d'), chips = host.querySelector('.hwc'); let strokes = [], cur = null, tm = 0, tt = 0, lang = 'ar';
+  x.lineCap = x.lineJoin = 'round'; x.lineWidth = 7; x.strokeStyle = '#15213a';
+  const pt = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height] };
+  const clear = () => { strokes = []; x.clearRect(0, 0, cv.width, cv.height); chips.innerHTML = '<span class="hint">اكتب هنا بخط يدك…</span>' };
+  const recog = async () => {
+    if (!strokes.length) return; chips.innerHTML = '<span class="hint">⏳ جاري القراءة…</span>'; let c = [];
+    try { const r = await fetch('/api/hw', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ w: cv.width, h: cv.height, ink: strokes, lang }) }); c = ((await r.json()).c || []) } catch (e) {}
+    c = [...new Set(c.map(v => (lang === 'ar' ? arDigits(v) : v).trim()).filter(Boolean))].slice(0, 6);
+    chips.innerHTML = c.length ? c.map((v, i) => `<button type="button" class="${i ? '' : 'on'}" data-v="${esc(v)}">${/[\u0621-\u064A]/.test(v) ? esc(v) : `<bdo dir="ltr">${esc(v)}</bdo>`}</button>`).join('') : '<span class="hint">ما قدرت أقرأها… اكتب أوضح أو امسح وحاول تاني</span>';
+  };
+  cv.addEventListener('pointerdown', e => { e.preventDefault(); cv.setPointerCapture(e.pointerId); clearTimeout(tm); const [a, b] = pt(e); cur = [[Math.round(a)], [Math.round(b)], [tt += 10]]; x.beginPath(); x.moveTo(a, b) });
+  cv.addEventListener('pointermove', e => { if (!cur) return; const [a, b] = pt(e); cur[0].push(Math.round(a)); cur[1].push(Math.round(b)); cur[2].push(tt += 10); x.lineTo(a, b); x.stroke(); x.beginPath(); x.moveTo(a, b) });
+  const up = () => { if (!cur) return; strokes.push(cur); cur = null; tt += 150; tm = setTimeout(recog, 900) };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  host.addEventListener('click', e => {
+    const v = e.target.closest('[data-v]'); if (v) { onPick(v.dataset.v); clear(); return }
+    const b = e.target.closest('[data-hw]'); if (!b) return;
+    if (b.dataset.hw === 'clr') clear(); else { lang = lang === 'ar' ? 'en' : 'ar'; b.textContent = lang === 'ar' ? 'English' : 'عربي'; recog() }
+  });
+}
 async function qEdit(id) {
   const isNew = !id, q = isNew ? { text: '', kind: 'mc', opts: ['', '', '', ''], ans: '' } : QZ.bank.find(x => x.id === id); if (!q || (!isNew && !q.text)) return;
   let kind = q.kind === 'tf' ? 'tf' : 'mc', opts = (q.opts || []).slice(0, 4); while (opts.length < 4) opts.push('');
@@ -52,7 +83,7 @@ async function qEdit(id) {
   const bg = document.createElement('div'); bg.className = 'qed-bg';
   bg.innerHTML = `<div class="qed" role="dialog" aria-label="تعديل السؤال"><h3>${isNew ? '✍️ سؤال جديد' : '✏️ تعديل السؤال'}</h3>
     <div class="seg kseg" style="justify-self:start"><button type="button" data-k="mc">اختيار من متعدد</button><button type="button" data-k="tf">صح / خطأ</button></div>
-    <label class="f">نص السؤال</label><div class="rf q" id="qedQ" contenteditable="true" role="textbox" aria-multiline="true" aria-label="نص السؤال"></div><button type="button" class="btn frb" id="qedFr" title="يُدرج كسرًا في المكان الذي تكتب فيه (السؤال أو أحد الخيارات)"><span class="mini">٣<i></i>٤</span>إدراج كسر</button>
+    <label class="f">نص السؤال</label><div class="rf q" id="qedQ" contenteditable="true" role="textbox" aria-multiline="true" aria-label="نص السؤال"></div><button type="button" class="btn frb" id="qedFr" title="يُدرج كسرًا في المكان الذي تكتب فيه (السؤال أو أحد الخيارات)"><span class="mini">٣<i></i>٤</span>إدراج كسر</button><button type="button" class="btn frb" id="qedHw" title="اكتب بخط يدك في المربع ويتحول لنص في المكان الذي تكتب فيه (السؤال أو أحد الخيارات)">✍️ اكتب بخط اليد</button><div class="hwpad" id="qedPad" hidden></div>
     <div id="qedBody"></div><div class="pv"><img alt="معاينة السؤال"></div><div class="err" id="qedErr"></div>
     <div class="act"><button type="button" class="btn pri" id="qedSave">${isNew ? 'إضافة السؤال' : 'حفظ التعديل'}</button>${isNew ? '<button type="button" class="btn" id="qedMore">إضافة وسؤال آخر</button>' : ''}<button type="button" class="btn" id="qedPv">معاينة</button><button type="button" class="btn" id="qedX">إلغاء</button></div></div>`;
   document.body.appendChild(bg); const $q = s => bg.querySelector(s); rfSet($q('#qedQ'), q.text); let lastRf = $q('#qedQ'), lastRange = null, pvT = 0;
@@ -86,6 +117,7 @@ async function qEdit(id) {
     const k = e.target.closest('[data-k]'); if (k) { read(); if (k.dataset.k !== kind) { kind = k.dataset.k; ans = '' } paint(); later(); return }
     const a = e.target.closest('[data-a]'); if (a) { ans = a.dataset.a; paint(); later(); return }
     if (e.target.matches('input[name=qedA]')) { read(); ans = e.target.value; paint(); later(); return }
+    if (e.target.closest('#qedHw')) { const pad = $q('#qedPad'); pad.hidden = !pad.hidden; if (!pad.hidden && !pad.dataset.on) { pad.dataset.on = 1; hwPad(pad, txt => { const f = lastRf && lastRf.isConnected ? lastRf : $q('#qedQ'); rfInsert(f, txt, lastRange); later() }) } return }
     if (e.target.closest('#qedFr')) { e.preventDefault(); const sp = rfFrac('', ''), f = lastRf && lastRf.isConnected ? lastRf : $q('#qedQ'); if (lastRange && f.contains(lastRange.startContainer) && !lastRange.startContainer.closest?.('.qfr')) { lastRange.collapse(false); lastRange.insertNode(sp) } else f.appendChild(sp); sp.after(document.createTextNode(' ')); sp.querySelector('input').focus(); later(); return }
     if (e.target.closest('#qedPv')) { const r = await build(); if (r) { const pv = $q('.pv'); pv.hidden = false; pv.firstElementChild.src = r.img } return }
     if (e.target.closest('#qedSave, #qedMore')) {
