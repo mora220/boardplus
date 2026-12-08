@@ -1268,6 +1268,10 @@ html[lang="en"] .sc.guest .nm::after{content:"Guest"}
 .aem .row{display:flex;gap:8px}.aem .row .btn{flex:1}
 .aem .lnk{border:0;background:none;color:var(--accent);font:700 13px inherit;cursor:pointer;padding:2px;align-self:flex-start}
 .aem .ok{color:#14895a;font-weight:700;font-size:14px;margin:0}
+.frc{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1.02;font-size:.86em;margin:0 .12em;direction:ltr}
+.frc b{font-weight:inherit;padding:0 .14em}
+.frc b:first-child{border-bottom:.09em solid currentColor;padding-bottom:.06em}
+.frc b+b{padding-top:.06em}
 .race .ropt.tx{font-size:clamp(16px,2.6vw,24px);line-height:1.3;padding:8px 10px;overflow-wrap:anywhere}
 .rg-world.txt .gx-opt.rgl{font:800 clamp(14px,2.4vw,21px)/1.3 var(--f-body)}
 .rg-world.txt .gx-opt.rgl .val{flex:1}
@@ -4063,7 +4067,7 @@ async function startRace(only, mode) {
   await Promise.all([DB.set(b + '/sqa', null), DB.set(b + '/sqi', null), DB.set(b + '/sq', null)]);
   await DB.set(b + '/sqk', Object.fromEntries(src.map((q, i) => [i, q.ans])));
   await Promise.all(src.map((q, i) => DB.set(`${b}/sqi/${i}`, q.img)));
-  await DB.set(b + '/sq', { id: 'r' + uid(), st: 'run', n: src.length, at: DB.ts(), lim: src.map(q => clampLim(q.lim || QZ.lim)), kind: src.map(q => q.kind || 'mc'), opts: src.map(q => (q.kind || 'mc') === 'mc' && q.src === 'ai' && Array.isArray(q.opts) && q.opts.length === 4 ? q.opts.map(o => String(o).slice(0, 140)) : 0), title: setName(curSet()), mode: mode === 'foot' ? 'tug' : mode === 'car' ? 'race' : (mode || 'race'), vis: mode === 'foot' ? 'foot' : mode === 'car' ? 'car' : null, team: mode === 'tug' || mode === 'foot' ? tugSplit() : null });
+  await DB.set(b + '/sq', { id: 'r' + uid(), st: 'run', n: src.length, at: DB.ts(), lim: src.map(q => clampLim(q.lim || QZ.lim)), kind: src.map(q => q.kind || 'mc'), opts: src.map(q => (q.kind || 'mc') === 'mc' && (q.src === 'ai' || q.src === 'manual') && Array.isArray(q.opts) && q.opts.length === 4 ? q.opts.map(o => String(o).slice(0, 140)) : 0), title: setName(curSet()), mode: mode === 'foot' ? 'tug' : mode === 'car' ? 'race' : (mode || 'race'), vis: mode === 'foot' ? 'foot' : mode === 'car' ? 'car' : null, team: mode === 'tug' || mode === 'foot' ? tugSplit() : null });
   closeBuilder(); RACE.open = true; drawRaceT();
 }
 async function endRace() {
@@ -4141,11 +4145,11 @@ function drawRaceS() {
   const kind = (sq.kind || [])[i] || 'mc', lim = +((sq.lim || [])[i]) || 30;
   if (RG.gid !== 'classic' && GMG[RG.gid] && sq.vis !== 'foot' && sq.vis !== 'car') return rgQuestion(el, top, i, kind, lim, key, n);
   el.innerHTML = top + footSlot(sq) + carSlot(sq) + `<div class="tbar"><i></i></div><div class="rqimg"><img alt="سؤال ${i + 1}"></div>
-    <button type="button" class="rok" hidden></button><div class="ropts${kind === 'tf' ? ' two' : ''}">${KIND_OPTS(kind).map((c, j) => `<button class="ropt o${j}${kind !== 'tf' && optLong(i) ? ' tx' : ''}" data-c="${c}" disabled>${esc(optText(c, kind, i))}</button>`).join('')}</div>`;
+    <button type="button" class="rok" hidden></button><div class="ropts${kind === 'tf' ? ' two' : ''}">${KIND_OPTS(kind).map((c, j) => `<button class="ropt o${j}${kind !== 'tf' && optLong(i) ? ' tx' : ''}" data-c="${c}" disabled>${fracHTML(optText(c, kind, i))}</button>`).join('')}</div>`;
   const img = el.querySelector('img'), bar = el.querySelector('.tbar i'), btns = [...el.querySelectorAll('.ropt')];
   let sent = false; const send = c => { if (sent) return; sent = true; clearInterval(RACE.tick); btns.forEach(b => b.disabled = true); RACE.wait = i; RACE.li = i; DB.set(`sessions/${S.code}/sqa/${S.sid}/${i}`, { c }).catch(() => { RACE.wait = null; el.dataset.k = ''; drawRaceS() }) };
   let pick = null; const ok = el.querySelector('.rok'), box = el.querySelector('.ropts');
-  const setPick = c => { pick = c; btns.forEach(b => b.classList.toggle('pick', b.dataset.c === c)); box.classList.toggle('picking', !!c); ok.hidden = !c; if (c) ok.innerHTML = `✓ تأكيد الإجابة <b>${esc(optText(c, kind, i))}</b>` };
+  const setPick = c => { pick = c; btns.forEach(b => b.classList.toggle('pick', b.dataset.c === c)); box.classList.toggle('picking', !!c); ok.hidden = !c; if (c) ok.innerHTML = `✓ تأكيد الإجابة <b>${fracHTML(optText(c, kind, i))}</b>` };
   btns.forEach(b => b.onclick = () => { if (sent) return; if (pick === b.dataset.c) { ok.hidden = true; return send(pick) } setPick(b.dataset.c); try { KSFX.tap() } catch (e) {} });
   ok.onclick = () => { if (pick && !sent) { ok.hidden = true; send(pick) } };
   raceImg(i).then(src => {
@@ -4158,7 +4162,7 @@ function raceFeedback(v) {
   const el = raceEl('raceS'), d = document.createElement('div');
   d.className = 'fb ' + (v.ok ? 'ok' : v.c ? 'no' : 'late');
   const fbv = RACE.sq && RACE.sq.vis === 'foot'; if (fbv && v.ok) { try { SFX.tone(95, 0, .09, .22, 'sine') } catch (e) {} }
-  d.innerHTML = v.ok ? `${fbv ? '⚽ تمريرة ناجحة!' : RACE.sq && RACE.sq.vis === 'car' ? (v.p > 1 ? '🚀 نيترو!' : '🏎️ صح! تتقدّم') : '✓ صح!'}<small>+${(v.pts || 0).toLocaleString()}${v.s > 1 ? ` · 🔥 ×${v.s}` : ''}</small>` : `${v.c ? (RACE.sq && RACE.sq.vis === 'foot' ? '❌ ضاعت الكرة' : RACE.sq && RACE.sq.vis === 'car' ? '💥 انزلاق!' : '✗ خطأ') : '⏰ انتهى الوقت'}<small>الإجابة الصحيحة: ${esc(optText(v.k, (RACE.sq.kind || [])[RACE.li] || 'mc', RACE.li))}</small>`;
+  d.innerHTML = v.ok ? `${fbv ? '⚽ تمريرة ناجحة!' : RACE.sq && RACE.sq.vis === 'car' ? (v.p > 1 ? '🚀 نيترو!' : '🏎️ صح! تتقدّم') : '✓ صح!'}<small>+${(v.pts || 0).toLocaleString()}${v.s > 1 ? ` · 🔥 ×${v.s}` : ''}</small>` : `${v.c ? (RACE.sq && RACE.sq.vis === 'foot' ? '❌ ضاعت الكرة' : RACE.sq && RACE.sq.vis === 'car' ? '💥 انزلاق!' : '✗ خطأ') : '⏰ انتهى الوقت'}<small>الإجابة الصحيحة: ${fracHTML(optText(v.k, (RACE.sq.kind || [])[RACE.li] || 'mc', RACE.li))}</small>`;
   v.ok ? SFX.chime() : SFX.tone(220, 0, .35, .18, 'sawtooth');
   el.appendChild(d); RACE.fb = true; FX.react(v, el);
   if (fbv && FB.s) { const tm = (RACE.sq.team || {})[S.sid]; v.ok ? FB.s.answer(tm, S.name || '', true) : FB.s.lose() }
@@ -4748,7 +4752,7 @@ function rgQuestion(el, top, i, kind, lim, key, n) {
   const G = GMG[RG.gid], letters = KIND_OPTS(kind);
   el.innerHTML = top + `<div class="tbar"><i></i></div><div class="rg-world g-${RG.gid}${kind !== 'tf' && optLong(i) ? ' txt' : ''}"><div class="gm-bg">${G.bg ? G.bg() : ''}</div><div class="rg-q"><img alt="سؤال ${i + 1}"></div><div class="gm-arena" id="rgArena"><div class="rg-wait">⏳</div></div></div>`;
   const img = el.querySelector('.rg-q img'), bar = el.querySelector('.tbar i'), ar = el.querySelector('#rgArena');
-  const q = { o: letters.map(c => esc(optText(c, kind, i))), a: -1 };
+  const q = { o: letters.map(c => fracHTML(optText(c, kind, i))), a: -1 };
   const s = { gid: RG.gid, G, d: RG.d[RG.gid] || (RG.d[RG.gid] = {}), busy: false, ans: [], i: 0, qs: [q], gain: 0 };
   let sent = false;
   const choose = async k => {
@@ -6098,6 +6102,7 @@ function pwaPill() {
 /* ======================= answers as text (AI questions) ======================= */
 function sqOpt(i) { const o = RACE.sq && RACE.sq.opts && RACE.sq.opts[i]; const a = o && (Array.isArray(o) ? o : Object.values(o)); return a && a.length === 4 && a.every(x => typeof x === 'string' && x) ? a : null }
 const optLong = i => { const o = sqOpt(i); return !!o && o.some(x => x.length > 6) };
+const fracHTML = t => esc(String(t)).replace(/([0-9٠-٩]+)\s*\/\s*([0-9٠-٩]+)/g, '<span class="frc"><b>$1</b><b>$2</b></span>');   // a/b as a stacked fraction
 function optText(c, kind, i) { const o = kind !== 'tf' && sqOpt(i); return o ? o['ABCD'.indexOf(c)] || optLabel(c, kind) : optLabel(c, kind) }
 function cropQ(src) {
   return new Promise(res => { const im = new Image(); im.onload = () => { try { const c = document.createElement('canvas'), h = Math.round(im.height * .545); c.width = im.width; c.height = h; c.getContext('2d').drawImage(im, 0, 0, im.width, h, 0, 0, im.width, h); res(c.toDataURL('image/jpeg', .86)) } catch (e) { res(src) } }; im.onerror = () => res(src); im.src = src });
@@ -8723,7 +8728,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '22a3196118';
+const BUILD = '0d3cb3be43';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
