@@ -274,7 +274,7 @@ body.blurthumbs .sc:has(canvas)::after{content:"مخفية";position:absolute;to
 .navq .ns{position:absolute;bottom:5px;inset-inline-end:5px;background:var(--surface);color:var(--muted);border:1px solid var(--line);border-radius:99px;font-size:11px;font-weight:700;padding:1px 8px}
 .navq .ns.ok{color:var(--ok);border-color:var(--ok)}
 .navq.cur .ns{color:var(--accent);border-color:var(--accent)}
-.dictating{background:#e0242f!important;color:#fff!important;border-color:#e0242f!important;animation:dictP 1s infinite}@keyframes dictP{50%{box-shadow:0 0 0 6px rgba(224,36,47,.25)}}.vpop{position:fixed;z-index:2147483002;background:var(--surface,#fff);color:var(--ink,#15213a);border:1px solid var(--line,#d6deeb);border-radius:14px;padding:8px 12px;box-shadow:0 12px 30px -10px rgba(0,0,0,.35);display:flex;align-items:center;gap:10px;direction:rtl;font:700 13px var(--f-body,inherit)}.vpop input[type=range]{width:150px;accent-color:#6c4ce6;direction:ltr}.vpop button{border:0;background:transparent;border-radius:10px;padding:2px;cursor:pointer;line-height:0}.vpop .ic3{width:32px;height:32px}.vpop .pc{min-width:38px;text-align:center;font-variant-numeric:tabular-nums}#rVol .ic3{width:26px;height:26px}.sc .mkbar{display:none}.grid.bigcols .sc .mkbar{display:flex;position:absolute;top:14px;inset-inline-start:14px;gap:5px;z-index:2;background:rgba(255,255,255,.94);border-radius:12px;padding:4px;box-shadow:0 2px 10px rgba(15,23,42,.18)}.mkbar button{border:0;background:transparent;padding:2px;border-radius:9px;cursor:pointer;line-height:0}.mkbar button.on{box-shadow:0 0 0 2.5px #2f5bd3;background:#eef3ff}.mkbar .ic3{width:34px;height:34px}.sc.placing canvas{cursor:crosshair;outline:3px dashed #2f5bd3;outline-offset:-3px}
+.dictating{background:#e0242f!important;color:#fff!important;border-color:#e0242f!important;animation:dictP 1s infinite}@keyframes dictP{50%{box-shadow:0 0 0 6px rgba(224,36,47,.25)}}.vpop{position:fixed;z-index:2147483002;background:var(--surface,#fff);color:var(--ink,#15213a);border:1px solid var(--line,#d6deeb);border-radius:14px;padding:8px 12px;box-shadow:0 12px 30px -10px rgba(0,0,0,.35);display:flex;align-items:center;gap:10px;direction:rtl;font:700 13px var(--f-body,inherit)}.vpop input[type=range]{width:150px;accent-color:#6c4ce6;direction:ltr}.vpop button{border:0;background:transparent;border-radius:10px;padding:2px;cursor:pointer;line-height:0}.vpop .ic3{width:32px;height:32px}.vpop .pc{min-width:38px;text-align:center;font-variant-numeric:tabular-nums}#rVol .ic3{width:26px;height:26px}.sc .mkbar{display:none}.grid.bigcols .sc .mkbar{display:flex;gap:6px;margin-inline-start:14px;flex:none;margin-inline-end:auto}.grid.bigcols .sc .nm span{flex:0 1 auto}.mkbar button{border:0;background:transparent;padding:2px;border-radius:9px;cursor:pointer;line-height:0}.mkbar button.on{box-shadow:0 0 0 2.5px #2f5bd3;background:#eef3ff}.mkbar .ic3{width:32px;height:32px}.sc.placing canvas{cursor:crosshair;outline:3px dashed #2f5bd3;outline-offset:-3px}
 .sc .rn{border:0;background:transparent;color:var(--muted);width:24px;height:24px;border-radius:6px;display:grid;place-items:center;flex:none}
 .sc .rn:hover{background:var(--accent-soft);color:var(--accent)}
 .sc .rn svg{width:14px;height:14px}
@@ -7211,7 +7211,7 @@ const CM_KINDS = [['ok', 'علامة صح'], ['no', 'علامة خطأ'], ['star
 function cardMarks(s) {
   const bar = document.createElement('div'); bar.className = 'mkbar';
   bar.innerHTML = CM_KINDS.map(([k, n]) => `<button type="button" data-mk="${k}" title="${n}: اختره ثم اضغط مكانه على سبورة الطالب" aria-label="${n}">${ico3(k)}</button>`).join('');
-  s.card.appendChild(bar);
+  const nm = s.card.querySelector('.nm span'); nm ? nm.after(bar) : s.card.appendChild(bar);
 }
 function cmClear() { document.querySelectorAll('.sc.placing').forEach(c => c.classList.remove('placing')); document.querySelectorAll('.mkbar button.on').forEach(b => b.classList.remove('on')); CM.sid = ''; CM.k = '' }
 function cardMarkClick(s, e) {
@@ -8835,7 +8835,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '655a6037a5';
+const BUILD = 'fdf360713e';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();

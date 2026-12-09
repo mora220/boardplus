@@ -16,10 +16,11 @@ CSS = r"""
 .vpop .pc{min-width:38px;text-align:center;font-variant-numeric:tabular-nums}
 #rVol .ic3{width:26px;height:26px}
 .sc .mkbar{display:none}
-.grid.bigcols .sc .mkbar{display:flex;position:absolute;top:14px;inset-inline-start:14px;gap:5px;z-index:2;background:rgba(255,255,255,.94);border-radius:12px;padding:4px;box-shadow:0 2px 10px rgba(15,23,42,.18)}
+.grid.bigcols .sc .mkbar{display:flex;gap:6px;margin-inline-start:14px;flex:none;margin-inline-end:auto}
+.grid.bigcols .sc .nm span{flex:0 1 auto}
 .mkbar button{border:0;background:transparent;padding:2px;border-radius:9px;cursor:pointer;line-height:0}
 .mkbar button.on{box-shadow:0 0 0 2.5px #2f5bd3;background:#eef3ff}
-.mkbar .ic3{width:34px;height:34px}
+.mkbar .ic3{width:32px;height:32px}
 .sc.placing canvas{cursor:crosshair;outline:3px dashed #2f5bd3;outline-offset:-3px}
 """
 
@@ -82,7 +83,7 @@ const CM_KINDS = [['ok', 'علامة صح'], ['no', 'علامة خطأ'], ['star
 function cardMarks(s) {
   const bar = document.createElement('div'); bar.className = 'mkbar';
   bar.innerHTML = CM_KINDS.map(([k, n]) => `<button type="button" data-mk="${k}" title="${n}: اختره ثم اضغط مكانه على سبورة الطالب" aria-label="${n}">${ico3(k)}</button>`).join('');
-  s.card.appendChild(bar);
+  const nm = s.card.querySelector('.nm span'); nm ? nm.after(bar) : s.card.appendChild(bar);
 }
 function cmClear() { document.querySelectorAll('.sc.placing').forEach(c => c.classList.remove('placing')); document.querySelectorAll('.mkbar button.on').forEach(b => b.classList.remove('on')); CM.sid = ''; CM.k = '' }
 function cardMarkClick(s, e) {
