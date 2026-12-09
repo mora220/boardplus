@@ -59,7 +59,7 @@ const VOL = { v: Math.min(1, Math.max(0, parseFloat(ls.get('bp_vol') || '1'))) }
 if (!(VOL.v >= 0)) VOL.v = 1;
 function volHook(a) { try { const d = a.destination, g = a.createGain(); g.connect(d); Object.defineProperty(a, 'destination', { value: g, configurable: true }); a.__mg = g; g.gain.value = window.KMUTE ? 0 : VOL.v } catch (e) {} }
 function volApply() { try { if (AC && AC.__mg) AC.__mg.gain.setTargetAtTime(window.KMUTE ? 0 : VOL.v, AC.currentTime, .05) } catch (e) {} }
-function volIcons() { const m = !!window.KMUTE || !VOL.v, b = document.getElementById('rVol'); if (b) { b.innerHTML = ico3(m ? 'mute' : 'snd'); b.title = 'صوت اللعبة'; } try { kidSnd() } catch (e) {} }
+function volIcons() { const m = !!window.KMUTE || !VOL.v, b = document.getElementById('rVol'); if (b) { b.innerHTML = ico3(m ? 'mute' : 'snd'); b.title = 'صوت اللعبة'; } document.querySelectorAll('.gvol').forEach(x => x.textContent = gvolLbl()); try { kidSnd() } catch (e) {} }
 function volMute(m) { window.KMUTE = m; try { KID.muted = m } catch (e) {} ls.set('bp_mute', m ? '1' : '0'); if (!m) audio(); volApply(); volIcons() }
 function volPop(btn) {
   const old = document.querySelector('.vpop'); if (old) { old.remove(); if (old._b === btn) return }
@@ -75,6 +75,8 @@ function volPop(btn) {
   upd();
   setTimeout(() => { const off = e => { if (!p.contains(e.target) && !btn.contains(e.target)) { p.remove(); removeEventListener('pointerdown', off, true) } }; addEventListener('pointerdown', off, true) });
 }
+const gvolLbl = () => (window.KMUTE || !VOL.v ? '🔇' : '🔊') + ' الصوت';
+addEventListener('click', e => { const b = e.target.closest('.gvol'); if (b) volPop(b) });
 setTimeout(() => { const b = document.getElementById('rVol'); if (b) b.onclick = () => volPop(b); volIcons() });
 
 /* ---------- the four correction marks on each board in the ٢ / ٣ view ---------- */
@@ -133,6 +135,9 @@ def apply(s, rep):
     s = rep(s, "forEach(b => b.onclick = kidMute); kidSnd();", "forEach(b => b.onclick = () => volPop(b)); kidSnd();")
     s = rep(s, '<button class="btn" id="rEnd">إنهاء الكويز</button>',
             '<button class="btn icon" id="rVol" type="button" title="صوت اللعبة" aria-label="صوت اللعبة"></button><button class="btn" id="rEnd">إنهاء الكويز</button>')
+    s = s.replace('innerHTML = `<button class="rbtn" id="fbFull">', 'innerHTML = `<button class="rbtn gvol" type="button" title="صوت اللعبة">${gvolLbl()}</button><button class="rbtn" id="fbFull">')
+    s = rep(s, """${end ? '<button class="rbtn" id="rcClose">إغلاق</button>'""", """<button class="rbtn gvol" type="button" title="صوت اللعبة">${gvolLbl()}</button>${end ? '<button class="rbtn" id="rcClose">إغلاق</button>'""")
+    s = rep(s, """$('#tgAct').innerHTML = end ? '' : '<button class="rbtn red" id="rcEnd">⏹ إنهاء</button><button class="rbtn" id="rcHide">إغلاق مؤقت</button>';""", """$('#tgAct').innerHTML = `<button class="rbtn gvol" type="button" title="صوت اللعبة">${gvolLbl()}</button>` + (end ? '' : '<button class="rbtn red" id="rcEnd">⏹ إنهاء</button><button class="rbtn" id="rcHide">إغلاق مؤقت</button>');""")
     # 3. marks on the big boards
     s = rep(s, "T.st.set(sid, s); setTimeout(() => attSync(), 300);", "T.st.set(sid, s); cardMarks(s); setTimeout(() => attSync(), 300);")
     s = rep(s, "card.onclick = e => { if (e.target.closest('.rm'))", "card.onclick = e => { if (cardMarkClick(s, e)) return; if (e.target.closest('.rm'))")

@@ -4115,7 +4115,7 @@ function drawRaceT() {
   const all = [...T.st.keys()], seen = new Set(tot.map(x => x.sid)); all.forEach(sid => { if (!seen.has(sid)) tot.push({ sid, pts: 0, ok: 0, n: 0, t: 0, go: false }) });
   const fin = tot.filter(x => x.n >= n).length, go = tot.filter(x => x.go).length, end = sq.st === 'end';
   el.innerHTML = `<div class="rtop"><b>🏁 ${esc(sq.title || '')} · كل طالب بسرعته</b><span class="grow"></span>
-      ${end ? '<button class="rbtn" id="rcClose">إغلاق</button>' : '<button class="rbtn red" id="rcEnd">⏹ إنهاء الكويز</button><button class="rbtn" id="rcHide">إغلاق</button>'}</div>
+      <button class="rbtn gvol" type="button" title="صوت اللعبة">${gvolLbl()}</button>${end ? '<button class="rbtn" id="rcClose">إغلاق</button>' : '<button class="rbtn red" id="rcEnd">⏹ إنهاء الكويز</button><button class="rbtn" id="rcHide">إغلاق</button>'}</div>
     ${end ? racePodium(tot, names) : ''}
     <div class="lb rlb5"><div class="rstat"><span>👥 بدأ ${go} من ${tot.length}</span><span>🏁 أنهى ${fin}</span></div>${raceTop5(tot, names)}</div>
     <div class="an an-r">${anHTML(sq, RACE.a)}</div>`;
@@ -4927,7 +4927,7 @@ function drawTugT(el) {
   });
   $('#tgAn').innerHTML = anHTML(sq, RACE.a); { const rv = el.querySelector('.rq-view'); if (rv && rv._upd) rv._upd() }
   $('#tgMid').innerHTML = `<div class="t">🪢 شد الحبل</div><div class="p">${esc(sq.title || '')} · ${sq.n} أسئلة</div>`;
-  $('#tgAct').innerHTML = end ? '' : '<button class="rbtn red" id="rcEnd">⏹ إنهاء</button><button class="rbtn" id="rcHide">إغلاق مؤقت</button>';
+  $('#tgAct').innerHTML = `<button class="rbtn gvol" type="button" title="صوت اللعبة">${gvolLbl()}</button>` + (end ? '' : '<button class="rbtn red" id="rcEnd">⏹ إنهاء</button><button class="rbtn" id="rcHide">إغلاق مؤقت</button>');
   const c = el.querySelector('#rcEnd'); if (c) c.onclick = () => tugFinish(null, false);
   const h = el.querySelector('#rcHide'); if (h) h.onclick = () => { RACE.open = false; el.hidden = true; drawRaceFab() };
   const x = el.querySelector('#rcClose'); if (x) x.onclick = closeRace;
@@ -5503,7 +5503,7 @@ function drawFootT(el) {
   const sc = $('#fbStat'); if (sc) sc.innerHTML = `<span style="color:#ffb3b9">✓ ${st.S.r.ok}</span><span style="color:#a9c6ff">✓ ${st.S.b.ok}</span><span>👥 ${st.S.r.sz} × ${st.S.b.sz}</span>`;
   $('#tgAn').innerHTML = anHTML(sq, RACE.a); { const rv = el.querySelector('.rq-view'); if (rv && rv._upd) rv._upd() }
   const full = el.classList.contains('fbfull');
-  $('#tgAct').innerHTML = `<button class="rbtn" id="fbFull">${full ? '🗗 تصغير' : '⛶ ملء الشاشة'}</button>` + (end ? '<button class="rbtn red" id="fbExit">✕ خروج</button>' : '<button class="rbtn" id="rcHide">إغلاق مؤقت</button><button class="rbtn red" id="rcEnd">⏹ إنهاء المباراة</button>');
+  $('#tgAct').innerHTML = `<button class="rbtn gvol" type="button" title="صوت اللعبة">${gvolLbl()}</button><button class="rbtn" id="fbFull">${full ? '🗗 تصغير' : '⛶ ملء الشاشة'}</button>` + (end ? '<button class="rbtn red" id="fbExit">✕ خروج</button>' : '<button class="rbtn" id="rcHide">إغلاق مؤقت</button><button class="rbtn red" id="rcEnd">⏹ إنهاء المباراة</button>');
   el.querySelector('#fbFull').onclick = () => footFull(el, !el.classList.contains('fbfull'));
   { const x = el.querySelector('#fbExit'); if (x) x.onclick = () => { footFull(el, false); closeRace() } }
   const c = el.querySelector('#rcEnd'); if (c) c.onclick = () => footFinish(false);
@@ -6578,7 +6578,7 @@ function drawCarT(el) {
   const lp = $('#crLap'); if (lp) lp.innerHTML = end ? '🏁 انتهى السباق' : `اللفة ${lap} / ${LP}<small>${st.filter(x => x.fin).length ? `🏁 ${st.filter(x => x.fin).length} وصلوا` : ''}</small>`;
   $('#crAn').innerHTML = anHTML(sq, RACE.a); { const rv = el.querySelector('.rq-view'); if (rv && rv._upd) rv._upd() }
   const full = el.classList.contains('fbfull');
-  $('#crAct').innerHTML = `<button class="rbtn" id="fbFull">${full ? '🗗 تصغير' : '⛶ ملء الشاشة'}</button>` + (end ? '<button class="rbtn red" id="crExit">✕ خروج</button>' : '<button class="rbtn" id="rcHide">إغلاق مؤقت</button><button class="rbtn red" id="rcEnd">⏹ إنهاء السباق</button>');
+  $('#crAct').innerHTML = `<button class="rbtn gvol" type="button" title="صوت اللعبة">${gvolLbl()}</button><button class="rbtn" id="fbFull">${full ? '🗗 تصغير' : '⛶ ملء الشاشة'}</button>` + (end ? '<button class="rbtn red" id="crExit">✕ خروج</button>' : '<button class="rbtn" id="rcHide">إغلاق مؤقت</button><button class="rbtn red" id="rcEnd">⏹ إنهاء السباق</button>');
   el.querySelector('#fbFull').onclick = () => footFull(el, !el.classList.contains('fbfull'));
   { const x = el.querySelector('#crExit'); if (x) x.onclick = () => { footFull(el, false); closeRace() } }
   const c = el.querySelector('#rcEnd'); if (c) c.onclick = () => carFinish(false);
@@ -7187,7 +7187,7 @@ const VOL = { v: Math.min(1, Math.max(0, parseFloat(ls.get('bp_vol') || '1'))) }
 if (!(VOL.v >= 0)) VOL.v = 1;
 function volHook(a) { try { const d = a.destination, g = a.createGain(); g.connect(d); Object.defineProperty(a, 'destination', { value: g, configurable: true }); a.__mg = g; g.gain.value = window.KMUTE ? 0 : VOL.v } catch (e) {} }
 function volApply() { try { if (AC && AC.__mg) AC.__mg.gain.setTargetAtTime(window.KMUTE ? 0 : VOL.v, AC.currentTime, .05) } catch (e) {} }
-function volIcons() { const m = !!window.KMUTE || !VOL.v, b = document.getElementById('rVol'); if (b) { b.innerHTML = ico3(m ? 'mute' : 'snd'); b.title = 'صوت اللعبة'; } try { kidSnd() } catch (e) {} }
+function volIcons() { const m = !!window.KMUTE || !VOL.v, b = document.getElementById('rVol'); if (b) { b.innerHTML = ico3(m ? 'mute' : 'snd'); b.title = 'صوت اللعبة'; } document.querySelectorAll('.gvol').forEach(x => x.textContent = gvolLbl()); try { kidSnd() } catch (e) {} }
 function volMute(m) { window.KMUTE = m; try { KID.muted = m } catch (e) {} ls.set('bp_mute', m ? '1' : '0'); if (!m) audio(); volApply(); volIcons() }
 function volPop(btn) {
   const old = document.querySelector('.vpop'); if (old) { old.remove(); if (old._b === btn) return }
@@ -7203,6 +7203,8 @@ function volPop(btn) {
   upd();
   setTimeout(() => { const off = e => { if (!p.contains(e.target) && !btn.contains(e.target)) { p.remove(); removeEventListener('pointerdown', off, true) } }; addEventListener('pointerdown', off, true) });
 }
+const gvolLbl = () => (window.KMUTE || !VOL.v ? '🔇' : '🔊') + ' الصوت';
+addEventListener('click', e => { const b = e.target.closest('.gvol'); if (b) volPop(b) });
 setTimeout(() => { const b = document.getElementById('rVol'); if (b) b.onclick = () => volPop(b); volIcons() });
 
 /* ---------- the four correction marks on each board in the ٢ / ٣ view ---------- */
@@ -8835,7 +8837,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = 'fdf360713e';
+const BUILD = 'fb7b1e1fe4';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
