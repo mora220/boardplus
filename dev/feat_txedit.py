@@ -16,4 +16,12 @@ def apply(s, rep):
     s = rep(s, "      if (b.dataset.keep != null) { bye();",
             "      if (b.dataset.ed != null) { bye(); return this.editText(g.tid) }\n      if (b.dataset.keep != null) { bye();")
     s = rep(s, "text: 'كتابة نص'", "text: 'كتابة نص (اضغط على أي كتابة لتعديلها)'")
+    s = rep(s, r"ctx.fillText((ar ? '\u2067' : '\u2066') + ln + '\u2069',", r"ctx.fillText((ar ? '\u2067' : '\u2066') + mathLTR(ln) + '\u2069',")
+    s = rep(s, "/* ======================= STUDENT ======================= */", MATH + "\n/* ======================= STUDENT ======================= */")
     return s
+
+
+# a line that mixes Arabic words with math («س = ١٢+٣٠») keeps the math in the order it was written (left to right)
+MATH = r"""const MATH_RUN = /[0-9\u0660-\u0669(][0-9\u0660-\u0669\s+\-\u2212\u00d7\u00f7=*/().,\u066b%<>\u2264\u2265]*[0-9\u0660-\u0669)]/g;
+const mathLTR = ln => /[\u0621-\u064a]/.test(ln) ? ln.replace(MATH_RUN, m => /[+\-\u2212\u00d7\u00f7=*/<>\u2264\u2265%]/.test(m) ? '\u2066\u202d' + m.trim() + '\u202c\u2069' + (/\s$/.test(m) ? ' ' : '') : m).replace(/^/, '') : ln;
+"""

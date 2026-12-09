@@ -2956,7 +2956,7 @@ function drawStroke(ctx, s, k) {
       const z = (s.z || 40) * k; ctx.font = s.f === 'h' ? `700 ${z}px "Aref Ruqaa", "IBM Plex Sans Arabic", serif` : `600 ${z}px "IBM Plex Sans Arabic", "Readex Pro", sans-serif`;
       ctx.textBaseline = 'top'; const lines = String(s.s || '').split('\n');
       const ar = isAr(s.s || ''); ctx.direction = ar ? 'rtl' : 'ltr'; ctx.textAlign = ar ? 'right' : 'left';
-      lines.forEach((ln, i) => ctx.fillText((ar ? '\u2067' : '\u2066') + ln + '\u2069', (ar ? s.x + (s.wd || 0) : s.x) * k, (s.y + 4) * k + i * z * 1.3)); break;
+      lines.forEach((ln, i) => ctx.fillText((ar ? '\u2067' : '\u2066') + mathLTR(ln) + '\u2069', (ar ? s.x + (s.wd || 0) : s.x) * k, (s.y + 4) * k + i * z * 1.3)); break;
     }
     case 'stamp': drawStamp(ctx, s, k); break;
   }
@@ -7146,6 +7146,9 @@ document.addEventListener('click', e => { const b = e.target.closest('#qList [da
 /* ======================= handwriting pen: language ======================= */
 let HW_LANG = 'ar';
 
+const MATH_RUN = /[0-9\u0660-\u0669(][0-9\u0660-\u0669\s+\-\u2212\u00d7\u00f7=*/().,\u066b%<>\u2264\u2265]*[0-9\u0660-\u0669)]/g;
+const mathLTR = ln => /[\u0621-\u064a]/.test(ln) ? ln.replace(MATH_RUN, m => /[+\-\u2212\u00d7\u00f7=*/<>\u2264\u2265%]/.test(m) ? '\u2066\u202d' + m.trim() + '\u202c\u2069' + (/\s$/.test(m) ? ' ' : '') : m).replace(/^/, '') : ln;
+
 /* ======================= STUDENT ======================= */
 const S = { code: null, sid: null, meta: {}, tMap: new Map(), mine: new Map(), marks: new Map(), bg: { type: 'plain', img: null }, unsubs: [], board: null, tool: null, seen: false, ready: false };
 function initStudentUI() {
@@ -8742,7 +8745,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '792357cfe6';
+const BUILD = '9962c5f739';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
