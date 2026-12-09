@@ -6795,7 +6795,7 @@ document.addEventListener('click', e => {
 setInterval(() => {
   let role = ''; try { role = ROLE } catch (e) {}
   const can = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !matchMedia('(pointer:coarse)').matches;
-  const el = srecUI(); const was = el.hidden; el.hidden = !(can && ((role === 't' && ME.admin && !T.watch) || SREC.rec)); if (was && !el.hidden && SREC.place) SREC.place(el);
+  const el = srecUI(); const was = el.hidden; el.hidden = !(can && !/^boardplus\./.test(location.hostname) && ((role === 't' && ME.admin && !T.watch) || SREC.rec)); if (was && !el.hidden && SREC.place) SREC.place(el);
   const fs = document.fullscreenElement || document.body; if (el.parentNode !== fs) fs.appendChild(el);
 }, 700);
 window.addEventListener('beforeunload', e => { if (SREC.rec && SREC.rec.state !== 'inactive') { e.preventDefault(); e.returnValue = '' } });
@@ -8745,7 +8745,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '9962c5f739';
+const BUILD = '70f86ece3e';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
