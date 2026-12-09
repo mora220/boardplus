@@ -530,6 +530,8 @@ import feat_ico3d
 s = feat_ico3d.apply(s, _r1)
 import feat_txedit
 s = feat_txedit.apply(s, _r1)
+import feat_more
+s = feat_more.apply(s, _r1)
 
 # sanity: no leftovers
 for bad in ['__AVATAR__', 'ADMIN_HASH', 'ADMIN_EMAIL', 'emailOf(', 'createUser(', 'AVATAR_SRC', 'quizragab.html', "'teacher/q"]:

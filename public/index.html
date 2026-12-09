@@ -274,6 +274,7 @@ body.blurthumbs .sc:has(canvas)::after{content:"مخفية";position:absolute;to
 .navq .ns{position:absolute;bottom:5px;inset-inline-end:5px;background:var(--surface);color:var(--muted);border:1px solid var(--line);border-radius:99px;font-size:11px;font-weight:700;padding:1px 8px}
 .navq .ns.ok{color:var(--ok);border-color:var(--ok)}
 .navq.cur .ns{color:var(--accent);border-color:var(--accent)}
+.dictating{background:#e0242f!important;color:#fff!important;border-color:#e0242f!important;animation:dictP 1s infinite}@keyframes dictP{50%{box-shadow:0 0 0 6px rgba(224,36,47,.25)}}.vpop{position:fixed;z-index:2147483002;background:var(--surface,#fff);color:var(--ink,#15213a);border:1px solid var(--line,#d6deeb);border-radius:14px;padding:8px 12px;box-shadow:0 12px 30px -10px rgba(0,0,0,.35);display:flex;align-items:center;gap:10px;direction:rtl;font:700 13px var(--f-body,inherit)}.vpop input[type=range]{width:150px;accent-color:#6c4ce6;direction:ltr}.vpop button{border:0;background:transparent;border-radius:10px;padding:2px;cursor:pointer;line-height:0}.vpop .ic3{width:32px;height:32px}.vpop .pc{min-width:38px;text-align:center;font-variant-numeric:tabular-nums}#rVol .ic3{width:26px;height:26px}.sc .mkbar{display:none}.grid.bigcols .sc .mkbar{display:flex;position:absolute;top:14px;inset-inline-start:14px;gap:5px;z-index:2;background:rgba(255,255,255,.94);border-radius:12px;padding:4px;box-shadow:0 2px 10px rgba(15,23,42,.18)}.mkbar button{border:0;background:transparent;padding:2px;border-radius:9px;cursor:pointer;line-height:0}.mkbar button.on{box-shadow:0 0 0 2.5px #2f5bd3;background:#eef3ff}.mkbar .ic3{width:34px;height:34px}.sc.placing canvas{cursor:crosshair;outline:3px dashed #2f5bd3;outline-offset:-3px}
 .sc .rn{border:0;background:transparent;color:var(--muted);width:24px;height:24px;border-radius:6px;display:grid;place-items:center;flex:none}
 .sc .rn:hover{background:var(--accent-soft);color:var(--accent)}
 .sc .rn svg{width:14px;height:14px}
@@ -2597,7 +2598,7 @@ body{font-family:var(--f-body)}
     <button class="btn" id="rPause" title="إيقاف مؤقت والرجوع للسبورة"><svg class="ico"><use href="#i-pause"/></svg><span class="hide-md">إيقاف مؤقت</span></button>
     <button class="btn pri" id="rReveal">إعلان الإجابة</button>
     <button class="btn pri" id="rNext" hidden><span>السؤال التالي</span></button>
-    <button class="btn" id="rEnd">إنهاء الكويز</button>
+    <button class="btn icon" id="rVol" type="button" title="صوت اللعبة" aria-label="صوت اللعبة"></button><button class="btn" id="rEnd">إنهاء الكويز</button>
   </header>
   <div class="qz-body gut">
     <div class="inkbar" id="rInk"><button data-it="pen" title="قلم"><svg class="ico"><use href="#i-pen"/></svg></button><button data-it="cal" title="قلم الخط العربي"><svg class="ico"><use href="#i-cal"/></svg></button><button data-it="er" title="ممسحة"><svg class="ico"><use href="#i-er"/></svg></button><i class="isep"></i><button data-ic="#e0242f" title="أحمر"><span class="sw" style="background:#e0242f"></span></button><button data-ic="#2f5bd3" title="أزرق"><span class="sw" style="background:#2f5bd3"></span></button><button data-ic="#1f9d55" title="أخضر"><span class="sw" style="background:#1f9d55"></span></button><button data-ic="#15213a" title="أسود"><span class="sw" style="background:#15213a"></span></button><i class="isep"></i><span class="iszw"><button data-iszb class="iszb" title="سُمك القلم"><span class="szi"><i></i></span></button><span class="szpop" hidden><button data-iw="0.6" class="isz" title="رفيع"><i style="width:4px;height:4px"></i></button><button data-iw="1" class="isz" title="متوسط"><i style="width:7px;height:7px"></i></button><button data-iw="1.8" class="isz" title="عريض"><i style="width:10px;height:10px"></i></button><button data-iw="3" class="isz" title="عريض جدًا"><i style="width:14px;height:14px"></i></button></span></span><i class="isep"></i><button data-ink="full" class="wide" title="مكان الكتابة: الشاشة كلها (تظهر في مشاركة الشاشة) أو السؤال فقط (يظهر على أجهزة الطلاب)"><span class="fl1">🖥 الشاشة كلها</span><span class="fl0">📱 على السؤال</span></button><i class="isep"></i><button data-ink="undo" title="تراجع"><svg class="ico"><use href="#i-undo"/></svg></button><button data-ink="clear" title="مسح الكتابة"><svg class="ico"><use href="#i-trash"/></svg></button></div>
@@ -2661,7 +2662,7 @@ body{font-family:var(--f-body)}
     <symbol id="i-ell" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="8.5" ry="6.5"/></symbol>
     <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/></symbol>
-    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8.5 21h7"/></symbol>
+    <symbol id="i-dict" viewBox="0 0 24 24"><rect x="14" y="2.5" width="5" height="9" rx="2.5"/><path d="M11.5 9.5a5 5 0 0 0 10 0M16.5 14.5V17M2.5 7h8M2.5 11h7M2.5 15h9M2.5 19h12"/></symbol><symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8.5 21h7"/></symbol>
     <symbol id="i-cam" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/></symbol>
     <symbol id="i-show" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M10 8.5v5l4.5-2.5z"/><path d="M8 21h8M12 17v4"/></symbol>
     <symbol id="p-quiz" viewBox="0 0 256 256"><path d="M96,113.89,107.06,136H84.94ZM232,56V216a8,8,0,0,1-11.58,7.16L192,208.94l-28.42,14.22a8,8,0,0,1-7.16,0L128,208.94,99.58,223.16a8,8,0,0,1-7.16,0L64,208.94,35.58,223.16A8,8,0,0,1,24,216V56A16,16,0,0,1,40,40H216A16,16,0,0,1,232,56ZM135.16,156.42l-32-64a8,8,0,0,0-14.32,0l-32,64a8,8,0,0,0,14.32,7.16L76.94,152h38.12l5.78,11.58a8,8,0,1,0,14.32-7.16ZM208,128a8,8,0,0,0-8-8H184V104a8,8,0,0,0-16,0v16H152a8,8,0,0,0,0,16h16v16a8,8,0,0,0,16,0V136h16A8,8,0,0,0,208,128Z"/></symbol><symbol id="p-lb" viewBox="0 0 256 256"><path d="M232,64H208V48a8,8,0,0,0-8-8H56a8,8,0,0,0-8,8V64H24A16,16,0,0,0,8,80V96a40,40,0,0,0,40,40h3.65A80.13,80.13,0,0,0,120,191.61V216H96a8,8,0,0,0,0,16h64a8,8,0,0,0,0-16H136V191.58c31.94-3.23,58.44-25.64,68.08-55.58H208a40,40,0,0,0,40-40V80A16,16,0,0,0,232,64ZM48,120A24,24,0,0,1,24,96V80H48v32q0,4,.39,8ZM232,96a24,24,0,0,1-24,24h-.5a81.81,81.81,0,0,0,.5-8.9V80h24Z"/></symbol><symbol id="p-timer" viewBox="0 0 256 256"><path d="M128,40a96,96,0,1,0,96,96A96.11,96.11,0,0,0,128,40Zm45.66,61.66-40,40a8,8,0,0,1-11.32-11.32l40-40a8,8,0,0,1,11.32,11.32ZM96,16a8,8,0,0,1,8-8h48a8,8,0,0,1,0,16H104A8,8,0,0,1,96,16Z"/></symbol><symbol id="p-lock" viewBox="0 0 256 256"><path d="M208,80H176V56a48,48,0,0,0-96,0V80H48A16,16,0,0,0,32,96V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V96A16,16,0,0,0,208,80ZM96,56a32,32,0,0,1,64,0V80H96Z"/></symbol><symbol id="p-pick" viewBox="0 0 256 256"><path d="M221.87,83.16A104.1,104.1,0,1,1,195.67,49l22.67-22.68a8,8,0,0,1,11.32,11.32L167.6,99.71h0l-37.71,37.71-23.95,23.95a40,40,0,0,0,62-35.67,8,8,0,1,1,16-.9,56,56,0,0,1-95.5,42.79h0a56,56,0,0,1,73.13-84.43L184.3,60.39a87.88,87.88,0,1,0,23.13,29.67,8,8,0,0,1,14.44-6.9Z"/></symbol><symbol id="p-feel" viewBox="0 0 256 256"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24ZM92,96a12,12,0,1,1-12,12A12,12,0,0,1,92,96Zm82.92,60c-10.29,17.79-27.39,28-46.92,28s-36.63-10.2-46.92-28a8,8,0,1,1,13.84-8c7.47,12.91,19.21,20,33.08,20s25.61-7.1,33.08-20a8,8,0,1,1,13.84,8ZM164,120a12,12,0,1,1,12-12A12,12,0,0,1,164,120Z"/></symbol><symbol id="p-pal" viewBox="0 0 256 256"><path d="M200.77,53.89A103.27,103.27,0,0,0,128,24h-1.07A104,104,0,0,0,24,128c0,43,26.58,79.06,69.36,94.17A32,32,0,0,0,136,192a16,16,0,0,1,16-16h46.21a31.81,31.81,0,0,0,31.2-24.88,104.43,104.43,0,0,0,2.59-24A103.28,103.28,0,0,0,200.77,53.89ZM84,168a12,12,0,1,1,12-12A12,12,0,0,1,84,168Zm0-56a12,12,0,1,1,12-12A12,12,0,0,1,84,112Zm44-24a12,12,0,1,1,12-12A12,12,0,0,1,128,88Zm44,24a12,12,0,1,1,12-12A12,12,0,0,1,172,112Z"/></symbol><symbol id="p-end" viewBox="0 0 256 256"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm32,132a4,4,0,0,1-4,4H100a4,4,0,0,1-4-4V100a4,4,0,0,1,4-4h56a4,4,0,0,1,4,4Z"/></symbol><symbol id="p-new" viewBox="0 0 256 256"><path d="M208,144a15.78,15.78,0,0,1-10.42,14.94L146,178l-19,51.62a15.92,15.92,0,0,1-29.88,0L78,178l-51.62-19a15.92,15.92,0,0,1,0-29.88L78,110l19-51.62a15.92,15.92,0,0,1,29.88,0L146,110l51.62,19A15.78,15.78,0,0,1,208,144ZM152,48h16V64a8,8,0,0,0,16,0V48h16a8,8,0,0,0,0-16H184V16a8,8,0,0,0-16,0V32H152a8,8,0,0,0,0,16Zm88,32h-8V72a8,8,0,0,0-16,0v8h-8a8,8,0,0,0,0,16h8v8a8,8,0,0,0,16,0V96h8a8,8,0,0,0,0-16Z"/></symbol><symbol id="p-admin" viewBox="0 0 256 256"><path d="M237.94,107.21a8,8,0,0,0-3.89-5.4l-29.83-17-.12-33.62a8,8,0,0,0-2.83-6.08,111.91,111.91,0,0,0-36.72-20.67,8,8,0,0,0-6.46.59L128,41.85,97.88,25a8,8,0,0,0-6.47-.6A111.92,111.92,0,0,0,54.73,45.15a8,8,0,0,0-2.83,6.07l-.15,33.65-29.83,17a8,8,0,0,0-3.89,5.4,106.47,106.47,0,0,0,0,41.56,8,8,0,0,0,3.89,5.4l29.83,17,.12,33.63a8,8,0,0,0,2.83,6.08,111.91,111.91,0,0,0,36.72,20.67,8,8,0,0,0,6.46-.59L128,214.15,158.12,231a7.91,7.91,0,0,0,3.9,1,8.09,8.09,0,0,0,2.57-.42,112.1,112.1,0,0,0,36.68-20.73,8,8,0,0,0,2.83-6.07l.15-33.65,29.83-17a8,8,0,0,0,3.89-5.4A106.47,106.47,0,0,0,237.94,107.21ZM128,168a40,40,0,1,1,40-40A40,40,0,0,1,128,168Z"/></symbol><symbol id="p-mic" viewBox="0 0 256 256"><path d="M80,128V64a48,48,0,0,1,96,0v64a48,48,0,0,1-96,0Zm128,0a8,8,0,0,0-16,0,64,64,0,0,1-128,0,8,8,0,0,0-16,0,80.11,80.11,0,0,0,72,79.6V240a8,8,0,0,0,16,0V207.6A80.11,80.11,0,0,0,208,128Z"/></symbol><symbol id="p-pen" viewBox="0 0 256 256"><path d="M227.32,73.37,182.63,28.69a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31l83.67-83.66,3.48,13.9-36.8,36.79a8,8,0,0,0,11.31,11.32l40-40a8,8,0,0,0,2.11-7.6l-6.9-27.61L227.32,96A16,16,0,0,0,227.32,73.37ZM192,108.69,147.32,64l24-24L216,84.69Z"/></symbol><symbol id="p-cal" viewBox="0 0 256 256"><path d="M243.31,81.36,174.63,12.68a16,16,0,0,0-22.63,0L123.56,41.12l-58,21.76A16,16,0,0,0,55.36,75.23L34.59,199.83a4,4,0,0,0,6.77,3.49l57-57a23.85,23.85,0,0,1-2.29-12.08,24,24,0,1,1,13.6,23.4l-57,57a4,4,0,0,0,3.49,6.77l124.61-20.77a16,16,0,0,0,12.35-10.16l21.77-58.07L243.31,104a16,16,0,0,0,0-22.63ZM208,116.68,139.32,48l24-24L232,92.68Z"/></symbol><symbol id="p-smart" viewBox="0 0 256 256"><path d="M111.59,181.47A8,8,0,0,1,104,192H24a8,8,0,0,1-7.59-10.53l40-120a8,8,0,0,1,15.18,0ZM208,76a52,52,0,1,0-52,52A52.06,52.06,0,0,0,208,76Zm16,68H136a8,8,0,0,0-8,8v56a8,8,0,0,0,8,8h88a8,8,0,0,0,8-8V152A8,8,0,0,0,224,144Z"/></symbol><symbol id="p-hw" viewBox="0 0 256 256"><path d="M80.3,120.26A58.29,58.29,0,0,1,81,97.07C83.32,87,87.89,80,92.1,80c2.57,0,2.94.67,3.12,1,.88,1.61,4,10.93-12.63,46.52A28.87,28.87,0,0,1,80.3,120.26ZM232,56V200a16,16,0,0,1-16,16H40a16,16,0,0,1-16-16V56A16,16,0,0,1,40,40H216A16,16,0,0,1,232,56ZM84,160c2-3.59,3.94-7.32,5.9-11.14,10.34-.32,22.21-7.57,35.47-21.68,5,9.69,11.38,15.25,18.87,16.55,8,1.38,16-2.38,23.94-11.2,6,5.53,16.15,11.47,31.8,11.47a8,8,0,0,0,0-16c-17.91,0-24.3-10.88-24.84-11.86a7.83,7.83,0,0,0-6.54-4.51,8,8,0,0,0-7.25,3.6c-6.78,10-11.87,13.16-14.39,12.73-4-.69-9.15-10-11.23-18a8,8,0,0,0-14-3c-8.88,10.94-16.3,17.79-22.13,21.66,15.8-35.65,13.27-48.59,9.6-55.3C107.35,69.84,102.59,64,92.1,64,79.66,64,69.68,75,65.41,93.46a75,75,0,0,0-.83,29.81c1.7,8.9,5.17,15.73,10.16,20.12-3,5.81-6.09,11.43-9,16.61H56a8,8,0,0,0,0,16h.44c-4.26,7.12-7.11,11.59-7.18,11.69a8,8,0,0,0,13.48,8.62c.36-.55,5.47-8.57,12.29-20.31H200a8,8,0,0,0,0-16Z"/></symbol><symbol id="p-hl" viewBox="0 0 256 256"><path d="M253.66,106.34a8,8,0,0,0-11.32,0L192,156.69,107.31,72l50.35-50.34a8,8,0,1,0-11.32-11.32L96,60.69A16,16,0,0,0,93.18,79.5L72,100.69a16,16,0,0,0,0,22.62L76.69,128,18.34,186.34a8,8,0,0,0,3.13,13.25l72,24A7.88,7.88,0,0,0,96,224a8,8,0,0,0,5.66-2.34L136,187.31l4.69,4.69a16,16,0,0,0,22.62,0l21.18-21.18A16,16,0,0,0,203.31,168l50.35-50.34A8,8,0,0,0,253.66,106.34ZM152,180.69,83.31,112,104,91.31,172.69,160Z"/></symbol><symbol id="p-er" viewBox="0 0 256 256"><path d="M225,80.4,183.6,39a24,24,0,0,0-33.94,0L31,157.66a24,24,0,0,0,0,33.94l30.06,30.06A8,8,0,0,0,66.74,224H216a8,8,0,0,0,0-16h-84.7L225,114.34A24,24,0,0,0,225,80.4ZM213.67,103,160,156.69,107.31,104,161,50.34a8,8,0,0,1,11.32,0l41.38,41.38a8,8,0,0,1,0,11.31Z"/></symbol><symbol id="p-lasso" viewBox="0 0 256 256"><path d="M93.43,136.11a17.14,17.14,0,0,0-15.35,6.1c9.31,6.56,22.51,11.33,37.43,13.07C110.41,143.33,101.72,137,93.43,136.11Z"/><path d="M224,48V208a16,16,0,0,1-16,16H127.65a4,4,0,0,1-3.23-6.34c7.5-10.23,11.58-23.24,11.58-37.84,0-2.79-.13-5.46-.35-8.05C176.79,169.33,208,147.47,208,120c0-29.15-35.14-52-80-52S48,90.84,48,120c0,27.31,30.82,49.07,71.58,51.73a77,77,0,0,1,.42,8.09c0,17.62-7.65,31.95-21,39.32A38.77,38.77,0,0,1,79.27,224H48a16,16,0,0,1-16-16V48A16,16,0,0,1,48,32H208A16,16,0,0,1,224,48Zm-32,72c0-19.51-29.31-36-64-36s-64,16.48-64,36a21.29,21.29,0,0,0,3,10.63A33.65,33.65,0,0,1,95.16,120.2c15,1.63,30.84,13.4,37.54,35.68C165.3,154.47,192,138.62,192,120Z"/></symbol><symbol id="p-laser" viewBox="0 0 256 256"><path d="M184,16H72A16,16,0,0,0,56,32V77.33a16.12,16.12,0,0,0,3.2,9.6L80,114.67V224a16,16,0,0,0,16,16h64a16,16,0,0,0,16-16V114.67l20.8-27.74a16.12,16.12,0,0,0,3.2-9.6V32A16,16,0,0,0,184,16ZM136,152a8,8,0,0,1-16,0V120a8,8,0,0,1,16,0ZM72,56V32H184V56Z"/></symbol><symbol id="p-text" viewBox="0 0 256 256"><path d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM184,96a8,8,0,0,1-16,0V88H136v88h12a8,8,0,0,1,0,16H108a8,8,0,0,1,0-16h12V88H88v8a8,8,0,0,1-16,0V80a8,8,0,0,1,8-8h96a8,8,0,0,1,8,8Z"/></symbol><symbol id="p-cut" viewBox="0 0 256 256"><path d="M236.52,187.09l-143-97.87a36,36,0,1,0-14.38,17.27l21.39,21.69L79.15,149.54l0,0a35.91,35.91,0,1,0,14.38,17.27l26.91-18.41L170,198.64a32.26,32.26,0,0,0,22.7,9.37,31.52,31.52,0,0,0,4.11-.27l.28,0,36.27-6.11a8,8,0,0,0,3.19-14.5Zm-162.38-97A20,20,0,1,1,80,76,20,20,0,0,1,74.14,90.13Zm0,104A20,20,0,1,1,80,180,20,20,0,0,1,74.14,194.15Zm61-101.5L169.94,57.4a32.19,32.19,0,0,1,26.84-9.14l.28,0,36,6.07a8.21,8.21,0,0,1,6.09,4.42,8,8,0,0,1-2.67,10.12l-69.93,47.85a4,4,0,0,1-4.51,0l-26.31-18A4,4,0,0,1,135.18,92.65Z"/></symbol><symbol id="p-ok" viewBox="0 0 256 256"><path d="M243.31,90.91l-128.4,128.4a16,16,0,0,1-22.62,0l-71.62-72a16,16,0,0,1,0-22.61l20-20a16,16,0,0,1,22.58,0L104,144.22l96.76-95.57a16,16,0,0,1,22.59,0l19.95,19.54A16,16,0,0,1,243.31,90.91Z"/></symbol><symbol id="p-no" viewBox="0 0 256 256"><path d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM181.66,170.34a8,8,0,0,1-11.32,11.32L128,139.31,85.66,181.66a8,8,0,0,1-11.32-11.32L116.69,128,74.34,85.66A8,8,0,0,1,85.66,74.34L128,116.69l42.34-42.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></symbol><symbol id="p-star" viewBox="0 0 256 256"><path d="M234.29,114.85l-45,38.83L203,211.75a16.4,16.4,0,0,1-24.5,17.82L128,198.49,77.47,229.57A16.4,16.4,0,0,1,53,211.75l13.76-58.07-45-38.83A16.46,16.46,0,0,1,31.08,86l59-4.76,22.76-55.08a16.36,16.36,0,0,1,30.27,0l22.75,55.08,59,4.76a16.46,16.46,0,0,1,9.37,28.86Z"/></symbol><symbol id="p-great" viewBox="0 0 256 256"><path d="M216,96A88,88,0,1,0,72,163.83V240a8,8,0,0,0,11.58,7.16L128,225l44.43,22.21A8.07,8.07,0,0,0,176,248a8,8,0,0,0,8-8V163.83A87.85,87.85,0,0,0,216,96ZM56,96a72,72,0,1,1,72,72A72.08,72.08,0,0,1,56,96Zm16,0a56,56,0,1,1,56,56A56.06,56.06,0,0,1,72,96Z"/></symbol><symbol id="p-q" viewBox="0 0 256 256"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,168a12,12,0,1,1,12-12A12,12,0,0,1,128,192Zm8-48.72V144a8,8,0,0,1-16,0v-8a8,8,0,0,1,8-8c13.23,0,24-9,24-20s-10.77-20-24-20-24,9-24,20v4a8,8,0,0,1-16,0v-4c0-19.85,17.94-36,40-36s40,16.15,40,36C168,125.38,154.24,139.93,136,143.28Z"/></symbol><symbol id="p-hand" viewBox="0 0 256 256"><path d="M216,104v48a88,88,0,0,1-176,0V64a16,16,0,0,1,32,0v56a8,8,0,0,0,16,0V32a16,16,0,0,1,32,0v80a8,8,0,0,0,16,0V48a16,16,0,0,1,32,0v80.67A48.08,48.08,0,0,0,128,176a8,8,0,0,0,16,0,32,32,0,0,1,32-32,8,8,0,0,0,8-8V104a16,16,0,0,1,32,0Z"/></symbol><symbol id="p-snd" viewBox="0 0 256 256"><path d="M160,32.25V223.69a8.29,8.29,0,0,1-3.91,7.18,8,8,0,0,1-9-.56l-65.57-51A4,4,0,0,1,80,176.16V79.84a4,4,0,0,1,1.55-3.15l65.57-51a8,8,0,0,1,10,.16A8.27,8.27,0,0,1,160,32.25ZM60,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H60a4,4,0,0,0,4-4V84A4,4,0,0,0,60,80Zm126.77,20.84a8,8,0,0,0-.72,11.3,24,24,0,0,1,0,31.72,8,8,0,1,0,12,10.58,40,40,0,0,0,0-52.88A8,8,0,0,0,186.74,100.84Zm40.89-26.17a8,8,0,1,0-11.92,10.66,64,64,0,0,1,0,85.34,8,8,0,1,0,11.92,10.66,80,80,0,0,0,0-106.66Z"/></symbol><symbol id="p-mute" viewBox="0 0 256 256"><path d="M213.92,210.62a8,8,0,1,1-11.84,10.76L160,175.09v48.6a8.29,8.29,0,0,1-3.91,7.18,8,8,0,0,1-9-.56l-65.55-51A4,4,0,0,1,80,176.18V87.09L42.08,45.38A8,8,0,1,1,53.92,34.62Zm-27.21-55.46a8,8,0,0,0,11.29-.7,40,40,0,0,0,0-52.88,8,8,0,1,0-12,10.57,24,24,0,0,1,0,31.72A8,8,0,0,0,186.71,155.16Zm40.92-80.49a8,8,0,1,0-11.92,10.66,64,64,0,0,1,0,85.34,8,8,0,1,0,11.92,10.66,80,80,0,0,0,0-106.66ZM153,119.87a4,4,0,0,0,7-2.7V32.25a8.27,8.27,0,0,0-2.88-6.4,8,8,0,0,0-10-.16L103.83,59.33a4,4,0,0,0-.5,5.85ZM60,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H60a4,4,0,0,0,4-4V84A4,4,0,0,0,60,80Z"/></symbol>
@@ -3261,7 +3262,7 @@ function setConn(el, ok) {
 }
 /* ---------- sound effects (generated, no files needed) ---------- */
 let AC = null;
-function audio() { if (window.KMUTE) return null; try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume() } catch (e) {} return AC }
+function audio() { if (window.KMUTE) return null; try { if (!AC) { AC = new (window.AudioContext || window.webkitAudioContext)(); volHook(AC) } if (AC.state === 'suspended') AC.resume() } catch (e) {} return AC }
 ['pointerdown', 'keydown', 'touchstart'].forEach(ev => addEventListener(ev, audio, { passive: true }));
 const SFX = {
   tone(f, t0, dur, vol = .18, type = 'sine') {
@@ -3431,6 +3432,7 @@ function initTeacherUI() {
       { icon: 'move', label: 'تحريك: الصورة والكتابة والنصوص', onClick: () => imgEdit(!IE.on) },
       { icon: 'bg', label: 'خلفية السبورة', onClick: pickBg },
       { icon: 'att', label: 'كشف الحضور والمشاركة', color: '#1f9d55', onClick: openAttendance },
+      { icon: 'dict', label: 'تحدّث: حوّل كلامك لكتابة على السبورة', color: '#16a34a', onClick: () => boardDictate(tBoard, tTool, '#tTools [data-i="dict"]') },
       { icon: 'show', label: 'عرض للطلاب: صورة سؤال، صوت، فيديو، رابط، باوربوينت', color: '#0e9f6e', onClick: openShow },
       { icon: 'full', label: 'ملء الشاشة', onClick: () => toggleFull() },
       { icon: 'trash', label: 'مسح سبورتي', color: 'var(--red)', onClick: () => clearMyBoard(base()) }
@@ -3567,8 +3569,8 @@ function addStudent(sid, info) {
   card.innerHTML = `<canvas width="${TP}" height="${TH}"></canvas><div class="nm"><i class="st"></i><b class="sav"></b><span></span><em class="mk"></em><button class="rn" title="تعديل اسم الطالب" aria-label="تعديل اسم الطالب">${svgI('pen')}</button><button class="rm" title="إخراج الطالب" aria-label="إخراج الطالب">${svgI('x')}</button></div><div class="hb" hidden>${svgI('hand')}</div>`;
   const offS = document.createElement('canvas'), offM = document.createElement('canvas'); offS.width = offM.width = TP; offS.height = offM.height = TH;
   const s = { sid, info, strokes: new Map(), marks: new Map(), card, cv: card.querySelector('canvas'), offS, offM, mkEl: card.querySelector('.mk'), unsubs: [] };
-  T.st.set(sid, s); setTimeout(() => attSync(), 300);
-  card.onclick = e => { if (e.target.closest('.rm')) { kick(sid); return } if (e.target.closest('.rn')) { renameStudent(sid); return } openFocus(sid) };
+  T.st.set(sid, s); cardMarks(s); setTimeout(() => attSync(), 300);
+  card.onclick = e => { if (cardMarkClick(s, e)) return; if (e.target.closest('.rm')) { kick(sid); return } if (e.target.closest('.rn')) { renameStudent(sid); return } openFocus(sid) };
   card.onkeydown = e => { if (e.key === 'Enter') openFocus(sid) };
   const b = `sessions/${T.code}`;
   s.unsubs.push(syncMap(`${b}/sb/${sid}`, s.strokes, () => { queueThumb(sid); if (T.focus === sid) fBoard.mark('s') }));
@@ -7092,7 +7094,7 @@ async function qEdit(id) {
   const bg = document.createElement('div'); bg.className = 'qed-bg';
   bg.innerHTML = `<div class="qed" role="dialog" aria-label="تعديل السؤال"><h3>${isNew ? '✍️ سؤال جديد' : '✏️ تعديل السؤال'}</h3>
     <div class="seg kseg" style="justify-self:start"><button type="button" data-k="mc">اختيار من متعدد</button><button type="button" data-k="tf">صح / خطأ</button></div>
-    <label class="f">نص السؤال</label><div class="rf q" id="qedQ" contenteditable="true" role="textbox" aria-multiline="true" aria-label="نص السؤال"></div><button type="button" class="btn frb" id="qedFr" title="يُدرج كسرًا في المكان الذي تكتب فيه (السؤال أو أحد الخيارات)"><span class="mini">٣<i></i>٤</span>إدراج كسر</button><button type="button" class="btn frb" id="qedHw" title="اكتب بخط يدك في المربع ويتحول لنص في المكان الذي تكتب فيه (السؤال أو أحد الخيارات)">✍️ اكتب بخط اليد</button><div class="hwpad" id="qedPad" hidden></div>
+    <label class="f">نص السؤال</label><div class="rf q" id="qedQ" contenteditable="true" role="textbox" aria-multiline="true" aria-label="نص السؤال"></div><button type="button" class="btn frb" id="qedFr" title="يُدرج كسرًا في المكان الذي تكتب فيه (السؤال أو أحد الخيارات)"><span class="mini">٣<i></i>٤</span>إدراج كسر</button><button type="button" class="btn frb" id="qedHw" title="اكتب بخط يدك في المربع ويتحول لنص في المكان الذي تكتب فيه (السؤال أو أحد الخيارات)">✍️ اكتب بخط اليد</button><button type="button" class="btn frb" id="qedMic" title="تحدّث ويتحول كلامك لنص في المكان الذي تكتب فيه (السؤال أو أحد الخيارات)">${svgI('dict')} تحدّث</button><div class="hwpad" id="qedPad" hidden></div>
     <div id="qedBody"></div><div class="pv"><img alt="معاينة السؤال"></div><div class="err" id="qedErr"></div>
     <div class="act"><button type="button" class="btn pri" id="qedSave">${isNew ? 'إضافة السؤال' : 'حفظ التعديل'}</button>${isNew ? '<button type="button" class="btn" id="qedMore">إضافة وسؤال آخر</button>' : ''}<button type="button" class="btn" id="qedPv">معاينة</button><button type="button" class="btn" id="qedX">إلغاء</button></div></div>`;
   document.body.appendChild(bg); const $q = s => bg.querySelector(s); rfSet($q('#qedQ'), q.text); let lastRf = $q('#qedQ'), lastRange = null, pvT = 0;
@@ -7126,6 +7128,7 @@ async function qEdit(id) {
     const k = e.target.closest('[data-k]'); if (k) { read(); if (k.dataset.k !== kind) { kind = k.dataset.k; ans = '' } paint(); later(); return }
     const a = e.target.closest('[data-a]'); if (a) { ans = a.dataset.a; paint(); later(); return }
     if (e.target.matches('input[name=qedA]')) { read(); ans = e.target.value; paint(); later(); return }
+    if (e.target.closest('#qedMic')) { const f = lastRf && lastRf.isConnected ? lastRf : $q('#qedQ'), rg = lastRange; dictate(e.target.closest('#qedMic'), txt => { rfInsert(f, txt, rg && f.contains(rg.startContainer) ? rg : null); later() }); return }
     if (e.target.closest('#qedHw')) { const pad = $q('#qedPad'); pad.hidden = !pad.hidden; if (!pad.hidden && !pad.dataset.on) { pad.dataset.on = 1; hwPad(pad, txt => { const f = lastRf && lastRf.isConnected ? lastRf : $q('#qedQ'); rfInsert(f, txt, lastRange); later() }) } return }
     if (e.target.closest('#qedFr')) { e.preventDefault(); const sp = rfFrac('', ''), f = lastRf && lastRf.isConnected ? lastRf : $q('#qedQ'); if (lastRange && f.contains(lastRange.startContainer) && !lastRange.startContainer.closest?.('.qfr')) { lastRange.collapse(false); lastRange.insertNode(sp) } else f.appendChild(sp); sp.after(document.createTextNode(' ')); sp.querySelector('input').focus(); later(); return }
     if (e.target.closest('#qedPv')) { const r = await build(); if (r) { const pv = $q('.pv'); pv.hidden = false; pv.firstElementChild.src = r.img } return }
@@ -7149,6 +7152,92 @@ let HW_LANG = 'ar';
 const MATH_RUN = /[0-9\u0660-\u0669(][0-9\u0660-\u0669\s+\-\u2212\u00d7\u00f7=*/().,\u066b%<>\u2264\u2265]*[0-9\u0660-\u0669)]/g;
 const mathLTR = ln => /[\u0621-\u064a]/.test(ln) ? ln.replace(MATH_RUN, m => /[+\-\u2212\u00d7\u00f7=*/<>\u2264\u2265%]/.test(m) ? '\u2066\u202d' + m.trim() + '\u202c\u2069' + (/\s$/.test(m) ? ' ' : '') : m).replace(/^/, '') : ln;
 
+
+/* ---------- speech to text («تحدّث») ---------- */
+const DICT = { r: null };
+const dictFix = t => {
+  const N = '([0-9٠-٩]+)';
+  [[/\s*(?:زائد|plus)\s*/g, ' + '], [/\s*(?:ناقص|minus)\s*/g, ' − '], [/\s*(?:يساوي|تساوي|equals)\s*/g, ' = '], [/\s*(?:مقسوما? على|قسمة)\s*/g, ' ÷ '], [/\s*(?:ضرب|في|times|x)\s*/g, ' × ']]
+    .forEach(([w, o]) => { t = t.replace(new RegExp(N + '(' + w.source + ')' + N, 'g'), (m, a, _, b) => a + o + b) });
+  return arDigits(t.replace(/\s+/g, ' ').trim());
+};
+function dictate(btn, onText) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return toast('تحويل الصوت لنص يحتاج متصفح Chrome أو Safari حديث');
+  if (DICT.r) { try { DICT.r.stop() } catch (e) {} return }
+  const r = new SR(); r.lang = EN ? 'en-US' : 'ar-SA'; r.interimResults = false; r.continuous = true; r.maxAlternatives = 1;
+  let fin = '';
+  r.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) fin += ' ' + e.results[i][0].transcript };
+  r.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('اسمح للموقع باستخدام المايك من إعدادات المتصفح'); else if (e.error === 'no-speech') toast('ما سمعتش كلام، جرّب تاني'); else if (e.error !== 'aborted') toast('تعذّر تحويل الصوت لنص، تأكد من الإنترنت') };
+  r.onend = () => { DICT.r = null; btn && btn.classList.remove('dictating'); const t = fin.trim(); if (t) onText(dictFix(t)) };
+  try { r.start(); DICT.r = r; btn && btn.classList.add('dictating'); toast('🎙️ اتكلم… ولما تخلص اضغط الزر تاني') } catch (e) { toast('تعذّر تشغيل المايك') }
+}
+function boardDictate(bd, tb, btnSel) {
+  const btn = document.querySelector(btnSel);
+  dictate(btn, txt => {
+    let y = 60; bd.map.forEach(v => { if (!v || v.f) return; if (v.t === 'text') y = Math.max(y, v.y + String(v.s || '').split('\n').length * (v.z || 40) * 1.3); else if (v.p) for (let i = 1; i < v.p.length; i += 2) y = Math.max(y, v.p[i]) });
+    const st = tb.get ? tb.get() : {}, z = st.z || 44; y = Math.min(H - z * 1.6, y + 30);
+    bd.openText(W * .06, y, { c: st.c || '#15213a', z });
+    const ta = bd.txt; if (ta) { ta.value = txt; ta.dispatchEvent(new Event('input')); toast('راجع الكلام واضغط Enter للتثبيت') }
+  });
+}
+
+/* ---------- game sound: one master level ---------- */
+const VOL = { v: Math.min(1, Math.max(0, parseFloat(ls.get('bp_vol') || '1'))) };
+if (!(VOL.v >= 0)) VOL.v = 1;
+function volHook(a) { try { const d = a.destination, g = a.createGain(); g.connect(d); Object.defineProperty(a, 'destination', { value: g, configurable: true }); a.__mg = g; g.gain.value = window.KMUTE ? 0 : VOL.v } catch (e) {} }
+function volApply() { try { if (AC && AC.__mg) AC.__mg.gain.setTargetAtTime(window.KMUTE ? 0 : VOL.v, AC.currentTime, .05) } catch (e) {} }
+function volIcons() { const m = !!window.KMUTE || !VOL.v, b = document.getElementById('rVol'); if (b) { b.innerHTML = ico3(m ? 'mute' : 'snd'); b.title = 'صوت اللعبة'; } try { kidSnd() } catch (e) {} }
+function volMute(m) { window.KMUTE = m; try { KID.muted = m } catch (e) {} ls.set('bp_mute', m ? '1' : '0'); if (!m) audio(); volApply(); volIcons() }
+function volPop(btn) {
+  const old = document.querySelector('.vpop'); if (old) { old.remove(); if (old._b === btn) return }
+  const p = document.createElement('div'); p.className = 'vpop'; p._b = btn;
+  p.innerHTML = '<button type="button" class="vm"></button><input type="range" min="0" max="100" step="5" aria-label="مستوى الصوت"><span class="pc"></span>';
+  (document.fullscreenElement || document.body).appendChild(p);
+  const r = btn.getBoundingClientRect(), pw = p.offsetWidth, ph = p.offsetHeight;
+  p.style.top = (r.bottom + 8 + ph > innerHeight ? r.top - ph - 8 : r.bottom + 8) + 'px'; p.style.left = Math.max(8, Math.min(innerWidth - pw - 8, r.left + r.width / 2 - pw / 2)) + 'px';
+  const rg = p.querySelector('input'), pc = p.querySelector('.pc'), vm = p.querySelector('.vm');
+  const upd = () => { const m = !!window.KMUTE, n = m ? 0 : Math.round(VOL.v * 100); rg.value = n; pc.textContent = n + '٪'; vm.innerHTML = ico3(m || !VOL.v ? 'mute' : 'snd'); vm.title = m ? 'تشغيل الصوت' : 'كتم الصوت' };
+  rg.oninput = () => { const v = rg.value / 100; if (v > 0) { VOL.v = v; ls.set('bp_vol', String(v)); if (window.KMUTE) volMute(false) } else volMute(true); volApply(); volIcons(); upd() };
+  vm.onclick = () => { if (window.KMUTE || !VOL.v) { if (!VOL.v) { VOL.v = .6; ls.set('bp_vol', '0.6') } volMute(false) } else volMute(true); upd() };
+  upd();
+  setTimeout(() => { const off = e => { if (!p.contains(e.target) && !btn.contains(e.target)) { p.remove(); removeEventListener('pointerdown', off, true) } }; addEventListener('pointerdown', off, true) });
+}
+setTimeout(() => { const b = document.getElementById('rVol'); if (b) b.onclick = () => volPop(b); volIcons() });
+
+/* ---------- the four correction marks on each board in the ٢ / ٣ view ---------- */
+const CM = { sid: '', k: '' };
+const CM_KINDS = [['ok', 'علامة صح'], ['no', 'علامة خطأ'], ['star', 'نجمة'], ['great', 'ختم ممتاز']];
+function cardMarks(s) {
+  const bar = document.createElement('div'); bar.className = 'mkbar';
+  bar.innerHTML = CM_KINDS.map(([k, n]) => `<button type="button" data-mk="${k}" title="${n}: اختره ثم اضغط مكانه على سبورة الطالب" aria-label="${n}">${ico3(k)}</button>`).join('');
+  s.card.appendChild(bar);
+}
+function cmClear() { document.querySelectorAll('.sc.placing').forEach(c => c.classList.remove('placing')); document.querySelectorAll('.mkbar button.on').forEach(b => b.classList.remove('on')); CM.sid = ''; CM.k = '' }
+function cardMarkClick(s, e) {
+  if (!$('#sGrid').classList.contains('bigcols')) return false;
+  const b = e.target.closest('.mkbar button');
+  if (b) { const same = CM.sid === s.sid && CM.k === b.dataset.mk; cmClear(); if (!same) { CM.sid = s.sid; CM.k = b.dataset.mk; b.classList.add('on'); s.card.classList.add('placing') } return true }
+  if (e.target.closest('.mkbar')) return true;
+  if (CM.sid === s.sid && e.target === s.cv) {
+    const r = s.cv.getBoundingClientRect(), x = Math.round((e.clientX - r.left) / r.width * W), y = Math.round((e.clientY - r.top) / r.height * H);
+    cardStamp(s, CM.k, x, y); cmClear(); return true;
+  }
+  if (CM.sid) { cmClear(); return e.target === s.cv }
+  return false;
+}
+function cardStamp(s, k, x, y) {
+  const b = `sessions/${T.code}`, id = uid();
+  DB.set(`${b}/mk/${s.sid}/${id}`, { t: 'stamp', k, x, y, z: 80 });
+  if (k === 'no') return;
+  DB.set(`${b}/pts/${s.sid}/${id}`, STAMP_PTS); try { SFX.chime() } catch (e) {}
+  const txt = praiseText(s.info && s.info.name), z = 54, m = document.createElement('canvas').getContext('2d'); m.font = `700 ${z}px "Aref Ruqaa", serif`;
+  const w = Math.ceil(m.measureText(txt).width) + 10, gap = k === 'great' ? 90 : 55;
+  let tx = x - gap - w; if (tx < 20) tx = Math.min(W - w - 20, x + gap);
+  const ty = Math.max(10, Math.min(H - 80, y - z * .7));
+  DB.set(`${b}/mk/${s.sid}/${uid()}`, { t: 'text', f: 'h', x: tx, y: ty, s: txt, c: '#e0242f', z, wd: w, of: id });
+}
+
 /* ======================= STUDENT ======================= */
 const S = { code: null, sid: null, meta: {}, tMap: new Map(), mine: new Map(), marks: new Map(), bg: { type: 'plain', img: null }, unsubs: [], board: null, tool: null, seen: false, ready: false };
 function initStudentUI() {
@@ -7158,6 +7247,7 @@ function initStudentUI() {
     colors: ['#15213a', '#2f5bd3', '#1f9d55', '#7b3fc4', '#e07b16'],
     lead: [{ icon: 'undo', label: 'تراجع (Ctrl+Z)', onClick: () => S.board.undo() }, { icon: 'redo', label: 'إعادة (Ctrl+Y)', onClick: () => S.board.redo() }],
     extras: [
+      { icon: 'dict', label: 'تحدّث: حوّل كلامك لكتابة على سبورتك', color: '#16a34a', onClick: () => boardDictate(S.board, S.tool, '#sTools [data-i="dict"]') },
       { icon: 'mic', label: 'تسجيل صوت', color: '#2f5bd3', onClick: () => recordMedia('a') },
       { icon: 'cam', label: 'تسجيل فيديو', color: '#7b3fc4', onClick: () => recordMedia('v') },
       { icon: 'trash', label: 'مسح حلي', color: 'var(--red)', onClick: async () => { if (await ask('مسح حلك؟', 'سيُمسح كل ما كتبته على سبورتك. تصحيح المعلم يبقى.', 'مسح')) { DB.remove(`sessions/${S.code}/sb/${S.sid}`); DB.remove(`sessions/${S.code}/media/${S.sid}`); S.board.clearHist() } } }
@@ -8662,7 +8752,7 @@ function kjClose() { const k = $('#kjoin'); if (!k || k.hidden) return; k.hidden
   $('#toStudent').onclick = () => { $('#adminCard').hidden = true; $('#kidTeaser').hidden = false };
   $('#kjBack').onclick = () => { kjClose(); KSFX.tap(); if (/^#j-/.test(location.hash)) history.replaceState(null, '', location.href.split('#')[0]) };
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#kjoin').hidden && !document.querySelector('.veil')) $('#kjBack').click() });
-  document.querySelectorAll('.ksnd:not(.kmic)').forEach(b => b.onclick = kidMute); kidSnd();
+  document.querySelectorAll('.ksnd:not(.kmic)').forEach(b => b.onclick = () => volPop(b)); kidSnd();
   // six code boxes over the real input
   const inp = $('#jCode'), wrap = document.createElement('div'); wrap.className = 'kj-code';
   inp.before(wrap); wrap.appendChild(inp); wrap.insertAdjacentHTML('afterbegin', '<div class="kj-dig" id="kjDig" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>');
@@ -8745,7 +8835,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '70f86ece3e';
+const BUILD = '655a6037a5';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
