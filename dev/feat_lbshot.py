@@ -9,7 +9,7 @@ CSS = r"""
 #lbView .podium.lbp::after{content:"";position:absolute;left:6%;right:6%;bottom:-30px;height:60px;z-index:-1;pointer-events:none;border-radius:50%;background:radial-gradient(closest-side,rgba(60,40,150,.30),transparent)}
 #lbView .lbp .blk .face b{display:grid;place-items:center;width:1.22em;height:1.22em;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.6),rgba(255,255,255,.12) 62%);box-shadow:inset 0 0 0 4px rgba(255,255,255,.6),0 6px 14px rgba(0,0,0,.18)}
 #lbView .lbp .p1 .avs .av{box-shadow:0 0 0 6px rgba(255,214,90,.38),0 0 42px 10px rgba(255,196,50,.55)}
-#lbImg{order:1;display:block;width:min(1000px,100%);height:auto;margin:12px auto 0;border-radius:18px;box-shadow:0 18px 40px -18px rgba(30,20,90,.55)}
+#lbImg{order:1;display:block;max-width:min(1500px,100%);max-height:calc(100dvh - 150px);width:auto;height:auto;object-fit:contain;margin:12px auto 0;border-radius:18px;box-shadow:0 18px 40px -18px rgba(30,20,90,.55)}
 """
 
 JS = r"""
@@ -92,7 +92,7 @@ def apply(s, rep):
     return s
 
 # students see the same picture as the teacher's snapshot (portrait on phones), with their own row outlined
-STU = r"""  if (ROLE === 's') {
+STU = r"""  {
     let im = $('#lbImg'); if (!im) { im = document.createElement('img'); im.id = 'lbImg'; im.alt = EN ? 'Leaderboard' : 'لوحة الصدارة'; $('#lbPod').before(im) }
     const cv = lbShotCanvas(list, me, innerWidth < 760 || innerWidth < innerHeight); im.hidden = !cv; $('#lbPod').hidden = $('#lbList').hidden = $('#lbInfo').hidden = !!cv; if (cv) im.src = cv.toDataURL('image/png');
   }
