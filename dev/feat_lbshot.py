@@ -17,7 +17,7 @@ JS = r"""
 /* ---------- leaderboard picture → clipboard ---------- */
 function lbShotCanvas(list, me, por) {
   list = list || computeLB(); const dl = denseRank(list.filter(r => r.t > 0)); if (!dl.length) return null;
-  const rest = dl.filter(r => r.pl > 3 && r.pl <= 8).slice(0, 10);
+  const rest = []; dl.filter(r => r.pl > 3 && r.pl <= 8).forEach(m => { const g = rest.find(x => x.pl === m.pl); if (g) { g.ms.push(m); g.n += '، ' + m.n; if (m.sid === me) g.sid = me } else rest.push({ pl: m.pl, t: m.t, n: m.n, sid: m.sid, ms: [m] }) });
   const Wd = por ? 1080 : 1600, floor = por ? 860 : (rest.length ? 740 : 900), Ht = por ? (rest.length ? floor + 70 + rest.length * 84 + 50 : floor + 110) : (rest.length ? floor + 64 + Math.ceil(rest.length / 5) * 88 + 64 : 1000), c = document.createElement('canvas'); c.width = Wd; c.height = Ht; const x = c.getContext('2d');
   const FF = getComputedStyle($('#lbView .qz-t') || document.body).fontFamily || 'sans-serif', F = (w, s) => `${w} ${s}px ${FF}`;
   x.direction = 'rtl';
@@ -59,7 +59,7 @@ function lbShotCanvas(list, me, por) {
       x.fillStyle = m.sid === me ? 'rgba(255,214,90,.22)' : 'rgba(255,255,255,.12)'; x.beginPath(); x.roundRect(rx, ry, cw, chh, 18); x.fill(); if (m.sid === me) { x.strokeStyle = '#ffd65a'; x.lineWidth = 4; x.stroke() }
       x.textBaseline = 'middle'; x.fillStyle = 'rgba(255,255,255,.22)'; x.beginPath(); x.arc(rx + cw - 36, mid, 22, 0, Math.PI * 2); x.fill();
       x.fillStyle = '#fff'; x.font = F(800, 24); x.textAlign = 'center'; x.fillText(String(m.pl), rx + cw - 36, mid + 1);
-      x.textAlign = 'right'; fit(m.n, cw - 140, 700, 26); x.fillText(m.n, rx + cw - 68, mid + 1);
+      x.textAlign = 'right'; if (m.ms && m.ms.length > 1) { const h = Math.ceil(m.ms.length / 2), L = [m.ms.slice(0, h), m.ms.slice(h)].map(g => g.map(y => y.n).join('، ')); let fs = 21; L.forEach(l => { fs = Math.min(fs, fit(l, cw - 140, 700, 21)) }); x.font = F(700, fs); x.fillText(L[0], rx + cw - 68, mid - fs * .6); x.fillText(L[1], rx + cw - 68, mid + fs * .7) } else { fit(m.n, cw - 140, 700, 26); x.fillText(m.n, rx + cw - 68, mid + 1) }
       x.textAlign = 'left'; x.font = F(700, 22); x.fillStyle = '#ffd65a'; x.fillText(`⭐ ${m.t}`, rx + 16, mid + 1); x.textBaseline = 'alphabetic';
     });
   } else if (rest.length) {
@@ -73,7 +73,7 @@ function lbShotCanvas(list, me, por) {
       x.textAlign = 'left'; x.font = F(700, 22); x.fillStyle = '#ffd65a'; x.fillText(`⭐ ${m.t}`, lx + 20, mid + 1);
       x.textBaseline = 'alphabetic'; ly += rh;
     });
-    const more = dl.length - dl.filter(r => r.pl <= 3).length - rest.length; if (more > 0) { x.textAlign = 'center'; x.fillStyle = 'rgba(255,255,255,.6)'; x.font = F(600, 20); x.fillText(`+${more} طالب`, lx + lw / 2, Math.min(floor + 24, ly + 18)) }
+    const more = dl.length - dl.filter(r => r.pl <= 3).length - rest.reduce((n, g) => n + g.ms.length, 0); if (more > 0) { x.textAlign = 'center'; x.fillStyle = 'rgba(255,255,255,.6)'; x.font = F(600, 20); x.fillText(`+${more} طالب`, lx + lw / 2, Math.min(floor + 24, ly + 18)) }
   }
   x.textAlign = 'center'; x.fillStyle = 'rgba(255,255,255,.5)'; x.font = F(700, 20); x.fillText('BoardPlus', Wd / 2, Ht - 34);
   return c;
