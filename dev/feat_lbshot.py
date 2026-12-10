@@ -9,18 +9,19 @@ CSS = r"""
 #lbView .podium.lbp::after{content:"";position:absolute;left:6%;right:6%;bottom:-30px;height:60px;z-index:-1;pointer-events:none;border-radius:50%;background:radial-gradient(closest-side,rgba(60,40,150,.30),transparent)}
 #lbView .lbp .blk .face b{display:grid;place-items:center;width:1.22em;height:1.22em;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.6),rgba(255,255,255,.12) 62%);box-shadow:inset 0 0 0 4px rgba(255,255,255,.6),0 6px 14px rgba(0,0,0,.18)}
 #lbView .lbp .p1 .avs .av{box-shadow:0 0 0 6px rgba(255,214,90,.38),0 0 42px 10px rgba(255,196,50,.55)}
-#lbShot .ic3{width:24px;height:24px}
+#lbImg{order:1;display:block;width:min(1000px,100%);height:auto;margin:12px auto 0;border-radius:18px;box-shadow:0 18px 40px -18px rgba(30,20,90,.55)}
 """
 
 JS = r"""
 /* ---------- leaderboard picture → clipboard ---------- */
-function lbShotCanvas() {
-  const list = computeLB(), dl = denseRank(list.filter(r => r.t > 0)); if (!dl.length) return null;
-  const Wd = 1600, Ht = 1000, c = document.createElement('canvas'); c.width = Wd; c.height = Ht; const x = c.getContext('2d');
+function lbShotCanvas(list, me, por) {
+  list = list || computeLB(); const dl = denseRank(list.filter(r => r.t > 0)); if (!dl.length) return null;
+  const rest = dl.filter(r => r.pl > 3 && r.pl <= 8).slice(0, 10);
+  const Wd = por ? 1080 : 1600, floor = por ? 860 : 900, Ht = por ? (rest.length ? floor + 70 + rest.length * 84 + 50 : floor + 110) : 1000, c = document.createElement('canvas'); c.width = Wd; c.height = Ht; const x = c.getContext('2d');
   const FF = getComputedStyle($('#lbView .qz-t') || document.body).fontFamily || 'sans-serif', F = (w, s) => `${w} ${s}px ${FF}`;
   x.direction = 'rtl';
   let g = x.createLinearGradient(0, 0, 0, Ht); g.addColorStop(0, '#16123f'); g.addColorStop(1, '#3a2a8c'); x.fillStyle = g; x.fillRect(0, 0, Wd, Ht);
-  const rest = dl.filter(r => r.pl > 3).slice(0, 9), cx = rest.length ? 1040 : Wd / 2;
+  const cx = por || !rest.length ? Wd / 2 : 1040;
   [[cx, 'rgba(255,206,72,.32)', 300], [cx - 290, 'rgba(150,170,255,.24)', 230], [cx + 290, 'rgba(255,160,110,.24)', 230]].forEach(([sx, col, w]) => {
     x.save(); x.beginPath(); x.moveTo(sx - 40, 0); x.lineTo(sx + 40, 0); x.lineTo(sx + w, 900); x.lineTo(sx - w, 900); x.closePath();
     const lg = x.createLinearGradient(0, 0, 0, 900); lg.addColorStop(0, col); lg.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = lg; x.fill(); x.restore() });
@@ -30,7 +31,7 @@ function lbShotCanvas() {
   x.textAlign = 'center'; x.fillStyle = '#fff'; x.font = F(800, 66); x.fillText('🏆 لوحة الصدارة', Wd / 2, 98);
   x.font = F(600, 26); x.fillStyle = 'rgba(255,255,255,.75)'; x.fillText(lbInfoText().replace(/<[^>]+>/g, '').replace(/&amp;/g, '&'), Wd / 2, 146);
   const ST = { 1: { h: 300, f: ['#ffe07a', '#f5b81c', '#b97d05'], t: '#fff1b8', ring: '#ffc83d' }, 2: { h: 215, f: ['#f4f7fb', '#c9d3e0', '#8f9db2'], t: '#ffffff', ring: '#c9d3e0' }, 3: { h: 160, f: ['#f6c08e', '#d98a45', '#9c561c'], t: '#ffdcb9', ring: '#f0a868' } };
-  const floor = 900, bw = 250, gap = 24, pos = { 2: cx + bw + gap, 1: cx, 3: cx - bw - gap };
+  const bw = 250, gap = 24, pos = { 2: cx + bw + gap, 1: cx, 3: cx - bw - gap };
   x.save(); x.fillStyle = 'rgba(0,0,0,.28)'; x.beginPath(); x.ellipse(cx, floor + 6, bw * 1.9, 34, 0, 0, Math.PI * 2); x.fill(); x.restore();
   const ava = (ax, ay, r, n, ring) => { x.save(); x.beginPath(); x.arc(ax, ay, r, 0, Math.PI * 2); x.fillStyle = '#fff'; x.fill(); x.lineWidth = r * .16; x.strokeStyle = ring; x.stroke(); x.fillStyle = ring; x.font = F(800, r * 1.05); x.textBaseline = 'middle'; x.fillText((String(n || '؟').trim()[0]) || '؟', ax, ay + r * .06); x.restore() };
   const fit = (t, max, w, s) => { x.font = F(w, s); while (x.measureText(t).width > max && s > 14) { s -= 2; x.font = F(w, s) } return s };
@@ -51,9 +52,9 @@ function lbShotCanvas() {
     x.fillStyle = 'rgba(255,255,255,.95)'; x.beginPath(); x.roundRect(bx - pw / 2, top - dp - 40, pw, 36, 18); x.fill(); x.fillStyle = '#2a1f6b'; x.fillText(pt, bx, top - dp - 13);
   });
   if (rest.length) {
-    const lx = 70, lw = 460; let ly = 215; const rh = Math.min(70, (floor - ly) / rest.length);
+    const lx = por ? 90 : 70, lw = por ? 900 : 460; let ly = por ? floor + 60 : 215; const rh = por ? 84 : Math.min(70, (floor - ly) / rest.length);
     rest.forEach(m => {
-      x.fillStyle = 'rgba(255,255,255,.1)'; x.beginPath(); x.roundRect(lx, ly, lw, rh - 10, 16); x.fill();
+      x.fillStyle = m.sid === me ? 'rgba(255,214,90,.22)' : 'rgba(255,255,255,.1)'; x.beginPath(); x.roundRect(lx, ly, lw, rh - 10, 16); x.fill(); if (m.sid === me) { x.strokeStyle = '#ffd65a'; x.lineWidth = 4; x.stroke() }
       const mid = ly + (rh - 10) / 2; x.textBaseline = 'middle';
       x.fillStyle = 'rgba(255,255,255,.2)'; x.beginPath(); x.arc(lx + lw - 34, mid, 20, 0, Math.PI * 2); x.fill();
       x.fillStyle = '#fff'; x.font = F(800, 22); x.textAlign = 'center'; x.fillText(String(m.pl), lx + lw - 34, mid + 1);
@@ -86,5 +87,13 @@ def apply(s, rep):
     s = rep(s, '<button class="btn danger" id="lbReset">',
             '<button class="btn" id="lbShot" type="button" title="لقطة للوحة الصدارة تُنسخ للصقها بـ Ctrl+V">📸 لقطة</button><button class="btn danger" id="lbReset">')
     s = rep(s, "  $('#lbReset').hidden = $('#lbShow').hidden = true;", "  $('#lbReset').hidden = $('#lbShow').hidden = $('#lbShot').hidden = true;")
+    s = rep(s, "function renderLB(list, me) {\n", "function renderLB(list, me) {\n" + STU)
     s = rep(s, "/* ---- student: quiz ---- */", JS + "\n/* ---- student: quiz ---- */")
     return s
+
+# students see the same picture as the teacher's snapshot (portrait on phones), with their own row outlined
+STU = r"""  if (ROLE === 's') {
+    let im = $('#lbImg'); if (!im) { im = document.createElement('img'); im.id = 'lbImg'; im.alt = EN ? 'Leaderboard' : 'لوحة الصدارة'; $('#lbPod').before(im) }
+    const cv = lbShotCanvas(list, me, innerWidth < 760 || innerWidth < innerHeight); im.hidden = !cv; $('#lbPod').hidden = $('#lbList').hidden = $('#lbInfo').hidden = !!cv; if (cv) im.src = cv.toDataURL('image/png');
+  }
+"""
