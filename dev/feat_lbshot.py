@@ -9,6 +9,7 @@ CSS = r"""
 #lbView .podium.lbp::after{content:"";position:absolute;left:6%;right:6%;bottom:-30px;height:60px;z-index:-1;pointer-events:none;border-radius:50%;background:radial-gradient(closest-side,rgba(60,40,150,.30),transparent)}
 #lbView .lbp .blk .face b{display:grid;place-items:center;width:1.22em;height:1.22em;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.6),rgba(255,255,255,.12) 62%);box-shadow:inset 0 0 0 4px rgba(255,255,255,.6),0 6px 14px rgba(0,0,0,.18)}
 #lbView .lbp .p1 .avs .av{box-shadow:0 0 0 6px rgba(255,214,90,.38),0 0 42px 10px rgba(255,196,50,.55)}
+#lbView:fullscreen{background:linear-gradient(#16123f,#3a2a8c);overflow:auto}#lbView:fullscreen #lbImg{max-height:calc(100vh - 86px);max-width:100%;border-radius:0;box-shadow:none}#lbView:fullscreen .myrank{order:2}
 #lbImg{order:1;display:block;max-width:min(1500px,100%);max-height:calc(100dvh - 150px);width:auto;height:auto;object-fit:contain;margin:12px auto 0;border-radius:18px;box-shadow:0 18px 40px -18px rgba(30,20,90,.55)}
 """
 
@@ -17,14 +18,14 @@ JS = r"""
 function lbShotCanvas(list, me, por) {
   list = list || computeLB(); const dl = denseRank(list.filter(r => r.t > 0)); if (!dl.length) return null;
   const rest = dl.filter(r => r.pl > 3 && r.pl <= 8).slice(0, 10);
-  const Wd = por ? 1080 : 1600, floor = por ? 860 : 900, Ht = por ? (rest.length ? floor + 70 + rest.length * 84 + 50 : floor + 110) : 1000, c = document.createElement('canvas'); c.width = Wd; c.height = Ht; const x = c.getContext('2d');
+  const Wd = por ? 1080 : 1600, floor = por ? 860 : (rest.length ? 740 : 900), Ht = por ? (rest.length ? floor + 70 + rest.length * 84 + 50 : floor + 110) : (rest.length ? floor + 64 + Math.ceil(rest.length / 5) * 88 + 64 : 1000), c = document.createElement('canvas'); c.width = Wd; c.height = Ht; const x = c.getContext('2d');
   const FF = getComputedStyle($('#lbView .qz-t') || document.body).fontFamily || 'sans-serif', F = (w, s) => `${w} ${s}px ${FF}`;
   x.direction = 'rtl';
   let g = x.createLinearGradient(0, 0, 0, Ht); g.addColorStop(0, '#16123f'); g.addColorStop(1, '#3a2a8c'); x.fillStyle = g; x.fillRect(0, 0, Wd, Ht);
-  const cx = por || !rest.length ? Wd / 2 : 1040;
+  const cx = Wd / 2;
   [[cx, 'rgba(255,206,72,.32)', 300], [cx - 290, 'rgba(150,170,255,.24)', 230], [cx + 290, 'rgba(255,160,110,.24)', 230]].forEach(([sx, col, w]) => {
-    x.save(); x.beginPath(); x.moveTo(sx - 40, 0); x.lineTo(sx + 40, 0); x.lineTo(sx + w, 900); x.lineTo(sx - w, 900); x.closePath();
-    const lg = x.createLinearGradient(0, 0, 0, 900); lg.addColorStop(0, col); lg.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = lg; x.fill(); x.restore() });
+    x.save(); x.beginPath(); x.moveTo(sx - 40, 0); x.lineTo(sx + 40, 0); x.lineTo(sx + w, floor); x.lineTo(sx - w, floor); x.closePath();
+    const lg = x.createLinearGradient(0, 0, 0, floor); lg.addColorStop(0, col); lg.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = lg; x.fill(); x.restore() });
   const cols = ['#ffd65a', '#7cc4ff', '#ff8fa3', '#8ef0b5', '#c4a8ff', '#ffb36b']; let sd = 7;
   const rnd = () => (sd = (sd * 9301 + 49297) % 233280) / 233280;
   for (let i = 0; i < 90; i++) { x.save(); x.translate(rnd() * Wd, rnd() * 640); x.rotate(rnd() * 6); x.fillStyle = cols[i % cols.length]; x.globalAlpha = .75; x.fillRect(-6, -3, 12, 6); x.restore() }
@@ -51,7 +52,17 @@ function lbShotCanvas(list, me, por) {
     const pt = `⭐ ${grp[0].t} نقطة`; x.font = F(700, 24); const pw = x.measureText(pt).width + 34;
     x.fillStyle = 'rgba(255,255,255,.95)'; x.beginPath(); x.roundRect(bx - pw / 2, top - dp - 40, pw, 36, 18); x.fill(); x.fillStyle = '#2a1f6b'; x.fillText(pt, bx, top - dp - 13);
   });
-  if (rest.length) {
+  if (rest.length && !por) {
+    const per = Math.min(5, rest.length), cw = 284, chh = 72, gp = 16, x0 = Wd / 2 + (per * cw + (per - 1) * gp) / 2;
+    rest.forEach((m, i) => {
+      const row = Math.floor(i / 5), col = i % 5, rx = x0 - (col + 1) * cw - col * gp, ry = floor + 64 + row * (chh + 16), mid = ry + chh / 2;
+      x.fillStyle = m.sid === me ? 'rgba(255,214,90,.22)' : 'rgba(255,255,255,.12)'; x.beginPath(); x.roundRect(rx, ry, cw, chh, 18); x.fill(); if (m.sid === me) { x.strokeStyle = '#ffd65a'; x.lineWidth = 4; x.stroke() }
+      x.textBaseline = 'middle'; x.fillStyle = 'rgba(255,255,255,.22)'; x.beginPath(); x.arc(rx + cw - 36, mid, 22, 0, Math.PI * 2); x.fill();
+      x.fillStyle = '#fff'; x.font = F(800, 24); x.textAlign = 'center'; x.fillText(String(m.pl), rx + cw - 36, mid + 1);
+      x.textAlign = 'right'; fit(m.n, cw - 140, 700, 26); x.fillText(m.n, rx + cw - 68, mid + 1);
+      x.textAlign = 'left'; x.font = F(700, 22); x.fillStyle = '#ffd65a'; x.fillText(`⭐ ${m.t}`, rx + 16, mid + 1); x.textBaseline = 'alphabetic';
+    });
+  } else if (rest.length) {
     const lx = por ? 90 : 70, lw = por ? 900 : 460; let ly = por ? floor + 60 : 215; const rh = por ? 84 : Math.min(70, (floor - ly) / rest.length);
     rest.forEach(m => {
       x.fillStyle = m.sid === me ? 'rgba(255,214,90,.22)' : 'rgba(255,255,255,.1)'; x.beginPath(); x.roundRect(lx, ly, lw, rh - 10, 16); x.fill(); if (m.sid === me) { x.strokeStyle = '#ffd65a'; x.lineWidth = 4; x.stroke() }
@@ -78,14 +89,15 @@ async function lbShot() {
     toast('المتصفح ما سمح بالنسخ، فنزّلت الصورة على جهازك');
   }
 }
-setTimeout(() => { const b = document.getElementById('lbShot'); if (b) b.onclick = lbShot });
+setTimeout(() => { const b = document.getElementById('lbShot'); if (b) b.onclick = lbShot; const f = document.getElementById('lbFull'); if (f) f.onclick = () => { try { document.fullscreenElement ? document.exitFullscreen() : $('#lbView').requestFullscreen() } catch (e) {} } });
+document.addEventListener('fullscreenchange', () => { const f = document.getElementById('lbFull'); if (f) f.innerHTML = document.fullscreenElement === $('#lbView') ? '🗗 <span class="hide-sm">تصغير</span>' : '⛶ <span class="hide-sm">ملء الشاشة</span>' });
 """
 
 
 def apply(s, rep):
     s = rep(s, ".sc .rn{border:0;", CSS.strip().replace('\n', '') + "\n.sc .rn{border:0;")
     s = rep(s, '<button class="btn danger" id="lbReset">',
-            '<button class="btn" id="lbShot" type="button" title="لقطة للوحة الصدارة تُنسخ للصقها بـ Ctrl+V">📸 لقطة</button><button class="btn danger" id="lbReset">')
+            '<button class="btn" id="lbFull" type="button" title="ملء الشاشة">⛶ <span class="hide-sm">ملء الشاشة</span></button><button class="btn" id="lbShot" type="button" title="لقطة للوحة الصدارة تُنسخ للصقها بـ Ctrl+V">📸 لقطة</button><button class="btn danger" id="lbReset">')
     s = rep(s, "  $('#lbReset').hidden = $('#lbShow').hidden = true;", "  $('#lbReset').hidden = $('#lbShow').hidden = $('#lbShot').hidden = true;")
     s = rep(s, "function renderLB(list, me) {\n", "function renderLB(list, me) {\n" + STU)
     s = rep(s, "/* ---- student: quiz ---- */", JS + "\n/* ---- student: quiz ---- */")
