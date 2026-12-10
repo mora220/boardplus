@@ -8553,7 +8553,7 @@ $('#lbClose').onclick = () => { $('#lbView').hidden = true; if (ROLE === 's') S.
 /* ---------- leaderboard picture → clipboard ---------- */
 function lbShotCanvas(list, me, por) {
   list = list || computeLB(); const dl = denseRank(list.filter(r => r.t > 0)); if (!dl.length) return null;
-  const rest = []; dl.filter(r => r.pl > 3 && r.pl <= 8).forEach(m => { const g = rest.find(x => x.pl === m.pl); if (g) { g.ms.push(m); g.n += '، ' + m.n; if (m.sid === me) g.sid = me } else rest.push({ pl: m.pl, t: m.t, n: m.n, sid: m.sid, ms: [m] }) });
+  const rest = []; let shown = 0; dl.filter(r => r.pl > 3).forEach(m => { const g = rest.find(x => x.pl === m.pl); if (g) { g.ms.push(m); g.n += '، ' + m.n; if (m.sid === me) g.sid = me; shown++ } else if (shown < 5) { rest.push({ pl: m.pl, t: m.t, n: m.n, sid: m.sid, ms: [m] }); shown++ } });
   const Wd = por ? 1080 : 1600, floor = por ? 860 : (rest.length ? 740 : 900), Ht = por ? (rest.length ? floor + 70 + rest.length * 84 + 50 : floor + 110) : (rest.length ? floor + 64 + Math.ceil(rest.length / 5) * 88 + 64 : 1000), c = document.createElement('canvas'); c.width = Wd; c.height = Ht; const x = c.getContext('2d');
   const FF = getComputedStyle($('#lbView .qz-t') || document.body).fontFamily || 'sans-serif', F = (w, s) => `${w} ${s}px ${FF}`;
   x.direction = 'rtl';
@@ -9039,7 +9039,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '92017a9865';
+const BUILD = 'd52f2a4625';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
