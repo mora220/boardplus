@@ -3553,7 +3553,7 @@ function attach(code, watch) {
   T.unsubs.push(DB.onValue(b + '/game', g => { T.game = g; updGamePill() }));
   T.unsubs.push(DB.onValue(b + '/quiz', q => {
     T.quiz = q;
-    if (q && ['q', 'r', 'p', 'k'].includes(q.st) && !QZ.run && !T.watch) DB.remove(b + '/quiz');   // quiz interrupted by a reload (never touch another teacher's running quiz)
+    if (q && ['q', 'r', 'p', 'k'].includes(q.st) && !QZ.run && !T.watch) { const d = q.st !== 'k' && qzSaved(q); if (d) { if (!QZ.restoring) { QZ.restoring = 1; setTimeout(() => { QZ.restoring = 0; qzRestore(T.quiz, d) }, 300) } } else DB.remove(b + '/quiz') }   // quiz interrupted by a reload (never touch another teacher's running quiz)
     updLbBtn();
   }));
 }
@@ -7913,6 +7913,35 @@ addEventListener('click', e => {
   e.stopPropagation(); e.preventDefault(); kidMenu(el, s.sid || el.dataset.kid, s.info.name || '');
 }, true);
 
+
+/* ---------- keep the quiz across a refresh ---------- */
+function qzSave() {
+  try {
+    const r = QZ.run; if (!r || !T.code) return;
+    const d = { code: T.code, at: Date.now(), i: r.i, qids: r.qids, st: r.st, title: r.title || '', qid: r.qid, phase: r.phase, kind: r.kind, pre: r.pre || {}, paused: r.paused || null, pausedLeft: r.pausedLeft, pausedOff: r.pausedOff };
+    if (r.list.every(q => q.id)) d.ids = r.list.map(q => q.id); else d.list = r.list;
+    const js = JSON.stringify(d); if (js.length < 2e6) ls.set('bp_qzrun', js);
+  } catch (e) {}
+}
+function qzSaved(q) { try { const d = JSON.parse(ls.get('bp_qzrun') || 'null'); return d && d.code === T.code && q && d.qid === q.qid && Date.now() - d.at < 6 * 3600e3 ? d : null } catch (e) { return null } }
+function qzRestore(q, d, tries = 0) {
+  if (QZ.run || !T.quiz || T.quiz.qid !== d.qid) return;
+  const list = d.list || (d.ids || []).map(id => (QZ.bank || []).find(b => b.id === id));
+  if (!list.length || list.some(x => !x)) { if (tries < 20) { if (!tries && d.ids) DB.get(BANK() + '/qbank').then(v => { if (v && !(QZ.bank || []).length) QZ.bank = Object.entries(v).map(([id, q]) => ({ id, ...q })) }).catch(() => {}); return setTimeout(() => qzRestore(T.quiz, d, tries + 1), 500) } DB.remove(`sessions/${T.code}/quiz`); return ls.set('bp_qzrun', '') }
+  QZ.run = { list: list.map(x => ({ ...x })), i: d.i, qids: d.qids || [d.qid], st: d.st || {}, title: d.title, qid: d.qid, phase: q.st === 'r' ? 'r' : (d.phase || 'q'), kind: d.kind || 'mc', pre: d.pre || {}, lt: null, paused: d.paused || null, pausedLeft: d.pausedLeft, pausedOff: d.pausedOff };
+  const r = QZ.run, qid = r.qid, cur = r.list[r.i] || {}; QZ.answers = {}; QZ.peek = false;
+  try { QZ.ink.clear(); QZ.board.clearHist(); setInk(false); QZ.board.set('bg', { type: 'plain', img: null }) } catch (e) {}
+  loadImg(cur.img).then(img => { if (QZ.run && QZ.run.qid === qid) QZ.board.set('bg', { type: 'plain', img }) });
+  QZ.unsubInk = syncMap(`sessions/${T.code}/qink/${qid}`, QZ.ink, () => QZ.board.mark('m'));
+  QZ.unsubAns = DB.onValue(`sessions/${T.code}/qa/${qid}`, v => {
+    if (!QZ.run || QZ.run.qid !== qid) return; QZ.answers = v || {}; renderRun();
+    const N = [...T.st.values()].filter(x => x && x.info && x.info.name).length; if (r.phase === 'q' && !r.paused && N && Object.keys(QZ.answers).length >= N) setTimeout(() => QZ.run && QZ.run.qid === qid && reveal(), 700);
+  });
+  if (q.st === 'p') { r.paused = r.paused || { st: 'q' }; $('#qzRun').hidden = true; $('#qzResume').hidden = false; $('#qzResume').lastElementChild.textContent = `متابعة الكويز (سؤال ${r.i + 1} من ${r.list.length})` }
+  else $('#qzRun').hidden = false;
+  renderRun(); toast('✓ رجعنا للكويز من نفس السؤال');
+}
+
 /* ---- images ---- */
 function fileToJpeg(file, mw = 1200, mh = 800) {
   return new Promise((res, rej) => {
@@ -8128,6 +8157,7 @@ async function resumeQuiz() {
   renderRun();
 }
 function renderRun() {
+  qzSave();
   const r = QZ.run; if (!r || r.i < 0) return; const q = r.list[r.i], k = r.kind, rev = r.phase !== 'q', rank = r.phase === 'k', A = QZ.answers;
   $('#rStage').hidden = $('#rOpts').hidden = $('#rWho').hidden = rank; $('#rRankW').hidden = !rank;
   const cnt = { A: 0, B: 0, C: 0, D: 0 }; Object.values(A).forEach(a => cnt[a.c] = (cnt[a.c] || 0) + 1);
@@ -8158,7 +8188,7 @@ function renderRun() {
 async function finishQuiz() {
   const r = QZ.run;
   QZ.unsubAns && QZ.unsubAns(); QZ.unsubAns = null; QZ.unsubInk && QZ.unsubInk(); QZ.unsubInk = null;
-  QZ.run = null; $('#qzRun').hidden = true; $('#qzResume').hidden = true;
+  QZ.run = null; ls.set('bp_qzrun', ''); $('#qzRun').hidden = true; $('#qzResume').hidden = true;
   await DB.set(`sessions/${T.code}/quiz`, { st: 'b', lb: computeLB() });
   if (r) DB.remove(`sessions/${T.code}/qink`);
   openTeacherLB(); SFX.applause();
@@ -9009,7 +9039,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '43900fc17b';
+const BUILD = '30eb3ad01f';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
