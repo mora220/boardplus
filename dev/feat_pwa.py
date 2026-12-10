@@ -29,7 +29,7 @@ function pwaIOS() {
 }
 function pwaPill() {
   if ((!PWA.ev && !(IOS && !navigator.standalone)) || $('#pwaPill') || matchMedia('(display-mode: standalone)').matches) return;
-  let snooze = 0; try { snooze = +localStorage.getItem('bp_pwa_no') || 0 } catch (e) {} if (Date.now() - snooze < 3 * 864e5) return;
+  let snooze = 0; try { snooze = +localStorage.getItem('bp_pwa_no') || 0 } catch (e) {} if (snooze && new Date(snooze).toDateString() === new Date().toDateString()) return;
   if ($('#home') && $('#home').hidden) return setTimeout(pwaPill, 4000);
   const d = document.createElement('div'); d.id = 'pwaPill'; d.className = 'pwa';
   d.innerHTML = `<img src="/icons/icon-192.png" alt=""><span>${EN ? 'Install BoardPlus on this device' : 'ثبّت BoardPlus على جهازك'}</span><button type="button" class="go">${EN ? 'Install' : 'تثبيت'}</button><button type="button" class="x" aria-label="${EN ? 'Not now' : 'ليس الآن'}">×</button>`;
