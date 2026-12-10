@@ -3200,7 +3200,7 @@ const ico3 = (k, cls = '') => `<span class="ic3 ${cls}" style="--c:${ICOC[k] || 
 /* ======================= toolbar ======================= */
 function makeToolbar(el, { tools, colors, stamps, extras = [], lead = [] }) {
   const st = { t: tools[0], c: colors[0], w: 6, k: 'ok', z: 44 }; const ZS = [20, 26, 32, 38, 44, 54, 64, 80, 100, 130, 170, 220];
-  const names = { pen: 'قلم', hw: 'قلم الكتابة الذكي: اكتب بخط يدك ويتحول لكلام مكتوب (عربي، أرقام، رموز)', cal: 'قلم الخط العربي', smart: 'قلم ذكي: ارسم شكلًا باليد ويتعدّل تلقائيًا (خط، سهم، مستطيل، مثلث، دائرة)', hl: 'قلم تظليل', er: 'ممحاة', text: 'كتابة نص (اضغط على أي كتابة لتعديلها)', line: 'خط', arrow: 'سهم', rect: 'مستطيل', ell: 'دائرة', cut: 'تحديد وحذف كتابة الطالب', lasso: 'قص حر: ارسم حول أي جزء لحذفه', laser: 'مؤشر ليزر: يراه الطلاب ولا يكتب' };
+  const names = { pen: 'قلم', hw: 'قلم الكتابة الذكي: اكتب بخط يدك ويتحول لكلام مكتوب (عربي، أرقام، رموز)', cal: 'قلم الخط العربي', smart: 'قلم ذكي: ارسم شكلًا باليد ويتعدّل تلقائيًا (خط، سهم، مستطيل، مثلث، دائرة)', hl: 'قلم تظليل', er: 'ممحاة', text: 'كتابة نص (اضغط على أي كتابة لتعديلها)', line: 'خط', arrow: 'سهم', rect: 'مستطيل', ell: 'دائرة', cut: 'تحديد وحذف كتابة الطالب', lasso: 'تحديد حر: ارسم حول أي جزء لنسخه (Ctrl+C) أو حذفه', laser: 'مؤشر ليزر: يراه الطلاب ولا يكتب' };
   let h = tools.map(t => `<button data-t="${t}" title="${names[t]}" aria-label="${names[t]}">${ICO3[t] ? ico3(ICO3[t]) : svgI(t)}</button>`).join('');
   if (tools.includes('text')) h += '<span class="tsz" hidden title="حجم النص"><button data-zs="-" title="أصغر">A−</button><b class="zv">44</b><button data-zs="+" title="أكبر">A+</button></span>';
   if (stamps) h += '<span class="sep"></span>' + [['ok', '✓', 'علامة صح', 'color:#1f9d55'], ['no', '✗', 'علامة خطأ', 'color:#e0242f'], ['star', '★', 'نجمة', 'color:#e8a10f'], ['great', 'ممتاز', 'ختم ممتاز', ''], ['q', '؟', 'راجع الحل', 'color:#e07b16']]
@@ -7762,7 +7762,7 @@ function applyLasso(bd, P) {
 function lassoMenu(bd, P, items, done) {
   const [a, b, c, d] = polyBox(P), m = document.createElement('div'); m.className = 'lmenu';
   m.style.left = Math.min(85, Math.max(15, (a + c) / 2 / W * 100)) + '%'; m.style.top = Math.min(85, Math.max(15, (b + d) / 2 / H * 100)) + '%';
-  m.innerHTML = '<b>احذف من داخل التحديد:</b>' + items.map((x, i) => `<button data-i="${i}">${x[0]}</button>`).join('') + '<button class="x" data-i="x">إلغاء</button>';
+  m.innerHTML = '<b>الجزء المحدد:</b>' + items.map((x, i) => `<button data-i="${i}"${x[2] ? ' data-copy title="Ctrl+C"' : ''}>${x[0]}</button>`).join('') + '<button class="x" data-i="x">إلغاء</button>';
   const close = () => { m.remove(); done(); document.removeEventListener('pointerdown', out, true) };
   const out = e => { if (!m.contains(e.target)) close() };
   m.onclick = e => { const k = e.target.closest('[data-i]'); if (!k) return; close(); if (k.dataset.i !== 'x') items[+k.dataset.i][1]() };
@@ -7778,13 +7778,17 @@ function tLasso(P, done, bd) {
     if (L.del.size || prev) bd.record({ undo: () => { L.del.size && o.back(); prev && replaceImage(prev.url, prev.tr, false) }, redo: () => { L.del.size && o.run(); url && replaceImage(url, prev.tr, false) } });
     toast(withImg ? 'تم حذف الجزء المحدد (تقدر تتراجع)' : 'تم حذف الكتابة المحددة');
   };
-  if (!imgHit) { done(); return cut(false) }
-  lassoMenu(bd, P, [...(L.del.size ? [['✏️ كتابتي فقط (الصورة تبقى)', () => cut(false)]] : []), [L.del.size ? '🖼️ كتابتي + هذا الجزء من الصورة' : '🖼️ هذا الجزء من الصورة', () => cut(true)]], done);
+  const cp = ['📋 نسخ (Ctrl+C)', () => copySel(bd, P, selText(L.del)), 1];
+  if (!imgHit) return lassoMenu(bd, P, [cp, ['🗑️ حذف', () => cut(false)]], done);
+  lassoMenu(bd, P, [cp, ...(L.del.size ? [['🗑️ حذف كتابتي فقط (الصورة تبقى)', () => cut(false)]] : []), [L.del.size ? '🗑️ حذف كتابتي + هذا الجزء من الصورة' : '🗑️ حذف هذا الجزء من الصورة', () => cut(true)]], done);
 }
 function fLasso(P, done) {
-  done(); const s = T.st.get(T.focus); if (!s) return;
+  const s = T.st.get(T.focus); if (!s) return done();
   const A = lassoSplit(s.strokes, P), M = lassoSplit(s.marks, P);
-  if (!A.del.size && !M.del.size) return toast('ما في شيء داخل التحديد');
+  if (!A.del.size && !M.del.size) { done(); return toast('ما في شيء داخل التحديد') }
+  lassoMenu(fBoard, P, [['📋 نسخ (Ctrl+C)', () => copySel(fBoard, P, selText(A.del, M.del)), 1], ['🗑️ حذف', () => fLassoDel(A, M)]], done);
+}
+function fLassoDel(A, M) {
   const up = {}; A.del.forEach((v, id) => up[id] = null); A.add.forEach(([id, v]) => up[id] = v);
   if (Object.keys(up).length) DB.update(`sessions/${T.code}/sb/${T.focus}`, up);
   A.del.forEach(v => { if (v && v.t === 'media') DB.remove(`sessions/${T.code}/media/${T.focus}/${v.mid}`) });
@@ -7823,6 +7827,39 @@ function eraseMarks(er) {
   const lost = removeMarks(hits, true);
   toast(lost ? `مُسحت العلامة وخُصمت ${lost} نقطة` : 'مُسحت العلامة');
 }
+
+
+/* ---------- copy a lasso selection (Ctrl+C) ---------- */
+function bdRegion(bd, P) {
+  const cvs = Object.values(bd.L).map(l => l.cv).filter(c => c.width); if (!cvs.length) return null;
+  const k = cvs[0].width / W; let [a, b, c, d] = polyBox(P); a = Math.max(0, a - 6); b = Math.max(0, b - 6); c = Math.min(W, c + 6); d = Math.min(H, d + 6);
+  const w = Math.max(1, Math.round((c - a) * k)), h = Math.max(1, Math.round((d - b) * k)), out = document.createElement('canvas'); out.width = w; out.height = h;
+  const x = out.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.save(); x.beginPath();
+  for (let i = 0; i < P.length; i += 2) { const px = (P[i] - a) * k, py = (P[i + 1] - b) * k; i ? x.lineTo(px, py) : x.moveTo(px, py) }
+  x.closePath(); x.clip(); cvs.forEach(cv => x.drawImage(cv, Math.round(a * k), Math.round(b * k), w, h, 0, 0, w, h)); x.restore();
+  return out;
+}
+function selText(...maps) {
+  const T2 = []; maps.forEach(m => m && m.forEach(v => { if (v && v.t === 'text') T2.push(v) }));
+  T2.sort((p, q) => Math.abs(p.y - q.y) > 20 ? p.y - q.y : q.x - p.x);
+  return T2.map(v => String(v.s || '').replace(/[‪-‮⁦-⁩]/g, '')).join('\n').trim();
+}
+async function copySel(bd, P, txt) {
+  const cv = bdRegion(bd, P);
+  try {
+    if (!cv || !window.ClipboardItem) throw 0;
+    const it = { 'image/png': new Promise(r => cv.toBlob(r, 'image/png')) }; if (txt) it['text/plain'] = new Blob([txt], { type: 'text/plain' });
+    await navigator.clipboard.write([new ClipboardItem(it)]);
+    toast(txt ? '📋 تم نسخ الجزء المحدد (صورة + نص). الصقه بـ Ctrl+V' : '📋 تم نسخ الجزء المحدد كصورة. الصقه بـ Ctrl+V');
+  } catch (e) {
+    if (txt) { try { await navigator.clipboard.writeText(txt); return toast('📋 تم نسخ النص') } catch (_) {} }
+    toast('المتصفح منع النسخ. جرّب Chrome أو Edge', true);
+  }
+}
+addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey) || e.code !== 'KeyC' || (e.target && /TEXTAREA|INPUT/.test(e.target.tagName)) || e.target.isContentEditable) return;
+  const b = document.querySelector('.lmenu [data-copy]'); if (b) { e.preventDefault(); b.click() }
+}, true);
 
 /* ---- images ---- */
 function fileToJpeg(file, mw = 1200, mh = 800) {
@@ -8837,7 +8874,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = 'fb7b1e1fe4';
+const BUILD = '5e110320ed';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
