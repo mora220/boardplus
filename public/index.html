@@ -278,6 +278,9 @@ body.blurthumbs .sc:has(canvas)::after{content:"مخفية";position:absolute;to
 #lbView .podium.lbp{position:relative}#lbView .podium.lbp::before{content:"";position:absolute;inset:-60px -6% 0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse 17% 42% at 50% 42%,rgba(255,206,72,.42),transparent 100%),radial-gradient(ellipse 13% 36% at 22% 52%,rgba(150,170,255,.32),transparent 100%),radial-gradient(ellipse 13% 36% at 78% 52%,rgba(255,160,110,.32),transparent 100%)}#lbView .podium.lbp::after{content:"";position:absolute;left:6%;right:6%;bottom:-30px;height:60px;z-index:-1;pointer-events:none;border-radius:50%;background:radial-gradient(closest-side,rgba(60,40,150,.30),transparent)}#lbView .lbp .blk .face b{display:grid;place-items:center;width:1.22em;height:1.22em;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.6),rgba(255,255,255,.12) 62%);box-shadow:inset 0 0 0 4px rgba(255,255,255,.6),0 6px 14px rgba(0,0,0,.18)}#lbView .lbp .p1 .avs .av{box-shadow:0 0 0 6px rgba(255,214,90,.38),0 0 42px 10px rgba(255,196,50,.55)}#lbView:fullscreen{background:linear-gradient(#16123f,#3a2a8c);overflow:auto}#lbView:fullscreen #lbImg{max-height:calc(100vh - 86px);max-width:100%;border-radius:0;box-shadow:none}#lbView:fullscreen .myrank{order:2}#lbImg{order:1;display:block;max-width:min(1500px,100%);max-height:calc(100dvh - 150px);width:auto;height:auto;object-fit:contain;margin:12px auto 0;border-radius:18px;box-shadow:0 18px 40px -18px rgba(30,20,90,.55)}
 .alive h4{margin:4px 0 8px;font-size:15px;display:flex;gap:8px;align-items:center}.alive h4 span{background:#1f9d55;color:#fff;border-radius:99px;padding:0 9px;font-size:12px;line-height:1.7}.algrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}.alc{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1.5px solid #bfe8cf;background:linear-gradient(180deg,#f2fbf5,#fff);border-radius:14px}.alc img{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:none;box-shadow:0 0 0 3px #1f9d55}.alc div{display:flex;flex-direction:column;min-width:0;flex:1;font-size:12.5px;color:var(--muted)}.alc b{color:var(--ink);font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.afilt{display:flex;gap:6px;flex-wrap:wrap}.afilt button{border:1.5px solid var(--line,#d6deeb);background:var(--surface,#fff);border-radius:99px;padding:5px 12px;font:600 13px/1.4 inherit;font-family:inherit;cursor:pointer;color:inherit}.afilt button.on{background:#2f5bd3;border-color:#2f5bd3;color:#fff}.dlg.wide.afull{width:100vw;max-width:none;height:100vh;max-height:none;border-radius:0;margin:0;overflow:auto;padding:22px clamp(16px,3vw,44px)}.dlg.afull .astats .atile b{font-size:34px}.dlg.afull .tlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:10px;max-height:none;overflow:visible}.dlg.afull .algrid{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}.dlg.afull .trow{align-content:flex-start}
 body.role-t [data-kid],#teacher [data-kid],#qzRun [data-kid]{cursor:pointer}[data-kid]:hover{text-decoration:underline dotted;text-underline-offset:3px}.kidm{position:fixed;z-index:2147483003;background:var(--surface,#fff);color:var(--ink,#15213a);border:1px solid var(--line,#d6deeb);border-radius:14px;padding:10px;box-shadow:0 14px 34px -12px rgba(0,0,0,.4);display:flex;flex-direction:column;gap:6px;min-width:190px;direction:rtl;font-family:var(--f-body,inherit)}.kidm b{font-size:14px;padding:0 4px 4px;border-bottom:1px solid var(--line,#e3e8f0)}.kidm button{border:0;border-radius:10px;padding:8px 10px;font:700 14px/1.3 inherit;font-family:inherit;cursor:pointer;text-align:start}.kidm .go{background:#fdecee;color:#c81e3a}.kidm .go:hover{background:#fbd5db}.kidm .no{background:transparent;color:inherit}
+.dlg .tlist,.dlg .alive,.dlg .afilt,.dlg .astats{flex-shrink:0}
+.dlg .astats{grid-template-columns:repeat(5,1fr)}
+@media(max-width:560px){.dlg .astats{grid-template-columns:repeat(3,1fr)}}
 .sc .rn{border:0;background:transparent;color:var(--muted);width:24px;height:24px;border-radius:6px;display:grid;place-items:center;flex:none}
 .sc .rn:hover{background:var(--accent-soft);color:var(--accent)}
 .sc .rn svg{width:14px;height:14px}
@@ -3579,7 +3582,7 @@ function addStudent(sid, info) {
   card.innerHTML = `<canvas width="${TP}" height="${TH}"></canvas><div class="nm"><i class="st"></i><b class="sav"></b><span></span><em class="mk"></em><button class="rn" title="تعديل اسم الطالب" aria-label="تعديل اسم الطالب">${svgI('pen')}</button><button class="rm" title="إخراج الطالب" aria-label="إخراج الطالب">${svgI('x')}</button></div><div class="hb" hidden>${svgI('hand')}</div>`;
   const offS = document.createElement('canvas'), offM = document.createElement('canvas'); offS.width = offM.width = TP; offS.height = offM.height = TH;
   const s = { sid, info, strokes: new Map(), marks: new Map(), card, cv: card.querySelector('canvas'), offS, offM, mkEl: card.querySelector('.mk'), unsubs: [] };
-  T.st.set(sid, s); cardMarks(s); setTimeout(() => attSync(), 300);
+  T.st.set(sid, s); cardMarks(s); joinCount(sid); setTimeout(() => attSync(), 300);
   card.onclick = e => { if (cardMarkClick(s, e)) return; if (e.target.closest('.rm')) { kick(sid); return } if (e.target.closest('.rn')) { renameStudent(sid); return } openFocus(sid) };
   card.onkeydown = e => { if (e.key === 'Enter') openFocus(sid) };
   const b = `sessions/${T.code}`;
@@ -8029,7 +8032,7 @@ async function openTeachers() {
     v.querySelector('.dlg').classList.add('wide');
     const $v = x => v.querySelector(x);
     const drawStats = () => {
-      const tiles = [[stats.teachers || Object.keys(list).length, 'معلم مسجل'], [stats.sessions || 0, 'كل الحصص'], [Object.values(list).reduce((n, t) => n + (+(t && t.students) || 0), 0), 'إجمالي الطلاب'], [(stats.days || {})[day] || 0, 'حصة اليوم']];
+      const tiles = [[stats.teachers || Object.keys(list).length, 'معلم مسجل'], [stats.sessions || 0, 'كل الحصص'], [stats.joins != null ? stats.joins : Object.values(list).reduce((n, t) => n + (+(t && t.students) || 0), 0), 'إجمالي الطلاب'], [(stats.days || {})[day] || 0, 'حصة اليوم'], [(stats.jdays || {})[day] || 0, 'طالب اليوم']];
       $v('#aStats').innerHTML = tiles.map(([n, l]) => `<div class="atile"><b class="num">${n}</b><span>${l}</span></div>`).join('');
     };
     const rc = {}, rsub = {};                                                   // live classes: students online / joined
@@ -8058,7 +8061,7 @@ async function openTeachers() {
     $v('#aMails').onclick = async () => { const m = mails(); if (!m.length) return toast('لا توجد إيميلات بعد', true); const txt = m.join(', ');
       try { await navigator.clipboard.writeText(txt) } catch (e) { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy') } catch (x) {} ta.remove() }
       toast(`تم نسخ ${m.length} إيميل ✓ الصقها في خانة «نسخة مخفية BCC»`) };
-    $v('#aCsv').onclick = () => { const q = x => `"${String(x == null ? '' : x).replace(/"/g, '""')}"`, rows = [['الاسم', 'الإيميل', 'عدد الحصص', 'عدد الطلاب', 'آخر دخول']].concat(Object.values(list).filter(t => t && t.email).map(t => [t.name, t.email, t.sessions || 0, t.students || 0, t.last ? new Date(t.last).toISOString().slice(0, 16).replace('T', ' ') : '']));
+    $v('#aCsv').onclick = () => { const q = x => `"${String(x == null ? '' : x).replace(/"/g, '""')}"`, rows = [['الاسم', 'الإيميل', 'عدد الحصص', 'عدد الطلاب', 'آخر دخول']].concat(Object.values(list).filter(t => t && t.email).map(t => [t.name, t.email, t.sessions || 0, t.joins != null ? t.joins : (t.students || 0), t.last ? new Date(t.last).toISOString().slice(0, 16).replace('T', ' ') : '']));
       const blob = new Blob(['\ufeff' + rows.map(r => r.map(q).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'BoardPlus_teachers.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000) };
     $v('#aLive').onclick = e => { const b = e.target.closest('[data-lw]'); if (b) { close(); watchSession(b.dataset.lw, b.dataset.n) } };
     $v('#aFilt').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; fl = b.dataset.f; $v('#aFilt').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); draw() };
@@ -8426,6 +8429,17 @@ function qzRestore(q, d, tries = 0) {
   if (q.st === 'p') { r.paused = r.paused || { st: 'q' }; $('#qzRun').hidden = true; $('#qzResume').hidden = false; $('#qzResume').lastElementChild.textContent = `متابعة الكويز (سؤال ${r.i + 1} من ${r.list.length})` }
   else $('#qzRun').hidden = false;
   renderRun(); toast('✓ رجعنا للكويز من نفس السؤال');
+}
+
+
+/* ---------- count every student who joins a class ---------- */
+const JC = { q: 0, tm: 0 };
+function joinCount(sid) {
+  if (ROLE !== 't' || !T.code || T.watch || String(sid).startsWith('demo')) return;
+  const k = 'bp_j_' + T.code; let seen; try { seen = JSON.parse(ls.get(k) || '[]') } catch (e) { seen = [] }
+  if (seen.includes(sid)) return; seen.push(sid); ls.set(k, JSON.stringify(seen.slice(-600)));
+  JC.q++; clearTimeout(JC.tm);
+  JC.tm = setTimeout(() => { const n = JC.q; JC.q = 0; if (n && RT.api) RT.api('joins', { n }).catch(() => { JC.q += n }) }, 4000);
 }
 
 /* ---- images ---- */
@@ -9526,7 +9540,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '88cdff39ca';
+const BUILD = '94a2ddff90';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();

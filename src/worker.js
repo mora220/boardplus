@@ -220,6 +220,11 @@ export default {
         }
         return json({ error: 'busy' }, 503);
       }
+      if (url.pathname === '/api/joins' && req.method === 'POST') {      // a teacher's class gained students: count every join to a board
+        const id = await verify(bearer(req), env); if (!id) return json({ error: 'login' }, 401);
+        const n = Math.max(0, Math.min(200, Math.floor(+((await req.json().catch(() => ({}))).n) || 0))); if (!n) return json({ ok: true });
+        return roomStub(env, 'd').fetch(new Request('https://room/joins', { method: 'POST', headers: identHeaders(null, 'd', id, env), body: JSON.stringify({ n }) }));
+      }
       if (url.pathname === '/api/upload' && req.method === 'POST') {     // teacher uploads a file to show students
         const room = url.searchParams.get('room') || '', id = await verify(bearer(req), env);
         if (!/^s:\d{6}$/.test(room) || !id) return json({ error: 'login' }, 401);
@@ -506,6 +511,14 @@ export class Room extends DurableObject {
       this.apply({ internal: true }, [[['teachers', uid], p]]);
       if (!cur) this.apply({ internal: true }, [[['stats', 'teachers'], (getIn(this.tree, ['stats', 'teachers']) || 0) + 1]]);
       return json({ uid, ...p, admin: who.adm, pending: !p.active && !cur?.suspended && getIn(this.tree, ['settings', 'approve']) === true });
+    }
+    if (url.pathname === '/joins' && req.method === 'POST' && this.kind === 'd') {   // directory: every student who joins a class board counts
+      const uid = who.uid; if (!uid || !getIn(this.tree, ['teachers', uid])) return json({ error: 'login' }, 401);
+      const n = Math.max(0, Math.min(200, Math.floor(+((await req.json().catch(() => ({}))).n) || 0))), day = new Date().toISOString().slice(0, 10);
+      const tj = getIn(this.tree, ['teachers', uid, 'joins']), base = tj == null ? (+getIn(this.tree, ['teachers', uid, 'students']) || 0) : tj;
+      let sj = getIn(this.tree, ['stats', 'joins']); if (sj == null) sj = Object.values(getIn(this.tree, ['teachers']) || {}).reduce((a, t) => a + (+(t && t.students) || 0), 0);
+      this.apply({ internal: true }, [[['teachers', uid, 'joins'], base + n], [['stats', 'joins'], sj + n], [['stats', 'jdays', day], (getIn(this.tree, ['stats', 'jdays', day]) || 0) + n]]);
+      return json({ ok: true });
     }
     if (url.pathname === '/stat' && req.method === 'POST') {            // directory: count a new session
       const uid = who.uid, day = new Date().toISOString().slice(0, 10), mon = day.slice(0, 7);
