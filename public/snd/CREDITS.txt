@@ -1,0 +1,9 @@
+Basketball sounds (bb_*.mp3) — cut from Freesound recordings released under CC0 (public domain):
+  bb_arena   Douglas711 #424297 "Boston Garden Celtics Ambience 2"
+  bb_bounce  toddcircle #451642 "basketball bounce"
+  bb_swish   vhschool2019 #716930 "Basketball Swish"
+  bb_rim     reedhos #244348 "basketball"
+  bb_buzzer  scott0642 #541501 "Long Buzzer"
+  bb_squeak1/2 shakaharu #88502 "sneaker squeak rubber"
+  bb_cheer   kyles #629884 "crowd large cheer arena stadium hockey game"
+  bb_three   SEF7 #702099 "Hockey arena goal horn with crowd applause"

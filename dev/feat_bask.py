@@ -10,8 +10,9 @@ Scoring, by the rules of the game:
   * a wrong answer (or no answer) is a missed shot: the ball hits the rim and the other team takes the rebound.
 The team with more points when everyone has finished (or when the teacher ends it) wins. The clock shows the four
 quarters by how far the class is through the questions.
-All sounds are new and were synthesised for this game (public/snd/bb_*.mp3): the arena crowd, dribbles on hardwood,
-the swish, the rim, sneaker squeaks, the buzzer and the cheers. The game's sound button sets their level too."""
+All sounds are new, real recordings cut from CC0 Freesound clips (public/snd/bb_*.mp3, sources in public/snd/CREDITS.txt):
+an NBA arena crowd, dribbles, the swish, the rim, sneaker squeaks, the buzzer, the cheer and a horn for the three-pointer.
+The game's sound button sets their level too."""
 
 import os
 ENGINE = open(os.path.join(os.path.dirname(__file__), 'bask_engine.js'), encoding='utf-8').read()
