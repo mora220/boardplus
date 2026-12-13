@@ -4,7 +4,8 @@ leaderboard, same analysis), and the teacher's screen shows a live 3D game (thre
 an indoor arena with a maple court and FIBA lines, painted keys in the team colours, glass backboards, rims, nets
 that swish, shot clocks, a lit bowl of fans, LED ribbons, a scorer's table, two referees and ten players.
 Scoring, by the rules of the game:
-  * every correct answer is a basket for the student's team: 2 points;
+  * every 3 answers from a team make one shot, scored (2 points) when at least 2 of the 3 are right; the shooter is,
+    in turn, the team's most accurate and its fastest student;
   * three correct answers in a row, each answered inside the first quarter of its time, make the third one a
     three-pointer (3 points), then the count starts again;
   * a wrong answer (or no answer) is a missed shot: the ball hits the rim and the other team takes the rebound.
@@ -29,11 +30,27 @@ CSS = r"""
 JS = r"""
 /* ======================= basketball (three.js) ======================= */
 const BK = { id: null, g: null, seen: null, asg: new Set(), s: null, sid: null, sh: null, sseen: null };
-function bbPts(sq, a) {     // 2 a basket; the third quick right answer in a row is a three-pointer
-  const team = sq.team || {}, out = { r: 0, b: 0, per: {} };
+function bbPts(sq, a) {
+  // every 3 answers from a team = one shot on the basket, made when at least 2 of the 3 are right (2 points);
+  // the shot goes, in turn, to the team's most accurate and fastest students; a student's third quick right answer
+  // in a row is his own three-pointer (3 points). ev['sid:j'] = { pts: -1 waiting | 0 miss | 2 | 3, by: shooter }
+  const team = sq.team || {}, out = { r: 0, b: 0, per: {}, ev: {} }, all = [];
   for (const [sid, t] of Object.entries(team)) {
-    const m = (a || {})[sid] || {}, per = out.per[sid] = {}; let run = 0;
-    for (let j = 0; j < (sq.n || 0); j++) { const v = m[j]; if (!v) continue; let p = 0; if (v.ok) { run = v.p > 1 ? run + 1 : 0; if (run >= 3) { p = 3; run = 0 } else p = 2 } else run = 0; per[j] = p; if (out[t] != null) out[t] += p }
+    const m = (a || {})[sid] || {}; out.per[sid] = {}; let run = 0;
+    for (let j = 0; j < (sq.n || 0); j++) { const v = m[j]; if (!v) continue; let three = false; if (v.ok) { run = v.p > 1 ? run + 1 : 0; if (run >= 3) { three = true; run = 0 } } else run = 0; out.per[sid][j] = three ? 3 : 0; all.push({ sid, t, j, v, three }) }
+  }
+  all.sort((x, y) => (x.v.at || 0) - (y.v.at || 0));
+  const S = { r: { g: [], n: 0, acc: {} }, b: { g: [], n: 0, acc: {} } };
+  for (const e of all) {
+    const st = S[e.t]; if (!st) continue; const k = e.sid + ':' + e.j, me = st.acc[e.sid] || (st.acc[e.sid] = { ok: 0, n: 0, dt: 0 });
+    me.n++; if (e.v.ok) { me.ok++; me.dt += +e.v.dt || 0 }
+    if (e.three) { out[e.t] += 3; out.ev[k] = { pts: 3, by: e.sid }; continue }
+    st.g.push(e); if (st.g.length < 3) { out.ev[k] = { pts: -1, by: e.sid }; continue }
+    const made = st.g.filter(x => x.v.ok).length >= 2; st.g = []; st.n++;
+    const ids = Object.keys(st.acc), avg = id => st.acc[id].ok ? st.acc[id].dt / st.acc[id].ok : 1e9;
+    const accu = ids.slice().sort((x, y) => (st.acc[y].ok / st.acc[y].n) - (st.acc[x].ok / st.acc[x].n) || st.acc[y].ok - st.acc[x].ok || avg(x) - avg(y))[0];
+    const fast = ids.filter(id => st.acc[id].ok).sort((x, y) => avg(x) - avg(y))[0] || accu;
+    if (made) out[e.t] += 2; out.ev[k] = { pts: made ? 2 : 0, by: st.n % 2 ? accu : fast };
   }
   return out;
 }
@@ -63,7 +80,7 @@ function drawBaskT(el) {
   const pts = bbPts(sq, RACE.a), seen = BK.seen; BK.seen = new Set(); let done = 0;
   for (const [sid, m] of Object.entries(RACE.a || {})) for (const [j, v] of Object.entries(m || {})) if (/^\d+$/.test(j) && v) {
     const k = sid + ':' + j; BK.seen.add(k); done++;
-    if (seen && !seen.has(k) && team[sid] && !end) { const p = (pts.per[sid] || {})[j] || 0; if (p) bbFeed(team[sid], `${p === 3 ? '🔥 ثلاثية' : '🏀 +٢'} ${names(sid)}`); BK.g && BK.g.event(team[sid], p, names(sid)) }
+    if (seen && !seen.has(k) && team[sid] && !end) { const e = pts.ev[k]; if (e && e.pts >= 0) { if (e.pts) bbFeed(team[sid], `${e.pts === 3 ? '🔥 ثلاثية' : '🏀 +٢'} ${names(e.by)}`); BK.g && BK.g.event(team[sid], e.pts, names(e.by)) } }
   }
   const total = Math.max(1, (st.S.r.sz + st.S.b.sz) * (sq.n || 1));
   if (BK.g) { BK.g.setScore({ r: pts.r, b: pts.b }); BK.g.clock(Math.min(1, done / total)); if (end) { const g0 = BK.g, fin = () => { if (BK.g !== g0 || g0.done()) return; g0.final(sq.win || bbWin(sq)); setTimeout(fin, 500) }; fin() } }
@@ -103,12 +120,13 @@ function bbMount(el, sq) {
 const bbSlot = sq => sq.vis === 'bask' && (sq.team || {})[S.sid] ? '<div class="bkslot"></div>' : '';
 function bbStuSync(sq) {
   if (!BK.s || BK.sid !== sq.id) return; const team = sq.team || {}, seen = BK.sseen, pts = bbPts(sq, RACE.a); BK.sseen = new Set();
-  for (const [sid, m] of Object.entries(RACE.a || {})) for (const [j, v] of Object.entries(m || {})) if (/^\d+$/.test(j) && v) { const k = sid + ':' + j; BK.sseen.add(k); if (seen && !seen.has(k) && team[sid] && sq.st !== 'end') BK.s.event(team[sid], (pts.per[sid] || {})[j] || 0, '') }
+  for (const [sid, m] of Object.entries(RACE.a || {})) for (const [j, v] of Object.entries(m || {})) if (/^\d+$/.test(j) && v) { const k = sid + ':' + j; BK.sseen.add(k); if (seen && !seen.has(k) && team[sid] && sq.st !== 'end') { const e = pts.ev[k]; if (e && e.pts >= 0) BK.s.event(team[sid], e.pts, '') } }
   BK.s.setScore({ r: pts.r, b: pts.b }); if (sq.st === 'end') BK.s.final(sq.win || 'd');
 }
 function bbOkTxt() {
   const sq = RACE.sq, per = sq ? (bbPts(sq, RACE.a).per[S.sid] || {}) : {}, js = Object.keys(per).map(Number), j = js.length ? Math.max(...js) : -1;
-  return per[j] === 3 ? '🔥 ثلاثية!' : '🏀 سلة! +٢';
+  if (per[j] === 3) return '🔥 ثلاثية!';
+  const e = sq && bbPts(sq, RACE.a).ev[S.sid + ':' + j]; return e && e.pts === 2 ? '🏀 سلة لفريقك! +٢' : '✓ صح! ساعدت فريقك في الهجمة';
 }
 function bbTop(sq) {
   const tm = (sq.team || {})[S.sid], g = bbPts(sq, RACE.a), per = g.per[S.sid] || {}; bbStuSync(sq);
@@ -117,7 +135,7 @@ function bbTop(sq) {
 }
 function bbHello(sq) {
   const tm = (sq.team || {})[S.sid];
-  return `<div class="tghi"><h1>🏀 مباراة كرة سلة!</h1>${tm ? `<div class="tm ${tm}">أنت تلعب مع ${TEAMS[tm].n} ${TEAMS[tm].e}</div><p>كل إجابة صحيحة = سلة لفريقك (نقطتان) 🏀<br>٣ إجابات صحيحة متتالية في أول ربع الوقت = رمية ثلاثية 🔥</p>` : '<div class="tm x">⏳ المعلم يوزّعك على فريق…</div>'}</div>`;
+  return `<div class="tghi"><h1>🏀 مباراة كرة سلة!</h1>${tm ? `<div class="tm ${tm}">أنت تلعب مع ${TEAMS[tm].n} ${TEAMS[tm].e}</div><p>كل ٣ إجابات من فريقك = رمية على السلة، تدخل (نقطتان) لو ٢ منها على الأقل صح 🏀<br>يسددها الأسرع والأدق في الفريق بالتناوب<br>٣ إجابات صحيحة متتالية منك في أول ربع الوقت = رمية ثلاثية 🔥</p>` : '<div class="tm x">⏳ المعلم يوزّعك على فريق…</div>'}</div>`;
 }
 function bbResult(sq) {
   const tm = (sq.team || {})[S.sid], w = sq.win; if (!w) return ''; const g = bbPts(sq, RACE.a);
@@ -132,7 +150,7 @@ def apply(s, rep):
     s = rep(s, '.selbox{', CSS.strip() + '\n.selbox{')
     s = rep(s, "/* ======================= STUDENT ======================= */", (JS + ENGINE).strip() + "\n\n/* ======================= STUDENT ======================= */")
     s = rep(s, '🏎️ <span>سباق سيارات</span></button>\n',
-            '🏎️ <span>سباق سيارات</span></button>\n    <button class="btn" id="qBask" title="مباراة كرة سلة: فريقان، كل إجابة صحيحة سلة، و٣ إجابات سريعة متتالية رمية ثلاثية">🏀 <span>مباراة كرة سلة</span></button>\n')
+            '🏎️ <span>سباق سيارات</span></button>\n    <button class="btn" id="qBask" title="مباراة كرة سلة: فريقان، كل ٣ إجابات من الفريق رمية (تدخل لو ٢ منها صح)، و٣ إجابات سريعة متتالية من طالب رمية ثلاثية">🏀 <span>مباراة كرة سلة</span></button>\n')
     s = rep(s, "  $('#qCar').onclick = () => startRace(null, 'car');", "  $('#qCar').onclick = () => startRace(null, 'car');\n  $('#qBask').onclick = () => startRace(null, 'bask');")
     s = rep(s, "mode: mode === 'foot' ? 'tug' : mode === 'car' ? 'race' : (mode || 'race'), vis: mode === 'foot' ? 'foot' : mode === 'car' ? 'car' : null, team: mode === 'tug' || mode === 'foot' ? tugSplit() : null",
             "mode: mode === 'foot' || mode === 'bask' ? 'tug' : mode === 'car' ? 'race' : (mode || 'race'), vis: mode === 'foot' ? 'foot' : mode === 'car' ? 'car' : mode === 'bask' ? 'bask' : null, team: mode === 'tug' || mode === 'foot' || mode === 'bask' ? tugSplit() : null")
