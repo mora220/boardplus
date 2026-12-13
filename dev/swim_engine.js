@@ -181,13 +181,13 @@ function swimEngine(host, sq, opt = {}) {
   }
   function tags() {
     const box = $h('#swTags'); if (!box) return; const v = new T3.Vector3(), w = host.clientWidth, h = host.clientHeight;
-    const show = new Set(order.slice(0, lite ? 4 : 10)); S.forEach(s => { if (s.me) show.add(s.sid) });
+    const show = new Set(party ? [] : order.slice(0, lite ? 4 : 10)); S.forEach(s => { if (s.me && !party || s.pod) show.add(s.sid) });
     for (const s of S.values()) {
       let el = s.tag; if (!el) { el = s.tag = document.createElement('div'); el.className = 'sw-tag'; box.appendChild(el) }
       if (!show.has(s.sid) || !s.name && !s.me) { el.style.display = 'none'; continue }
-      v.set(s.m.root.position.x, .9, s.m.root.position.z).project(cam); if (v.z > 1) { el.style.display = 'none'; continue }
+      v.set(s.m.root.position.x, s.pod ? s.m.root.position.y + 1.25 : .9, s.m.root.position.z).project(cam); if (v.z > 1) { el.style.display = 'none'; continue }
       const rk = order.indexOf(s.sid) + 1; el.style.display = ''; el.style.transform = `translate(${(v.x * .5 + .5) * w}px,${(-v.y * .5 + .5) * h}px) translate(-50%,-100%)`;
-      const html = `<i style="background:${s.col}"></i><b>${s.fin && s.place ? (s.place <= 3 ? ['🥇', '🥈', '🥉'][s.place - 1] : s.place) : rk || ''}</b>${s.me ? 'أنت' : esc(s.name || '')}`; if (el._h !== html) { el.innerHTML = html; el._h = html } el.classList.toggle('me', !!s.me);
+      const html = `<i style="background:${s.col}"></i><b>${s.pod ? ['🥇', '🥈', '🥉'][s.pod.i] : rk || ''}</b>${s.me ? 'أنت' : esc(s.name || '')}`; if (el._h !== html) { el.innerHTML = html; el._h = html } el.classList.toggle('me', !!s.me);
     }
   }
   function drawBoard() {
@@ -222,6 +222,12 @@ function swimEngine(host, sq, opt = {}) {
   }
   function moveSwimmer(s, dt) {
     const m = s.m, z = laneZ(s.lane);
+    if (s.st === 'podium') {
+      const P0 = s.pod, k = Math.min(1, (tNow - P0.t0) / 1.2); m.root.position.set(P0.x, P0.y + 1.47, P0.z); m.root.rotation.y = Math.PI; m.body.rotation.set(0, 0, Math.PI / 2); m.head.rotation.set(0, 0, 0);
+      m.legs.forEach(Lg => { Lg.th.rotation.z = 0; Lg.kn.rotation.z = 0 });
+      m.arms.forEach((A, i) => { const up = P0.i === 0 ? -.15 + Math.sin(tNow * 3 + i) * .12 : i ? -.5 + Math.sin(tNow * 2.4) * .25 : Math.PI; A.sh.rotation.set(0, 0, up * k + Math.PI * (1 - k)); A.el.rotation.z = 0 });
+      m.foam.material.opacity = 0; return;
+    }
     if (s.st === 'block') {
       m.root.position.set(X0 - .35, .78, z); m.body.rotation.set(0, 0, -1.05); m.arms.forEach(A => { A.sh.rotation.set(0, 0, -1.4); A.el.rotation.z = 0 }); m.legs.forEach(Lg => { Lg.th.rotation.z = .6; Lg.kn.rotation.z = -1.3 }); m.head.rotation.x = 0;
       if (s.go) { s.st = 'dive'; s.at = tNow; play('sw_dive', .55, { rate: .95 + Math.random() * .1 }) }
@@ -249,6 +255,29 @@ function swimEngine(host, sq, opt = {}) {
     U.nsw.value = i;
   }
 
+  /* ---------- the victory podium beside the finish ---------- */
+  let podG = null; const PODX = X1 + 6;
+  function podium(ids) {
+    if (podG) return; podG = new T3.Group(); world.add(podG);
+    const spec = [[0, 1.05, '#ffd54a'], [-1.75, .72, '#d9dee7'], [1.75, .48, '#e08a3c']], white = mat(0xf8fafc, .35);
+    spec.forEach(([z, h, c], i) => {
+      const b = box(1.6, h, 1.5, white); b.position.set(PODX, h / 2, z); b.castShadow = b.receiveShadow = !lite; podG.add(b);
+      const top = box(1.62, .06, 1.52, mat(c, .3, .4)); top.position.set(PODX, h + .03, z); podG.add(top);
+      const nt = canvasTex(128, 128, x => { x.fillStyle = c; x.fillRect(0, 0, 128, 128); x.fillStyle = '#0b1220'; x.font = '900 92px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(i + 1), 64, 70) });
+      const np = new T3.Mesh(new T3.PlaneGeometry(.7, .7), new T3.MeshBasicMaterial({ map: nt, toneMapped: false })); np.position.set(PODX - .81, Math.max(.4, h / 2), z); np.rotation.y = -Math.PI / 2; podG.add(np);
+    });
+    const back = canvasTex(1024, 256, x => { const g = x.createLinearGradient(0, 0, 1024, 0); g.addColorStop(0, '#0a3d91'); g.addColorStop(1, '#0ea5e9'); x.fillStyle = g; x.fillRect(0, 0, 1024, 256); x.fillStyle = '#fff'; x.font = '900 92px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('🏆 منصة التتويج', 512, 128) });
+    const bp = new T3.Mesh(new T3.PlaneGeometry(6.4, 1.6), new T3.MeshBasicMaterial({ map: back, toneMapped: false })); bp.position.set(PODX + 1.4, 3.7, 0); bp.rotation.y = -Math.PI / 2; podG.add(bp);
+    const medalM = [0xffd54a, 0xd9dee7, 0xe08a3c].map(c => new T3.MeshStandardMaterial({ color: col(c), metalness: .9, roughness: .25, emissive: col(c), emissiveIntensity: .15 }));
+    ids.slice(0, 3).forEach((sid, i) => {
+      const s = S.get(sid); if (!s) return; s.st = 'podium'; s.pod = { x: PODX, y: spec[i][1], z: spec[i][0], i, t0: tNow };
+      const md = new T3.Mesh(new T3.CylinderGeometry(.075, .075, .02, 20), medalM[i]); md.position.set(.12, -.2, 0); s.m.body.add(md);
+      const rb = box(.28, .005, .03, mat(0x1d4ed8, .6)); rb.position.set(.28, -.18, 0); rb.rotation.z = .3; s.m.body.add(rb);
+      splash(X1 - .6, laneZ(s.lane), 30, 1.3);
+    });
+    play('sw_applause', 1); setTimeout(() => play('sw_cheer', .8), 900); swell(.95, 7);
+  }
+
   /* ---------- cameras: blocks, side tracking, overhead, finish ---------- */
   const camPos = new T3.Vector3(X0 - 12, 7, -PW / 2 - 9), camLook = new T3.Vector3(0, 0, 0);
   function camera(dt) {
@@ -259,14 +288,16 @@ function swimEngine(host, sq, opt = {}) {
     else if (!party && tNow - shot.t > (shot.k === 'side' ? 13 : 6)) shot = { k: lead && lead.x > X1 - 9 ? 'finish' : shot.k === 'side' ? (Math.random() < .5 ? 'over' : 'chase') : 'side', t: tNow };
     if (party) shot.k = 'party';
     const tp = new T3.Vector3(), tl = new T3.Vector3(), fx = clamp(me ? lx : (lx * .65 + mx * .35), X0 + 4, X1 - 4);
-    if (lite) { const z = me ? laneZ(me.lane) : 0; tp.set(fx - 6.5, 3.4, z - 5.2); tl.set(fx + 2.5, WY, z) }
+    if (podG) { const an = Math.sin(tNow * .25) * .7; tp.set(PODX - 8.5 * Math.cos(an), 3.4, -8.5 * Math.sin(an)); tl.set(PODX, 1.9, 0) }
+    else if (lite) { const z = me ? laneZ(me.lane) : 0; tp.set(fx - 6.5, 3.4, z - 5.2); tl.set(fx + 2.5, WY, z) }
     else if (shot.k === 'start') { tp.set(X0 - 9, 4.2, -PW / 2 - 4); tl.set(X0 + 6, .2, 0) }
     else if (shot.k === 'side') { tp.set(fx - 3, 7.5 + PW * .06, -PW / 2 - 10 - PW * .3); tl.set(fx + 3, WY, 0) }
     else if (shot.k === 'over') { tp.set(fx - 5, 13 + PW * .35, -2); tl.set(fx + 4, WY, 0) }
     else if (shot.k === 'chase') { const z = lead ? laneZ(lead.lane) : 0; tp.set(fx - 7, 3.2, z - 3); tl.set(fx + 3, WY, z) }
     else if (shot.k === 'finish') { tp.set(X1 + 3, 6.5, -PW / 2 - 5); tl.set(X1 - 7, WY, 0) }
+    else if (podG) { const an = Math.sin(tNow * .25) * .7; tp.set(PODX - 8.5 * Math.cos(an), lite ? 3.2 : 3.4, -8.5 * Math.sin(an)); tl.set(PODX, 1.9, 0) }
     else { tp.set(Math.sin(tNow * .12) * 20, 14, -Math.cos(tNow * .12) * (PW / 2 + 16)); tl.set(X1 - 10, 0, 0) }
-    const k = shot.k === 'side' || shot.k === 'over' || lite ? 1.8 : 1.2;
+    const k = shot.k === 'side' || shot.k === 'over' || lite ? 1.8 : podG ? 2.2 : 1.2;
     camPos.lerp(tp, Math.min(1, dt * k)); camLook.lerp(tl, Math.min(1, dt * k * 1.4)); cam.position.copy(camPos); cam.lookAt(camLook);
   }
 
@@ -304,7 +335,7 @@ function swimEngine(host, sq, opt = {}) {
     },
     boost(sid) { const s = S.get(sid); if (s) { s.boost = 1; s.splashW = .6 } },
     slip(sid) { const s = S.get(sid); if (s && s.st !== 'block') { s.slip = 1.1; splash(s.m.root.position.x + .5, laneZ(s.lane), 14, .9) } },
-    party() { party = true; play('sw_applause', 1); swell(.95, 6); S.forEach(s => { if (s.place && s.place <= 3) splash(X1 - .6, laneZ(s.lane), 40, 1.5) }) },
+    party(ids) { party = true; shot = { k: 'party', t: tNow }; podium(ids || order) },
     stop() { alive = false; cancelAnimationFrame(raf); ro.disconnect(); try { snd && snd.bed && snd.bed.stop(); snd && snd.st && snd.st.stop() } catch (e) {} const tg = $h('#swTags'); if (tg) tg.innerHTML = ''; scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { m.map && m.map.dispose(); m.dispose() }) }); R.dispose(); R.domElement.remove() },
     _dbg: { S, cam, scene, R, U },
   };

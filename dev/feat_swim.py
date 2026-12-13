@@ -26,9 +26,15 @@ CSS = r"""
 
 JS = r"""
 /* ======================= swimming (admin only) ======================= */
-const SW = { id: null, g: null, s: null, sid: null, seen: null, sseen: null, fin: new Set(), sh: null };
+const SW = { id: null, g: null, s: null, sid: null, seen: null, sseen: null, fin: new Set(), sh: null, party: null, sparty: null };
+// the pool shows the ranking: distance = right answers; among equal right answers the quicker one is slightly ahead
+function swList(sq, meSid) {
+  const st = carStand(sq, RACE.a), ok = {}, off = {}, cnt = {};
+  st.forEach(x => { ok[x.sid] = x.ok; off[x.sid] = cnt[x.ok] = (cnt[x.ok] || 0); cnt[x.ok]++ });
+  return carList(sq, meSid).map(it => ({ ...it, prog: Math.max(0, (ok[it.sid] || 0) - .12 * (off[it.sid] || 0)), fin: (sq.n || 0) > 0 && (ok[it.sid] || 0) >= sq.n }));
+}
 function swStop() { if (SW.g) { try { SW.g.stop() } catch (e) {} SW.g = null } SW.id = null }
-function swStopS() { if (SW.s) { try { SW.s.stop() } catch (e) {} } SW.s = null; SW.sid = null; SW.sseen = null }
+function swStopS() { if (SW.s) { try { SW.s.stop() } catch (e) {} } SW.s = null; SW.sid = null; SW.sseen = null; SW.sparty = null }
 function swEvents(key, onEv) { const seen = SW[key], now = new Set(); SW[key] = now; for (const [sid, m] of Object.entries(RACE.a || {})) for (const [j, v] of Object.entries(m || {})) if (/^\d+$/.test(j) && v) { const k = sid + ':' + j; now.add(k); if (seen && !seen.has(k)) onEv(sid, +j, v) } }
 function swCom(t) { const c = $('#swCom'); if (c) c.textContent = t }
 function swFeed(hex, txt) { const f = $('#swFeed'); if (!f) return; const i = document.createElement('i'); i.style.setProperty('--c', hex); i.textContent = txt; f.prepend(i); while (f.children.length > 4) f.lastChild.remove(); setTimeout(() => i.remove(), 6500) }
@@ -52,9 +58,9 @@ function drawSwimT(el) {
     if (v.ok && v.p > 1) { SW.g && SW.g.boost(sid); swFeed(c, `⚡ انطلاقة سريعة: ${names(sid)}`) } else if (v.ok) { SW.g && SW.g.boost(sid) } else { SW.g && SW.g.slip(sid); swFeed(c, `💦 ${names(sid)} يبتلع الماء`) }
     if (j === n - 1 && !SW.fin.has(sid)) { SW.fin.add(sid); swFeed(c, `🏁 ${names(sid)} وصل الحائط`) }
   });
-  if (SW.g) { SW.g.sync(carList(sq, null)); SW.g.ranks(st.map(x => x.sid)) }
+  if (SW.g) { SW.g.sync(swList(sq, null)); SW.g.ranks(st.map(x => x.sid)) }
   const prev = SW.prev || {}; SW.prev = {}; st.forEach((x, i) => { SW.prev[x.sid] = i });
-  const tw = $('#swTower'); if (tw) tw.innerHTML = `<h4><span>🏊 الترتيب</span><span>${st.length} سبّاح</span></h4>` + (st.length ? st.slice(0, 12).map((x, i) => `<div class="r${x.fin ? ' f' : ''}${prev[x.sid] != null && prev[x.sid] > i ? ' up' : ''}"><b>${i < 3 ? medal(i) : i + 1}</b><i style="background:${cols[x.sid] ? cols[x.sid].col : '#999'}"></i><span data-kid="${x.sid}">${esc(names(x.sid))}</span><em>✓${x.ok}/${n}${x.fin ? ' · ' + carTime(x.t) : ''}</em></div>`).join('') + (st.length > 12 ? `<div class="r"><b>…</b><i></i><span>و${st.length - 12} سبّاحين آخرين</span><em></em></div>` : '') : '<div class="r"><b></b><i></i><span>بانتظار ضغط الطلاب «ابدأ»</span><em></em></div>');
+  const tw = $('#swTower'); if (tw) tw.innerHTML = `<h4><span>🏊 الترتيب</span><span>${st.length} سبّاح</span></h4>` + (st.length ? st.slice(0, 12).map((x, i) => `<div class="r${x.fin ? ' f' : ''}${prev[x.sid] != null && prev[x.sid] > i ? ' up' : ''}"><b>${end && i < 3 ? medal(i) : i + 1}</b><i style="background:${cols[x.sid] ? cols[x.sid].col : '#999'}"></i><span data-kid="${x.sid}">${esc(names(x.sid))}</span><em>✓${x.ok}/${n}${x.fin ? ' · ' + carTime(x.t) : ''}</em></div>`).join('') + (st.length > 12 ? `<div class="r"><b>…</b><i></i><span>و${st.length - 12} سبّاحين آخرين</span><em></em></div>` : '') : '<div class="r"><b></b><i></i><span>بانتظار ضغط الطلاب «ابدأ»</span><em></em></div>');
   $('#swAn').innerHTML = anHTML(sq, RACE.a); { const rv = el.querySelector('.rq-view'); if (rv && rv._upd) rv._upd() }
   const full = el.classList.contains('fbfull');
   $('#swAct').innerHTML = `<button class="rbtn gvol" type="button" title="صوت اللعبة">${gvolLbl()}</button><button class="rbtn" id="fbFull">${full ? '🗗 تصغير' : '⛶ ملء الشاشة'}</button>` + (end ? '<button class="rbtn red" id="swExit">✕ خروج</button>' : '<button class="rbtn" id="rcHide">إغلاق مؤقت</button><button class="rbtn red" id="rcEnd">⏹ إنهاء السباق</button>');
@@ -63,7 +69,7 @@ function drawSwimT(el) {
   const c = el.querySelector('#rcEnd'); if (c) c.onclick = () => carFinish(false);
   const h = el.querySelector('#rcHide'); if (h) h.onclick = () => { RACE.open = false; el.hidden = true; drawRaceFab() };
   if (!end) { const on = [...T.st.values()].filter(s => s && s.info && s.info.name && s.info.online).length; if (st.length && st.every(x => x.fin) && st.length >= on) setTimeout(() => { if (RACE.sq === sq && sq.st === 'run' && carStand(sq, RACE.a).every(x => x.fin)) carFinish(true) }, 5000) }
-  else if (!el.querySelector('.tg-win')) setTimeout(() => {
+  else if (!el.querySelector('.tg-win') && SW.party !== sq.id) { SW.party = sq.id; SW.g && SW.g.party(carStand(sq, RACE.a).slice(0, 3).map(x => x.sid)); swCom('🏆 منصة التتويج'); setTimeout(() => {
     if (RACE.sq !== sq || el.querySelector('.tg-win') || !el.querySelector('#swS')) return;
     const fin = carStand(sq, RACE.a), ov = document.createElement('div'); ov.className = 'tg-win';
     const row = (x, i) => `<div><span>${medal(i)}</span><i class="dot" style="background:${(cols[x.sid] || {}).col || '#999'}"></i><b data-kid="${x.sid}">${esc(names(x.sid))}</b><span class="pts">✓ ${x.ok}/${n} · ⏱️ ${carTime(x.t)}</span></div>`;
@@ -72,8 +78,8 @@ function drawSwimT(el) {
       <div style="display:flex;gap:10px"><button class="rbtn" id="tgHard" style="background:#e0244f">📉 الأسئلة الأقل إجابة صحيحة</button><button class="rbtn" id="tgOk">إغلاق</button></div>`;
     el.querySelector('#swS').appendChild(ov); ov.querySelector('#tgOk').onclick = closeRace;
     ov.querySelector('#tgHard').onclick = () => { ov.remove(); const o = hardOrder(sq, RACE.a); if (o.length) rqOpen(o[0], o); else toast('لا توجد إجابات بعد') };
-    setTimeout(() => { FX.fanfare(); confetti(); SW.g && SW.g.party() }, 300);
-  }, 1800);
+    setTimeout(() => { FX.fanfare(); confetti() }, 300);
+  }, 11000) }
 }
 /* student: his swimmer, a camera beside his lane */
 const swSlot = sq => sq.vis === 'swim' && ((RACE.a || {})[S.sid] || {}).go ? '<div class="fbslot crslot swslot"></div>' : '';
@@ -91,7 +97,7 @@ function swStuSync(sq) {
   if (q) q.textContent = my ? (my.fin ? `🏁 ${carTime(my.t)}` : `✓ ${my.ok} · السؤال ${Math.min(my.d + 1, sq.n)} / ${sq.n}`) : '';
   if (!SW.s || SW.sid !== sq.id) return;
   swEvents('sseen', (sid, j, v) => { if (sq.st === 'end') return; if (v.ok) SW.s.boost(sid); else SW.s.slip(sid) });
-  SW.s.sync(carList(sq, S.sid)); SW.s.ranks(st.map(x => x.sid));
+  SW.s.sync(swList(sq, S.sid)); SW.s.ranks(st.map(x => x.sid)); if (sq.st === 'end' && !SW.sparty) { SW.sparty = sq.id; SW.s.party(st.slice(0, 3).map(x => x.sid)) }
 }
 function swTop(sq) { const st = carStand(sq, RACE.a), me = st.findIndex(x => x.sid === S.sid); swStuSync(sq); return `<span class="grow"></span>${me >= 0 ? `<span class="crpos">🏊 ${me + 1}<small>/ ${st.length}</small></span>` : ''}` }
 function swHello() { return `<div class="crhi"><div class="car">🏊</div><h1>سباق السباحة!</h1><ul><li>🏁 اضغط «ابدأ» لتقفز في الماء</li><li>✅ كل إجابة صحيحة تدفعك للأمام</li><li>⚡ الإجابة الصحيحة السريعة = انطلاقة قوية</li><li>💦 الإجابة الخطأ = تبتلع الماء وتتأخر</li><li>🏆 الأول: الأكثر إجابات صحيحة، ولو تساووا فالأسرع</li></ul></div>` }
