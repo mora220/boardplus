@@ -219,7 +219,7 @@ function bbEngine(host, sq, opt = {}) {
   const com = txt => { const c = $h('#bkCom'); if (c) c.textContent = txt };
 
   /* ---------- game state ---------- */
-  const G = { shown: { r: 0, b: 0 }, want: { r: 0, b: 0 }, q: [], phase: 'play', poss: Math.random() < .5 ? 'r' : 'b', step: null, shot: 24, ts: 1, end: null, qtxt: 'Q1', hold: 0, pace: 0, lastPass: 0 };
+  const G = { shown: { r: 0, b: 0 }, want: { r: 0, b: 0 }, q: [], phase: 'play', poss: Math.random() < .5 ? 'r' : 'b', step: null, shot: 24, ts: 1, end: null, qtxt: 'Q1', hold: 0, pace: 0, lastPass: 0, lastEv: 0, nextProbe: 5, arr: 0 };
   const B = { owner: null, fl: null, dph: 0, x: 0, y: 1, z: 0, lastB: 0 };
   let tNow = 0; const now = () => tNow;
   const hoopX = t => homeX(t) * HX;
@@ -243,12 +243,15 @@ function bbEngine(host, sq, opt = {}) {
     let sh = null, spot = null, fdur = 1.2;
     seq.push([seq.length ? .9 : .1, () => {
       const tm = team(t); sh = ev.pts === 3 ? tm[1 + ((Math.random() * 3) | 0)] : tm[(Math.random() * 5) | 0];
-      const a = ev.pts === 3 ? rnd(-1.1, 1.1) : rnd(-1.2, 1.2), d = ev.pts === 3 ? 7.25 : ev.pts === 2 ? (Math.random() < .5 ? 1.1 : rnd(3, 4.6)) : rnd(4, 6.2);
-      spot = { x: hx - s * Math.cos(a) * d, z: clamp(Math.sin(a) * d, -6.9, 6.9) }; if (ev.pts === 3 && Math.abs(spot.z) > 6.5) spot.x = hx - s * .4;
+      // a three from behind the arc (6.75 m; 6.6 m in the corners), a two from inside it, a miss from around the basket
+      const a = ev.pts === 3 ? rnd(-1.25, 1.25) : rnd(-1.1, 1.1), d = ev.pts === 3 ? rnd(7.3, 7.8) : ev.pts === 2 ? (Math.random() < .45 ? rnd(.9, 1.3) : rnd(2.4, 4.8)) : rnd(1.4, 5.2);
+      spot = { x: hx - s * Math.cos(a) * d, z: clamp(Math.sin(a) * d, -7.05, 7.05) };
+      if (ev.pts === 3 && Math.abs(Math.sin(a) * d) > 6.3) { spot.z = Math.sign(Math.sin(a)) * 7.05; spot.x = hx - s * rnd(.3, 1.6) }
+      G.arr = now();
       sh.tx = spot.x; sh.tz = spot.z; if (B.owner !== sh) pass(sh);
-      com(ev.pts === 3 ? `${ev.name || TEAMS[t].n} خلف القوس…` : ev.pts ? `${ev.name || TEAMS[t].n} يهاجم السلة` : `${TEAMS[t].n} يحاول التسجيل`);
+      com(ev.pts === 3 ? `${ev.name || TEAMS[t].n} خلف القوس…` : ev.pts ? `${ev.name || TEAMS[t].n} يهاجم السلة` : ev.idle ? `${TEAMS[t].n} يبني هجمة…` : `${TEAMS[t].n} يحاول التسجيل`);
     }]);
-    seq.push([1.05, () => { if (B.owner !== sh) giveBall(sh); sh.act = 'shoot'; sh.at = now(); sh.tx = sh.x; sh.tz = sh.z; G.focus = { x: hx * .82, z: 0, until: now() + 2.6 } }]);
+    seq.push([() => !spot || Math.hypot(sh.x - spot.x, sh.z - spot.z) < .3 || now() - G.arr > 2.6 ? 0 : 1e9, () => { if (spot) { sh.x = spot.x; sh.z = spot.z; sh.vx = sh.vz = 0 } if (B.owner !== sh) giveBall(sh); sh.act = 'shoot'; sh.at = now(); sh.tx = sh.x; sh.tz = sh.z; G.focus = { x: hx * .82, z: 0, until: now() + 2.6 } }]);
     seq.push([.42, () => {
       const make = ev.pts > 0, rel = { x: sh.x + (hx - sh.x) * .04, y: 2.75, z: sh.z }, dist = Math.hypot(hx - sh.x, sh.z), dur = .75 + dist * .055; fdur = dur;
       const lay = dist < 1.6, peak = lay ? .6 : 1.6 + dist * .09;
@@ -270,7 +273,7 @@ function bbEngine(host, sq, opt = {}) {
       else { G.poss = o; setup() }
     }]);
     seq.push([.5, () => {}]);
-    G.step = { seq, i: 0, t: now() };
+    G.step = { seq, i: 0, t: now() }; G.lastEv = now();
   }
   function stepSeq() {
     const st = G.step; if (!st) return;
@@ -324,6 +327,8 @@ function bbEngine(host, sq, opt = {}) {
     G.shot = Math.max(0, G.shot - 1 / 60 * G.ts);
     if (now() - G.lastPass > rnd(1.6, 2.8)) { const mates = team(B.owner.t).filter(p => p !== B.owner); pass(mates[(Math.random() * mates.length) | 0]) }
     if (G.shot <= 0) { G.shot = 24; play('bb_buzzer', .25) }
+    // nobody is scoring: the team with the ball still attacks, gets near the basket, and misses
+    if (!G.q.length && now() - G.lastEv > G.nextProbe) { G.nextProbe = rnd(6, 10); run({ t: G.poss, pts: 0, name: '', idle: 1 }) }
   }
   function nets_(dt) { nets.forEach(n => { if (n.pull <= 0) return; n.pull = Math.max(0, n.pull - dt * 1.6); const a = n.net.geometry.attributes.position, k = Math.sin(n.pull * Math.PI); for (let i = 0; i < a.count; i++) { const r = Math.floor(i / 12); a.array[i * 3 + 1] = n.base[i * 3 + 1] * (1 + k * .5); a.array[i * 3] = n.base[i * 3] * (1 - k * .25 * r / 6); a.array[i * 3 + 2] = n.base[i * 3 + 2] * (1 - k * .25 * r / 6) } a.needsUpdate = true }) }
 
