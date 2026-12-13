@@ -281,6 +281,7 @@ body.role-t [data-kid],#teacher [data-kid],#qzRun [data-kid]{cursor:pointer}[dat
 .dlg .tlist,.dlg .alive,.dlg .afilt,.dlg .astats{flex-shrink:0}
 .dlg .astats{grid-template-columns:repeat(5,1fr)}
 @media(max-width:560px){.dlg .astats{grid-template-columns:repeat(3,1fr)}}
+.mixn{display:inline-flex;align-items:center;gap:.18em;direction:ltr;unicode-bidi:isolate;vertical-align:middle}
 .sc .rn{border:0;background:transparent;color:var(--muted);width:24px;height:24px;border-radius:6px;display:grid;place-items:center;flex:none}
 .sc .rn:hover{background:var(--accent-soft);color:var(--accent)}
 .sc .rn svg{width:14px;height:14px}
@@ -6134,7 +6135,7 @@ function pwaPill() {
 /* ======================= answers as text (AI questions) ======================= */
 function sqOpt(i) { const o = RACE.sq && RACE.sq.opts && RACE.sq.opts[i]; const a = o && (Array.isArray(o) ? o : Object.values(o)); return a && a.length === 4 && a.every(x => typeof x === 'string' && x) ? a : null }
 const optLong = i => { const o = sqOpt(i); return !!o && o.some(x => x.length > 6) };
-const fracHTML = t => esc(String(t)).replace(/([0-9٠-٩]+)\s*\/\s*([0-9٠-٩]+)/g, '<span class="frc"><b>$1</b><b>$2</b></span>');   // a/b as a stacked fraction
+const fracHTML = t => esc(String(t)).replace(/([0-9٠-٩]+)\s+([0-9٠-٩]+)\s*\/\s*([0-9٠-٩]+)/g, '<span class="mixn">$1<span class="frc"><b>$2</b><b>$3</b></span></span>').replace(/([0-9٠-٩]+)\s*\/\s*([0-9٠-٩]+)/g, '<span class="frc"><b>$1</b><b>$2</b></span>');   // a/b as a stacked fraction
 function optText(c, kind, i) { const o = kind !== 'tf' && sqOpt(i); return o ? o['ABCD'.indexOf(c)] || optLabel(c, kind) : optLabel(c, kind) }
 function cropQ(src) {
   return new Promise(res => { const im = new Image(); im.onload = () => { try { const c = document.createElement('canvas'), h = Math.round(im.height * .545); c.width = im.width; c.height = h; c.getContext('2d').drawImage(im, 0, 0, im.width, h, 0, 0, im.width, h); res(c.toDataURL('image/jpeg', .86)) } catch (e) { res(src) } }; im.onerror = () => res(src); im.src = src });
@@ -9003,7 +9004,8 @@ const rtLH = (l, fs) => l.fr ? fs * 2.3 : fs * 1.4, rtHeight = (L, fs) => L.line
 function rtDraw(x, L, ax, y, fs, F, wt, rtl, align, col) {
   for (const ln of L.lines) {
     const lh = rtLH(ln, fs), cy = y + lh / 2; let cur = align === 'center' ? (rtl ? ax + ln.w / 2 : ax - ln.w / 2) : ax;
-    for (const wd of ln.ws) {
+    const ws = ln.ws.slice(); if (rtl) for (let i = 0; i < ws.length - 1; i++) { const a = ws[i], b = ws[i + 1]; if (a.parts.length === 1 && a.parts[0].t != null && /^[0-9٠-٩]+$/.test(a.parts[0].t) && b.parts[0] && b.parts[0].f) { ws[i] = b; ws[i + 1] = a; i++ } }
+    for (const wd of ws) {
       for (const p of wd.parts) {
         x.fillStyle = col;
         if (p.t != null) { x.font = F(fs, wt); x.textBaseline = 'middle'; x.direction = rtl ? 'rtl' : 'ltr'; x.textAlign = rtl ? 'right' : 'left'; x.fillText(p.t, cur, cy + fs * .05) }
@@ -9540,7 +9542,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '94a2ddff90';
+const BUILD = '1d14cb9e2e';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
