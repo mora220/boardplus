@@ -3532,6 +3532,8 @@ async function teacherStart() {
   ROLE = 't';
   show('teacher'); initTeacherUI(); applyTeacherBrand();
   let code = ls.get('rb_code_' + ME.uid);
+  // opened from the Google Meet add-on as the class's teacher: reopen that class if it is this teacher's
+  const want = ss.get('rb_meet_teach'); if (want) { ss.del('rb_meet_teach'); try { const w = await DB.get(`sessions/${want}/meta`); if (w && w.active && (!w.owner || w.owner === ME.uid)) code = want; else toast('الحصة ' + want + ' مش حصتك أو انتهت، فتحتلك حصتك', true) } catch (e) {} }
   try {
     if (code) { const m = await DB.get(`sessions/${code}/meta`); if (!m || !m.active || (m.owner && m.owner !== ME.uid)) code = null }
     const fresh = !code; attach(code || await createSession()); if (fresh) afterNewSession();
@@ -10091,6 +10093,8 @@ const BUILD = '5707a86b46';
 /* ======================= boot ======================= */
 try { Promise.all(['600 40px "IBM Plex Sans Arabic"', '700 40px "IBM Plex Sans Arabic"', '700 40px "Aref Ruqaa"'].map(f => document.fonts.load(f))).then(() => { [tBoard, fBoard, S.board].forEach(bd => bd && bd.mark()); queueThumb() }) } catch (e) {}
 (function boot() {
+  const mt = location.search.match(/[?&]teach=(\d{6})/);
+  if (mt) { ss.set('rb_meet_teach', mt[1]); ss.set('rb_admin', '1') }
   const m = location.hash.match(/^#j-(\d{6})$/) || location.search.match(/[?&]code=(\d{6})/);
   if (m) {
     $('#jCode').value = m[1]; lookupTeacher(m[1]);

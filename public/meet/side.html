@@ -38,6 +38,11 @@
   <button class="go" id="go" disabled>اعرض السبورة للجميع</button>
   <button class="ghost" id="open">افتح BoardPlus لبدء حصة</button>
   <div class="msg" id="msg"></div>
+  <div id="inv" hidden>
+    <p style="margin-top:14px">لو طالب مش شايف السبورة، ابعتله الرابط ده في شات الاجتماع:</p>
+    <input id="link" readonly style="font:600 14px/1.4 ui-monospace,monospace;letter-spacing:0">
+    <button class="ghost" id="copy">انسخ رابط دخول الطلاب</button>
+  </div>
 <script>
   const P = new URLSearchParams(location.search).get('p') || '', $ = s => document.querySelector(s);
   const code = $('#code'), go = $('#go'), msg = $('#msg');
@@ -46,6 +51,12 @@
   const check = () => { code.value = toAr(code.value); go.disabled = code.value.length !== 6 }; code.oninput = check; check();
   $('#open').onclick = () => window.open('https://boardplus.mawhibax.com/#teacher', '_blank', 'noopener');
   let side = null;
+  const showInv = () => { $('#link').value = `${location.origin}/#j-${code.value}`; $('#inv').hidden = false };
+  $('#copy').onclick = async () => {
+    const l = $('#link'); l.select();
+    try { await navigator.clipboard.writeText(l.value) } catch (e) { try { document.execCommand('copy') } catch (x) {} }
+    $('#copy').textContent = '✓ اتنسخ، الصقه في شات الاجتماع';
+  };
   window.addEventListener('load', async () => {
     try {
       if (!P) throw new Error('رقم مشروع جوجل (p) غير موجود في رابط الإضافة');
@@ -55,11 +66,12 @@
   });
   go.onclick = async () => {
     if (!side) { msg.textContent = 'افتح الإضافة من داخل اجتماع جوجل ميت'; return }
-    try { sessionStorage.setItem('bp_meet_code', code.value) } catch (e) {}
+    try { sessionStorage.setItem('bp_meet_code', code.value); localStorage.setItem('bp_meet_teach', code.value) } catch (e) {}
     go.disabled = true; msg.className = 'msg'; msg.textContent = '';
     try {
       await side.startActivity({ mainStageUrl: `${location.origin}/meet/stage.html?p=${encodeURIComponent(P)}&code=${code.value}` });
       msg.className = 'msg ok'; msg.textContent = '✓ السبورة ظاهرة الآن على الشاشة الرئيسية';
+      showInv();
     } catch (e) { msg.textContent = 'تعذّر فتح السبورة: ' + (e && e.message || e) }
     go.disabled = false;
   };
