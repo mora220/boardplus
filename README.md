@@ -87,3 +87,17 @@ cd dev
 python3 make_board.py && python3 make_games.py   # يبني public/ من ملفات المصدر
 node emu.mjs                                      # خادم محاكاة محلي على localhost:8787
 ```
+
+## تطبيق زووم (Zoom App)
+
+| الملف | وظيفته |
+|---|---|
+| `public/zoom/app.html` | الصفحة اللي زووم بيفتحها جوه الاجتماع (Home URL): المضيف يربط كود الحصة بالاجتماع، والطلاب يدخلوا السبورة لوحدهم |
+| `public/zoom/installed.html` | صفحة «اتضاف لزووم» بعد إضافة التطبيق |
+| `public/zoom/appssdk-0.16.44.js` | Zoom Apps SDK (رخصة MIT) مستضافة محليًا |
+| `public/_headers` | هيدرز الأمان الأربعة اللي زووم بيطلبها (OWASP) على كل الصفحات |
+| `src/worker.js` | `/zoom/auth` (رابط الرجوع بعد الإضافة) و`/api/zoom/link` (كود الحصة لكل اجتماع، بيتمسح بعد 12 ساعة) |
+
+- قيم اختيارية في Cloudflare (Secrets): `ZOOM_CLIENT_ID` و`ZOOM_CLIENT_SECRET` (Production) و`ZOOM_DEV_CLIENT_ID` و`ZOOM_DEV_CLIENT_SECRET` (Development).
+  لما تتحط: بعد إضافة التطبيق زووم بيفتحه لوحده، والسيرفر بيتأكد من زووم إن اللي بيربط الحصة هو المضيف فعلًا. من غيرها التطبيق شغال عادي.
+- التطبيق مش بيحفظ أي توكن أو بيانات من زووم.

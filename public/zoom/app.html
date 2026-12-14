@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@700;800&family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="/teams/style.css">
+<title>BoardPlus · Zoom</title>
+<style>.small{font-size:12.5px;color:#6b7190}.row{display:flex;gap:8px}.row button{flex:1}</style>
+</head>
+<body>
+  <div class="center" id="wait">جاري فتح BoardPlus…</div>
+
+  <!-- the meeting's host or co-host -->
+  <div class="pad" id="teach" hidden>
+    <div class="brand"><img src="/icons/icon-192.png" alt=""><b>BoardPlus</b></div>
+    <p>اربط حصتك بالاجتماع، والطلاب اللي فاتحين BoardPlus في زووم يدخلوا السبورة لوحدهم.</p>
+    <ol>
+      <li>ابدأ حصتك من BoardPlus (الزر تحت بيفتحه في المتصفح).</li>
+      <li>اكتب كود الحصة هنا.</li>
+      <li>اضغط «اربط الحصة وادعُ الطلاب».</li>
+    </ol>
+    <label for="code">كود الحصة</label>
+    <input id="code" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="off">
+    <button class="go" id="link" disabled>اربط الحصة وادعُ الطلاب</button>
+    <div class="msg" id="msg"></div>
+    <div id="after" hidden>
+      <button class="ghost" id="chat">ابعت رابط الدخول في شات الاجتماع</button>
+      <p class="small" style="margin-top:10px">الطالب اللي داخل زووم من غير حساب بيدخل من الرابط ده:</p>
+      <input id="url" readonly style="font:600 13px/1.4 ui-monospace,monospace;letter-spacing:0">
+      <button class="ghost" id="copy">انسخ رابط دخول الطلاب</button>
+      <button class="ghost" id="here">افتح السبورة هنا كمعلم</button>
+    </div>
+    <hr>
+    <button class="ghost" id="open">افتح BoardPlus في المتصفح لبدء حصة</button>
+  </div>
+
+  <!-- a student (participant) in the meeting -->
+  <div class="pad" id="stu" hidden>
+    <div class="brand"><img src="/icons/icon-192.png" alt=""><b>BoardPlus</b></div>
+    <p id="stuWait">مستنيين المعلم يفتح الحصة… أول ما يفتحها هتدخل السبورة لوحدك.</p>
+    <label for="scode">أو اكتب كود الحصة</label>
+    <input id="scode" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="off">
+    <button class="go" id="sgo" disabled>ادخل السبورة</button>
+  </div>
+
+  <!-- opened from Zoom's Apps tab, outside a meeting -->
+  <div class="pad" id="home" hidden>
+    <div class="brand"><img src="/icons/icon-192.png" alt=""><b>BoardPlus</b></div>
+    <p>BoardPlus سبورة تفاعلية للحصة: المعلم يكتب ويصحّح، والطلاب يكتبوا ويحلّوا لحظيًا.</p>
+    <p>افتحه من جوه اجتماع زووم (زر Apps) عشان تربط حصتك بالاجتماع ويدخل الطلاب منه.</p>
+    <button class="go" id="hopen">افتح BoardPlus في المتصفح</button>
+    <label for="hcode" style="margin-top:16px">طالب؟ اكتب كود الحصة</label>
+    <input id="hcode" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="off">
+    <button class="ghost" id="hgo" disabled>ادخل السبورة</button>
+  </div>
+
+<script type="module">
+import zoomSdk from '/zoom/appssdk-0.16.44.js';
+const $ = s => document.querySelector(s), SITE = location.origin;
+const code6 = v => String(v || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '').slice(0, 6);
+const joinUrl = c => `${SITE}/#j-${c}`;
+const board = c => location.replace(`/?code=${c}&zoom=1`);
+const show = id => { $('#wait').hidden = true; $(id).hidden = false };
+const codeBox = (inp, btn, go) => { const f = () => { inp.value = code6(inp.value); btn.disabled = inp.value.length !== 6 }; inp.oninput = f; f(); btn.onclick = () => go(inp.value); inp.onkeydown = e => { if (e.key === 'Enter' && !btn.disabled) btn.click() } };
+const openSite = async u => { try { await zoomSdk.openUrl({ url: u }) } catch (e) { location.href = u } };
+const LS = { get: k => { try { return localStorage.getItem(k) || '' } catch (e) { return '' } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch (e) {} } };
+const CAPS = ['getRunningContext', 'getUserContext', 'getMeetingUUID', 'getAppContext', 'sendAppInvitationToAllParticipants', 'sendMessageToChat', 'openUrl', 'onMyUserContextChange', 'onRunningContextChange'];
+
+async function start() {
+  let cfg;
+  try { cfg = await Promise.race([zoomSdk.config({ capabilities: CAPS }), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 6000))]) }
+  catch (e) { location.replace('/'); return }                       // not inside Zoom: the normal site
+  const rc = cfg.runningContext || '';
+  if (!/^in(Meeting|Webinar|Collaborate|Immersive)$/.test(rc)) return home();
+  let m = '', role = '';
+  try { m = (await zoomSdk.getMeetingUUID()).meetingUUID || '' } catch (e) {}
+  try { role = (await zoomSdk.getUserContext()).role || '' } catch (e) {}
+  if (/^(host|cohost|co-host)$/i.test(role)) return teacher(m); else return student(m);
+}
+
+function home() {
+  show('#home');
+  $('#hopen').onclick = () => openSite(SITE + '/#teacher');
+  codeBox($('#hcode'), $('#hgo'), board);
+}
+
+function student(m) {
+  show('#stu');
+  codeBox($('#scode'), $('#sgo'), board);
+  if (!m) { $('#stuWait').textContent = 'اكتب كود الحصة اللي المعلم كتبه.'; return }
+  const look = async () => {
+    try { const r = await (await fetch('/api/zoom/link?m=' + encodeURIComponent(m), { cache: 'no-store' })).json(); if (r && /^\d{6}$/.test(r.code || '')) { board(r.code); return } } catch (e) {}
+    setTimeout(look, 4000);
+  };
+  look();
+}
+
+async function teacher(m) {
+  show('#teach');
+  const code = $('#code'), go = $('#link'), msg = $('#msg');
+  const say = (t, ok) => { msg.className = ok ? 'msg ok' : 'msg'; msg.textContent = t };
+  code.value = LS.get('bp_zoom_code');
+  if (m) { try { const r = await (await fetch('/api/zoom/link?m=' + encodeURIComponent(m), { cache: 'no-store' })).json(); if (r && r.code) { code.value = r.code; ready(r.code, true) } } catch (e) {} }
+  codeBox(code, go, async c => {
+    say(''); go.disabled = true;
+    try {
+      let ctx = ''; try { ctx = (await zoomSdk.getAppContext()).context || '' } catch (e) {}
+      const r = await fetch('/api/zoom/link', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ m, code: c, ctx }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { say(j.error === 'no session' ? 'الحصة دي مش مفتوحة. ابدأ الحصة من BoardPlus الأول، أو اتأكد من الكود.' : (j.error === 'role' ? 'ربط الحصة للمضيف أو المضيف المشارك بس.' : 'ما قدرتش أربط الحصة، جرّب تاني.')); return }
+      LS.set('bp_zoom_code', c); ready(c, false);
+      try { await zoomSdk.sendAppInvitationToAllParticipants(); say('✓ الحصة اتربطت، واتبعتت دعوة لكل الحضور يفتحوا BoardPlus', true) }
+      catch (e) { say('✓ الحصة اتربطت. الطلاب اللي يفتحوا BoardPlus من زر Apps هيدخلوا السبورة لوحدهم', true) }
+    } catch (e) { say('ما قدرتش أوصل للسيرفر، اتأكد من النت وجرّب تاني.') }
+    finally { go.disabled = code.value.length !== 6 }
+  });
+  $('#open').onclick = () => openSite(SITE + '/#teacher');
+}
+
+function ready(c, quiet) {
+  $('#after').hidden = false; $('#url').value = joinUrl(c);
+  if (quiet) { const msg = $('#msg'); msg.className = 'msg ok'; msg.textContent = '✓ الحصة ' + c + ' مربوطة بالاجتماع ده' }
+  $('#chat').onclick = async () => {
+    try { await zoomSdk.sendMessageToChat({ message: 'ادخل سبورة الحصة على BoardPlus: ' + joinUrl(c) + ' (كود الحصة ' + c + ')' }); $('#chat').textContent = '✓ اتبعت في الشات' }
+    catch (e) { $('#chat').textContent = 'ما قدرتش أبعته، انسخ الرابط والصقه في الشات' }
+  };
+  $('#copy').onclick = async () => {
+    const l = $('#url'); l.select();
+    try { await navigator.clipboard.writeText(l.value) } catch (e) { try { document.execCommand('copy') } catch (x) {} }
+    $('#copy').textContent = '✓ اتنسخ، الصقه في شات الاجتماع';
+  };
+  $('#here').onclick = () => location.replace(`/?teach=${c}&zoom=1`);
+}
+
+start();
+</script>
+</body>
+</html>

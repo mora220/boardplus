@@ -184,11 +184,86 @@ async function handwriting(req) {
 }
 
 /* ---------------- Worker entry ---------------- */
+/* ---------------- Zoom App (BoardPlus inside Zoom meetings) ----------------
+   /zoom/app      the page Zoom opens in a meeting (static, public/zoom/app.html)
+   /zoom/auth     where Zoom sends the browser after someone adds the app: exchange the code, then open the app in Zoom
+   /api/zoom/link a meeting's current class code: the teacher sets it, the students' Zoom app reads it and joins
+   Optional secrets (Cloudflare): ZOOM_CLIENT_ID / ZOOM_CLIENT_SECRET (production) and ZOOM_DEV_CLIENT_ID / ZOOM_DEV_CLIENT_SECRET (development).
+   Without them the app still works; after adding it, people see a short "open it from Zoom" page. Zoom tokens are never stored. */
+const zoomCreds = env => [[env.ZOOM_CLIENT_ID, env.ZOOM_CLIENT_SECRET], [env.ZOOM_DEV_CLIENT_ID, env.ZOOM_DEV_CLIENT_SECRET]].filter(([i, s]) => i && s);
+async function zoomAuth(url, env) {
+  const done = new URL('/zoom/installed', url.origin), code = url.searchParams.get('code') || '';
+  if (!code || !/^[A-Za-z0-9._~-]{4,400}$/.test(code)) return Response.redirect(done.href, 302);
+  for (const [id, sec] of zoomCreds(env)) {
+    try {
+      const t = await fetch('https://zoom.us/oauth/token', { method: 'POST', headers: { authorization: 'Basic ' + btoa(id + ':' + sec), 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: url.origin + '/zoom/auth' }) });
+      if (!t.ok) continue;
+      const tok = (await t.json()).access_token; if (!tok) continue;
+      const d = await fetch('https://api.zoom.us/v2/zoomapp/deeplink', { method: 'POST', headers: { authorization: 'Bearer ' + tok, 'content-type': 'application/json' }, body: JSON.stringify({ action: 'go' }) });
+      const link = d.ok ? (await d.json()).deeplink : '';
+      if (link && (/^zoom(us|mtg)?:\/\//i.test(link) || /^https:\/\/([a-z0-9-]+\.)*zoom\.us\//i.test(link))) return new Response(null, { status: 302, headers: { location: link, 'cache-control': 'no-store' } });
+      break;
+    } catch (e) {}
+  }
+  return Response.redirect(done.href, 302);
+}
+// the Zoom App context (zoomSdk.getAppContext): AES-256-GCM with a key made from the app's client secret
+async function zoomContext(ctx, env) {
+  const raw = b64u(String(ctx || ''));
+  for (const [, sec] of zoomCreds(env)) {
+    try {
+      let o = 0; const ivl = raw[o]; o += 1; const iv = raw.slice(o, o + ivl); o += ivl;
+      const al = raw[o] | (raw[o + 1] << 8); o += 2; const aad = raw.slice(o, o + al); o += al;
+      const cl = raw[o] | (raw[o + 1] << 8) | (raw[o + 2] << 16) | (raw[o + 3] << 24); o += 4;
+      const ct = raw.slice(o, o + cl); o += cl; const tag = raw.slice(o, o + 16);
+      const kraw = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sec));
+      const key = await crypto.subtle.importKey('raw', kraw, 'AES-GCM', false, ['decrypt']);
+      const body = new Uint8Array(ct.length + tag.length); body.set(ct); body.set(tag, ct.length);
+      const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv, additionalData: aad, tagLength: 128 }, key, body);
+      const c = JSON.parse(new TextDecoder().decode(pt));
+      const exp = +c.exp || 0; if (exp && (exp > 1e12 ? exp : exp * 1000) < Date.now()) return null;
+      return c;
+    } catch (e) {}
+  }
+  return null;
+}
+const ZM_RE = /^[A-Za-z0-9+/=_-]{6,128}$/;
+async function zoomRoom(env, m) {
+  const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('bp-zoom:' + m)))].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 40);
+  return { name: 'z:' + h, stub: roomStub(env, 'z:' + h) };
+}
+async function classActive(env, code) {
+  const r = await roomStub(env, 's:' + code).fetch(new Request('https://room/get?path=meta/active', { headers: new Headers({ 'X-Room': 's:' + code }) }));
+  return ((await r.json().catch(() => ({}))) || {}).v === true;
+}
+async function zoomLink(req, url, env) {
+  if (req.method === 'POST') {
+    const b = await req.json().catch(() => ({})); let m = String(b.m || ''); const code = String(b.code || '');
+    if (!/^\d{6}$/.test(code)) return json({ error: 'bad' }, 400);
+    if (zoomCreds(env).length) {                       // with the secrets set, only the meeting's host or co-host (as Zoom says) can link a class
+      const c = await zoomContext(b.ctx, env); if (!c) return json({ error: 'context' }, 403);
+      const role = String(c.attendrole || '').toLowerCase(); if (role && !['host', 'co-host', 'cohost'].includes(role)) return json({ error: 'role' }, 403);
+      if (c.mid) m = String(c.mid);
+    }
+    if (!ZM_RE.test(m)) return json({ error: 'bad' }, 400);
+    if (!(await classActive(env, code))) return json({ error: 'no session' }, 404);
+    const z = await zoomRoom(env, m);
+    return z.stub.fetch(new Request('https://room/zlink', { method: 'POST', headers: new Headers({ 'X-Room': z.name }), body: JSON.stringify({ code }) }));
+  }
+  const m = url.searchParams.get('m') || ''; if (!ZM_RE.test(m)) return json({ error: 'bad' }, 400);
+  const z = await zoomRoom(env, m);
+  const code = (((await (await z.stub.fetch(new Request('https://room/zlink', { headers: new Headers({ 'X-Room': z.name }) }))).json().catch(() => ({}))) || {}).code) || '';
+  return json({ code: /^\d{6}$/.test(code) && await classActive(env, code) ? code : '' });
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    if (url.pathname === '/zoom/auth') return zoomAuth(url, env);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     try {
+      if (url.pathname === '/api/zoom/link') return await zoomLink(req, url, env);
       if (url.pathname.startsWith('/api/voice/')) return await voice(req, url, env);
       if (url.pathname === '/api/hw') return await handwriting(req);
       if (url.pathname === '/api/ws') {
@@ -489,6 +564,15 @@ export class Room extends DurableObject {
       this.tree = { meta: { active: true, created: Date.now(), locked: false, bgType: 'plain', timerEnd: 0, owner: b.owner }, tinfo: clean(b.tinfo) || {} };
       this.markDirty([]); this.flush();
       return json({ ok: true });
+    }
+    if (url.pathname === '/zlink' && this.kind === 'z') {              // a Zoom meeting's class code (internal; deleted 12h after it was last set)
+      if (req.method === 'POST') {
+        const b = await req.json().catch(() => ({})); if (!/^\d{6}$/.test(String(b.code || ''))) return json({ error: 'bad' }, 400);
+        this.apply({ internal: true }, [[['code'], String(b.code)], [['at'], Date.now()]]); this.flush();
+        await this.ctx.storage.setAlarm(Date.now() + EXPIRE_MS);
+        return json({ ok: true });
+      }
+      return json({ code: getIn(this.tree, ['code']) || '' });
     }
     if (url.pathname === '/byemail' && this.kind === 'd') {              // directory: the BoardPlus account of a verified email (internal, used to link Saqr teachers)
       const e = (url.searchParams.get('e') || '').toLowerCase(), all = getIn(this.tree, ['teachers']) || {};

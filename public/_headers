@@ -1,0 +1,7 @@
+# Security headers on every page and file. Zoom opens BoardPlus inside meetings only when these four are present.
+# Keep the CSP loose: Google Meet and Microsoft Teams show BoardPlus in frames, and the board loads fonts, Firebase and libraries from other sites.
+/*
+  Strict-Transport-Security: max-age=31536000
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy: base-uri 'self'; object-src 'none'
