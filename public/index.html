@@ -2847,6 +2847,18 @@ function cloudRT() {
         const c = await fa.signInWithEmailAndPassword(d.email, d.pass); return { uid: c.user.uid };
       }
       if (fa) {
+        if (window.top !== window) {
+          const w = window.open('/auth-pop.html', 'bp_auth', 'width=460,height=620');
+          if (!w) throw { code: 'auth/popup-blocked' };
+          const cr = await new Promise((res, rej) => {
+            const done = () => { removeEventListener('message', on); clearInterval(t) };
+            const on = e => { if (e.origin !== location.origin || !e.data || !e.data.bpAuth) return; done(); const a = e.data.bpAuth; a.err ? rej({ code: a.err }) : res(a) };
+            addEventListener('message', on);
+            const t = setInterval(() => { let c = false; try { c = w.closed } catch (x) {} if (c) { setTimeout(() => { done(); rej({ code: 'auth/popup-closed-by-user' }) }, 400) } }, 800);
+          });
+          const c = await fa.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(cr.idToken || null, cr.accessToken || null));
+          return { uid: c.user.uid };
+        }
         const p = new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });
         try { const c = await fa.signInWithPopup(p); return { uid: c.user.uid } }
         catch (e) { if (e && (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment')) { await fa.signInWithRedirect(p); return null } throw e }
@@ -10066,7 +10078,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '5707a86b46';
+const BUILD = 'eb136afb40';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
