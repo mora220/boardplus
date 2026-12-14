@@ -38,7 +38,10 @@ def apply(s, rep):
             "          return { uid: c.user.uid };\n"
             "        }\n"
             "        const p = new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });\n")
-    # 3) inside Meet the stage is short: open the teacher board in the board-focus layout (tools on the side, board big)
-    s = rep(s, "  const want = ss.get('rb_meet_teach');",
-            "  if (window.top !== window || /[?&]meet=1/.test(location.search)) setTimeout(() => { if (ROLE === 't' && !document.body.classList.contains('tfull')) { document.body.classList.add('tfull'); const b = document.querySelector('#tTools use[href=\"#i-full\"]'); b && b.closest('button').classList.add('on') } }, 900);\n  const want = ss.get('rb_meet_teach');")
+    # 3) inside Meet the stage is short: keep the teacher board in the board-focus layout (tools on the side, board big)
+    #    until the teacher leaves it themselves (exit-full button / ⛶); re-checked every second so a late re-render can't undo it
+    s = rep(s, "function toggleFull(on) {\n  if (on === undefined) on = !document.body.classList.contains('tfull');\n",
+            "let MEET_FULL = window.top !== window || /[?&]meet=1/.test(location.search);\n"
+            "setInterval(() => { if (MEET_FULL && ROLE === 't' && !$('#teacher').hidden && !document.body.classList.contains('tfull')) { document.body.classList.add('tfull'); const b = document.querySelector('#tTools use[href=\"#i-full\"]'); b && b.closest('button').classList.add('on') } }, 1000);\n"
+            "function toggleFull(on) {\n  if (on === undefined) on = !document.body.classList.contains('tfull');\n  if (!on) MEET_FULL = false;\n")
     return s

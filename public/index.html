@@ -3545,7 +3545,6 @@ async function teacherStart() {
   show('teacher'); initTeacherUI(); applyTeacherBrand();
   let code = ls.get('rb_code_' + ME.uid);
   // opened from the Google Meet add-on as the class's teacher: reopen that class if it is this teacher's
-  if (window.top !== window || /[?&]meet=1/.test(location.search)) setTimeout(() => { if (ROLE === 't' && !document.body.classList.contains('tfull')) { document.body.classList.add('tfull'); const b = document.querySelector('#tTools use[href="#i-full"]'); b && b.closest('button').classList.add('on') } }, 900);
   const want = ss.get('rb_meet_teach'); if (want) { ss.del('rb_meet_teach'); try { const w = await DB.get(`sessions/${want}/meta`); if (w && w.active && (!w.owner || w.owner === ME.uid)) code = want; else toast('الحصة ' + want + ' مش حصتك أو انتهت، فتحتلك حصتك', true) } catch (e) {} }
   try {
     if (code) { const m = await DB.get(`sessions/${code}/meta`); if (!m || !m.active || (m.owner && m.owner !== ME.uid)) code = null }
@@ -8497,8 +8496,11 @@ function imgEdit(on) {
 }
 
 /* ======================= fullscreen + shortcuts ======================= */
+let MEET_FULL = window.top !== window || /[?&]meet=1/.test(location.search);
+setInterval(() => { if (MEET_FULL && ROLE === 't' && !$('#teacher').hidden && !document.body.classList.contains('tfull')) { document.body.classList.add('tfull'); const b = document.querySelector('#tTools use[href="#i-full"]'); b && b.closest('button').classList.add('on') } }, 1000);
 function toggleFull(on) {
   if (on === undefined) on = !document.body.classList.contains('tfull');
+  if (!on) MEET_FULL = false;
   document.body.classList.toggle('tfull', on);
   const btn = document.querySelector('#tTools use[href="#i-full"]'); btn && btn.closest('button').classList.toggle('on', on);
   try {
@@ -10079,7 +10081,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = 'db13d42fdf';
+const BUILD = 'b10b5be0e2';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
