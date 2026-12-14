@@ -38,4 +38,7 @@ def apply(s, rep):
             "          return { uid: c.user.uid };\n"
             "        }\n"
             "        const p = new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });\n")
+    # 3) inside Meet the stage is short: open the teacher board in the board-focus layout (tools on the side, board big)
+    s = rep(s, "  const want = ss.get('rb_meet_teach');",
+            "  if (window.top !== window || /[?&]meet=1/.test(location.search)) setTimeout(() => { if (ROLE === 't' && !document.body.classList.contains('tfull')) { document.body.classList.add('tfull'); const b = document.querySelector('#tTools use[href=\"#i-full\"]'); b && b.closest('button').classList.add('on') } }, 900);\n  const want = ss.get('rb_meet_teach');")
     return s
