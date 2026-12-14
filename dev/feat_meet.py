@@ -44,4 +44,27 @@ def apply(s, rep):
             "let MEET_FULL = window.top !== window || /[?&]meet=1/.test(location.search);\n"
             "setInterval(() => { if (MEET_FULL && ROLE === 't' && !$('#teacher').hidden && !document.body.classList.contains('tfull')) { document.body.classList.add('tfull'); const b = document.querySelector('#tTools use[href=\"#i-full\"]'); b && b.closest('button').classList.add('on') } }, 1000);\n"
             "function toggleFull(on) {\n  if (on === undefined) on = !document.body.classList.contains('tfull');\n  if (!on) MEET_FULL = false;\n")
+    # 4) the normal (non-focus) teacher layout inside Meet: compact header, slim tabs, one-row toolbar
+    s = rep(s, "const FIREBASE_CONFIG = {", "if (window.top !== window || /[?&]meet=1/.test(location.search)) document.documentElement.classList.add('inmeet');\nconst FIREBASE_CONFIG = {")
+    s = rep(s, "\n</style>\n", "\n" + MEET_CSS + "\n</style>\n")
     return s
+
+
+MEET_CSS = """
+/* ---- inside Google Meet (short stage): compact teacher layout ---- */
+html.inmeet body:not(.tfull) #teacher .top{gap:6px;row-gap:4px;padding-top:6px;padding-bottom:4px}
+html.inmeet body:not(.tfull) #teacher .top .brand .word,html.inmeet body:not(.tfull) #teacher .top .brand .sub,html.inmeet body:not(.tfull) #teacher #tClock,html.inmeet body:not(.tfull) #teacher .codebox .lbl{display:none}
+html.inmeet body:not(.tfull) #teacher .top .brand{padding:0;min-height:0;background:none;border:0;box-shadow:none}
+html.inmeet body:not(.tfull) #teacher .top .brand .ava{width:30px;height:30px}
+html.inmeet body:not(.tfull) #teacher .codebox{padding:2px 4px 2px 10px;gap:4px;min-height:0}
+html.inmeet body:not(.tfull) #teacher .codebox .val{font-size:17px}
+html.inmeet body:not(.tfull) #teacher .codebox .btn{width:28px;height:28px;min-height:0;padding:0}
+html.inmeet body:not(.tfull) #teacher .top .btn,html.inmeet body:not(.tfull) #teacher .top .pill{min-height:0;padding-top:3px;padding-bottom:3px;font-size:12px}
+html.inmeet body:not(.tfull) #teacher .tgrp .btn .ico{width:26px;height:26px;padding:5px}
+html.inmeet body:not(.tfull) #teacher .mtabs{margin-top:2px}
+html.inmeet body:not(.tfull) #teacher .mtabs .btn{padding:3px 8px;min-height:0;font-size:13px}
+html.inmeet body:not(.tfull) #teacher .tbwrap{padding-bottom:4px}
+html.inmeet body:not(.tfull) #teacher .tb{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;gap:3px;padding:3px;scrollbar-width:thin;max-width:100%}
+html.inmeet body:not(.tfull) #teacher .tb button{width:30px;height:30px;flex:none}
+html.inmeet body:not(.tfull) #teacher .tb>*{flex:none}
+"""
