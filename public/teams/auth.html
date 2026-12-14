@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BoardPlus · تسجيل الدخول</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap">
+<script src="/teams/teams-2.60.0.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-app-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-auth-compat.js"></script>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;background:#f6f5ff;color:#141a33;padding:24px}
+  .card{width:100%;max-width:360px;background:#fff;border-radius:20px;padding:28px 22px;text-align:center;box-shadow:0 18px 40px -22px rgba(40,30,120,.35)}
+  img{width:56px;height:56px;border-radius:14px}
+  h1{font-size:20px;margin:12px 0 6px}
+  p{font-size:14px;color:#4b5270;margin:0 0 18px;line-height:1.7}
+  button{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;padding:13px;border:2px solid #e3e0f7;border-radius:14px;background:#fff;font-weight:700;font-size:16px;font-family:inherit;color:#141a33;cursor:pointer}
+  button:disabled{opacity:.6;cursor:default}
+  .msg{min-height:22px;margin-top:12px;font-size:13.5px;color:#c81e3a}
+  .ok{color:#15803d}
+</style>
+</head>
+<body>
+  <div class="card">
+    <img src="/icons/icon-192.png" alt="">
+    <h1>الدخول إلى BoardPlus</h1>
+    <p>سجّل دخولك بحساب Google، وبعدها النافذة دي هتتقفل وترجع للسبورة جوه تيمز.</p>
+    <button id="g"><svg width="20" height="20" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>المتابعة بحساب Google</button>
+    <div class="msg" id="msg"></div>
+  </div>
+<script>
+  // Teams' sign-in window for the board: Google sign-in through Firebase, then the credential goes back to Teams (authentication.notifySuccess)
+  const cfg = { apiKey: "AIzaSyCNBATKcMAjup5Nf5BPKiqK5ly55ZKOI3o", authDomain: "boardplus-eb6b1.firebaseapp.com", projectId: "boardplus-eb6b1", appId: "1:74599234097:web:3afc6aeff702e4cde6b310" };
+  const app = firebase.initializeApp(cfg, 'teamspop'), auth = app.auth(), msg = document.getElementById('msg'), btn = document.getElementById('g');
+  auth.setPersistence(firebase.auth.Auth.Persistence.SESSION).catch(() => {});
+  const T = window.microsoftTeams, init = T ? T.app.initialize().catch(() => {}) : Promise.resolve();
+  const finish = async r => {
+    const c = r && r.credential || {};
+    if (!c.idToken && !c.accessToken) return false;
+    await init; msg.className = 'msg ok'; msg.textContent = '✓ تم، ارجع للسبورة';
+    auth.signOut().catch(() => {});
+    T.authentication.notifySuccess(JSON.stringify({ idToken: c.idToken || '', accessToken: c.accessToken || '' }));
+    return true;
+  };
+  const fail = e => {
+    btn.disabled = false; const code = e && e.code || '';
+    msg.className = 'msg';
+    msg.textContent = code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request' ? 'اتقفلت نافذة جوجل قبل ما تكمّل. حاول تاني.' : 'تعذّر الدخول، حاول تاني. ولو المشكلة استمرت ادخل بالبريد وكلمة المرور من شاشة الدخول.';
+  };
+  // coming back from Google after the redirect way
+  auth.getRedirectResult().then(r => { if (r && r.user) return finish(r) }).catch(fail);
+  btn.onclick = async () => {
+    btn.disabled = true; msg.className = 'msg'; msg.textContent = '';
+    const p = new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });
+    try { if (!(await finish(await auth.signInWithPopup(p)))) throw { code: 'x' } }
+    catch (e) {
+      // the Teams desktop app may not open a second window, so go to Google in this same window
+      if (e && (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment' || e.code === 'auth/web-storage-unsupported')) { try { await auth.signInWithRedirect(p) } catch (x) { fail(x) } return }
+      fail(e);
+    }
+  };
+</script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@700;800&family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="/teams/style.css">
+<script src="/teams/teams-2.60.0.min.js"></script>
+<script src="/teams/bridge.js"></script>
+<title>BoardPlus · Microsoft Teams</title>
+</head>
+<body>
+  <div class="pad">
+    <div class="brand"><img src="/icons/icon-192.png" alt=""><b>BoardPlus</b></div>
+    <p>هيتضاف BoardPlus هنا كتبويب. المعلم يبدأ منه حصته، والطلاب يدخلوا بكود الحصة من غير حسابات.</p>
+    <p>في الاجتماع: افتح BoardPlus من أيقونة التطبيق، واكتب كود الحصة، واضغط «اعرض السبورة للجميع».</p>
+    <p>اضغط «حفظ» عشان تكمّل.</p>
+    <div class="msg" id="msg"></div>
+  </div>
+<script>
+  BPT.ready.then(() => {
+    const p = microsoftTeams.pages.config;
+    p.registerOnSaveHandler(ev => {
+      p.setConfig({ entityId: 'boardplus', suggestedDisplayName: 'BoardPlus', contentUrl: location.origin + '/teams/app', websiteUrl: 'https://boardplus.mawhibax.com/' })
+        .then(() => ev.notifySuccess(), e => ev.notifyFailure(String(e && e.message || e)));
+    });
+    p.setValidityState(true);
+  }).catch(() => { document.getElementById('msg').textContent = 'الصفحة دي بتشتغل من جوه Microsoft Teams بس.' });
+</script>
+</body>
+</html>

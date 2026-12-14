@@ -1,0 +1,93 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/teams/v1.24/MicrosoftTeams.schema.json",
+  "manifestVersion": "1.24",
+  "version": "1.0.0",
+  "id": "98a3c1cd-f6cf-41fc-9045-c36930998e8c",
+  "developer": {
+    "name": "Mohamed Ragab",
+    "websiteUrl": "https://boardplus.mawhibax.com/",
+    "privacyUrl": "https://boardplus.mawhibax.com/privacy",
+    "termsOfUseUrl": "https://boardplus.mawhibax.com/terms"
+  },
+  "name": {
+    "short": "BoardPlus",
+    "full": "BoardPlus - Interactive class whiteboard"
+  },
+  "description": {
+    "short": "Class whiteboard for Teams meetings. Students join with a class code.",
+    "full": "BoardPlus brings the class whiteboard into Microsoft Teams. In a meeting, the teacher opens BoardPlus from the app's side panel, types the class code and shows the board on the meeting stage for everyone. The teacher who shares the board gets the teacher view; everyone else joins as a student with the class code, with no student accounts. Draw, write, show images, video and slides, run quick questions, stamps and class games, with attendance and a top-five leaderboard that keeps students' privacy. BoardPlus can also be added as a tab in a channel or chat, and as a personal app. Arabic and English. BoardPlus does not read meeting audio, video, chat or participant lists."
+  },
+  "icons": {
+    "color": "color.png",
+    "outline": "outline.png"
+  },
+  "accentColor": "#7C5CFF",
+  "localizationInfo": {
+    "defaultLanguageTag": "en-us",
+    "additionalLanguages": [
+      {
+        "languageTag": "ar",
+        "file": "ar.json"
+      }
+    ]
+  },
+  "staticTabs": [
+    {
+      "entityId": "boardplus-home",
+      "name": "BoardPlus",
+      "contentUrl": "https://boardplus.mawhibax.com/teams/app",
+      "websiteUrl": "https://boardplus.mawhibax.com/",
+      "scopes": [
+        "personal"
+      ]
+    }
+  ],
+  "configurableTabs": [
+    {
+      "configurationUrl": "https://boardplus.mawhibax.com/teams/config",
+      "canUpdateConfiguration": true,
+      "scopes": [
+        "team",
+        "groupChat"
+      ],
+      "context": [
+        "channelTab",
+        "privateChatTab",
+        "meetingChatTab",
+        "meetingDetailsTab",
+        "meetingSidePanel",
+        "meetingStage"
+      ]
+    }
+  ],
+  "permissions": [
+    "identity"
+  ],
+  "validDomains": [
+    "boardplus.mawhibax.com",
+    "boardplus-eb6b1.firebaseapp.com"
+  ],
+  "webApplicationInfo": {
+    "id": "98a3c1cd-f6cf-41fc-9045-c36930998e8c",
+    "resource": "https://RscPermission"
+  },
+  "authorization": {
+    "permissions": {
+      "resourceSpecific": [
+        {
+          "name": "MeetingStage.Write.Chat",
+          "type": "Delegated"
+        }
+      ]
+    }
+  },
+  "meetingExtensionDefinition": {
+    "supportsCustomShareToStage": true
+  },
+  "defaultInstallScope": "meetings",
+  "defaultGroupCapability": {
+    "meetings": "tab",
+    "team": "tab",
+    "groupchat": "tab"
+  }
+}

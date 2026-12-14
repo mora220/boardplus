@@ -2867,13 +2867,14 @@ function cloudRT() {
       }
       if (fa) {
         if (window.top !== window) {
-          const w = window.open('/auth-pop.html', 'bp_auth', 'width=460,height=620');
-          if (!w) throw { code: 'auth/popup-blocked' };
+          // inside Microsoft Teams the page around the board (/teams/…) runs Teams' own sign-in window and posts the result back
+          const tms = /[?&]teams=1/.test(location.search), w = tms ? null : window.open('/auth-pop.html', 'bp_auth', 'width=460,height=620');
+          if (tms) parent.postMessage({ bpTeamsAuth: 1 }, location.origin); else if (!w) throw { code: 'auth/popup-blocked' };
           const cr = await new Promise((res, rej) => {
             const done = () => { removeEventListener('message', on); clearInterval(t) };
             const on = e => { if (e.origin !== location.origin || !e.data || !e.data.bpAuth) return; done(); const a = e.data.bpAuth; a.err ? rej({ code: a.err }) : res(a) };
             addEventListener('message', on);
-            const t = setInterval(() => { let c = false; try { c = w.closed } catch (x) {} if (c) { setTimeout(() => { done(); rej({ code: 'auth/popup-closed-by-user' }) }, 400) } }, 800);
+            const t = setInterval(() => { if (!w) return; let c = false; try { c = w.closed } catch (x) {} if (c) { setTimeout(() => { done(); rej({ code: 'auth/popup-closed-by-user' }) }, 400) } }, 800);
           });
           const c = await fa.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(cr.idToken || null, cr.accessToken || null));
           return { uid: c.user.uid };

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@700;800&family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="/teams/style.css">
+<script src="/teams/teams-2.60.0.min.js"></script>
+<script src="/teams/bridge.js"></script>
+<title>BoardPlus · Microsoft Teams</title>
+</head>
+<body>
+  <div class="center" id="wait">جاري فتح BoardPlus…</div>
+  <div class="pad" id="side" hidden>
+    <div class="brand"><img src="/icons/icon-192.png" alt=""><b>BoardPlus</b></div>
+    <p>اعرض سبورة الحصة على الشاشة الرئيسية للاجتماع، والطلاب يدخلوا ويكتبوا عليها من جوه تيمز.</p>
+    <ol>
+      <li>ابدأ حصتك من BoardPlus (الزر تحت يفتحها).</li>
+      <li>اكتب كود الحصة هنا.</li>
+      <li>اضغط «اعرض السبورة للجميع».</li>
+    </ol>
+    <label for="code">كود الحصة</label>
+    <input id="code" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="off">
+    <button class="go" id="go" disabled>اعرض السبورة للجميع</button>
+    <button class="ghost" id="open">افتح BoardPlus لبدء حصة</button>
+    <div class="msg" id="msg"></div>
+    <div id="inv" hidden>
+      <p style="margin-top:14px">لو طالب مش شايف السبورة، ابعتله الرابط ده في شات الاجتماع:</p>
+      <input id="link" readonly style="font:600 14px/1.4 ui-monospace,monospace;letter-spacing:0">
+      <button class="ghost" id="copy">انسخ رابط دخول الطلاب</button>
+    </div>
+    <hr>
+    <p>طالب؟ اكتب كود الحصة فوق واضغط هنا عشان تدخل السبورة في اللوحة دي.</p>
+    <button class="ghost" id="stu">ادخل كطالب</button>
+  </div>
+<script>
+  // one page for every place Teams opens BoardPlus: a tab (channel, chat, personal, meeting chat), the meeting side panel, or the stage
+  const $ = s => document.querySelector(s), code = $('#code'), go = $('#go'), msg = $('#msg');
+  const stageUrl = c => `${location.origin}/teams/stage?code=${c}`;
+  function sidePanel() {
+    $('#wait').remove(); $('#side').hidden = false;
+    try { const last = localStorage.getItem('bp_teams_code'); if (last) code.value = last } catch (e) {}
+    const check = () => { code.value = BPT.code6(code.value); go.disabled = code.value.length !== 6 }; code.oninput = check; check();
+    $('#open').onclick = () => { const u = 'https://boardplus.mawhibax.com/#teacher'; try { microsoftTeams.app.openLink(u).catch(() => window.open(u, '_blank', 'noopener')) } catch (e) { window.open(u, '_blank', 'noopener') } };
+    $('#copy').onclick = async () => {
+      const l = $('#link'); l.select();
+      try { await navigator.clipboard.writeText(l.value) } catch (e) { try { document.execCommand('copy') } catch (x) {} }
+      $('#copy').textContent = '✓ اتنسخ، الصقه في شات الاجتماع';
+    };
+    $('#stu').onclick = () => {
+      if (code.value.length !== 6) { msg.className = 'msg'; msg.textContent = 'اكتب كود الحصة (6 أرقام) الأول'; code.focus(); return }
+      document.body.innerHTML = ''; BPT.board(`/?code=${code.value}&meet=1&teams=1`);
+    };
+    go.onclick = () => {
+      const c = code.value; msg.className = 'msg'; msg.textContent = '';
+      try { localStorage.setItem('bp_teams_code', c); localStorage.setItem('bp_teams_teach', c) } catch (e) {}
+      go.disabled = true;
+      microsoftTeams.meeting.shareAppContentToStage((err, ok) => {
+        go.disabled = false;
+        if (err) {
+          try { localStorage.removeItem('bp_teams_teach') } catch (e) {}
+          msg.textContent = 'تعذّر عرض السبورة. العرض على الشاشة الرئيسية بيكون للمقدّم أو منظم الاجتماع، ومن تيمز على الكمبيوتر. (' + (err.message || err.errorCode || '') + ')';
+          return;
+        }
+        msg.className = 'msg ok'; msg.textContent = '✓ السبورة ظاهرة الآن على الشاشة الرئيسية';
+        $('#link').value = `${location.origin}/#j-${c}`; $('#inv').hidden = false;
+      }, stageUrl(c));
+    };
+  }
+  BPT.ready.then(ctx => {
+    const fc = ctx && ctx.page && ctx.page.frameContext;
+    if (fc === 'sidePanel') return sidePanel();
+    if (fc === 'meetingStage') { let c = ''; try { c = localStorage.getItem('bp_teams_code') || '' } catch (e) {} location.replace(c ? stageUrl(c) : '/teams/stage'); return }
+    $('#wait').remove(); BPT.board('/?teams=1');
+  }).catch(() => location.replace('/'));
+</script>
+</body>
+</html>
