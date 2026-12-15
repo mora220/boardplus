@@ -22,5 +22,7 @@ Tug-of-war sounds (tg_*.mp3) — cut from Freesound recordings released under CC
   tg_rope/tg_creak Valerie-Vivegnis #862995 "Creaky Playground Swing - Rope Friction 1"
   tg_grunt1/2 DeqstersLab #680135 "Grunting effort pushing something.wav"
   tg_grunt3   Keskaowl #507730 "EffortNoise.wav"
+  tg_snatch1/2/3 Vrymaa #802697 "Rope - Quick snatch" (CC0)
+  tg_heave    Freesound #47891 "heavehgroup.wav" (CC0)
   tg_whistle  SpliceSound #218318 "Referee whistle blow, gymnasium.wav"
   tg_splat    Breviceps #445109 "Mud Splat"

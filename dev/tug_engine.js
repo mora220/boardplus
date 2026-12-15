@@ -103,7 +103,7 @@ function tgEngine(host, sq, opt = {}) {
   const loop = (n, v) => { if (!A) return null; const g = A.createGain(); g.gain.value = 0; g.connect(sndOut(A)); const o = { g, s: null, want: v }; sndLoad(n).then(b => { if (!b || !alive) return; const s = A.createBufferSource(); s.buffer = b; s.loop = true; s.connect(g); s.start(); o.s = s; g.gain.setTargetAtTime(o.want, A.currentTime, .8) }).catch(() => {}); loops[n] = o; return o };
   const lset = (n, v, tc = .4, rate) => { const o = loops[n]; if (!o || !A) return; o.want = v; if (o.s) { o.g.gain.setTargetAtTime(v, A.currentTime, tc); if (rate) o.s.playbackRate.setTargetAtTime(rate, A.currentTime, .5) } };
   const VL = lite ? .55 : 1;
-  ['tg_grunt1', 'tg_grunt2', 'tg_grunt3', 'tg_creak', 'tg_whistle', 'tg_cheer', 'tg_splat'].forEach(n => { try { sndLoad(n) } catch (e) {} });
+  ['tg_snatch1', 'tg_snatch2', 'tg_snatch3', 'tg_heave', 'tg_whistle', 'tg_cheer', 'tg_splat'].forEach(n => { try { sndLoad(n) } catch (e) {} });
   loop('tg_crowd', .34 * VL); loop('tg_drum', .12 * VL); loop('tg_rope', .05 * VL);
   const play = (n, v = 1, o) => { try { return sndPlay(n, v * VL, o) } catch (e) { return null } };
 
@@ -147,8 +147,21 @@ function tgEngine(host, sq, opt = {}) {
 
   /* ---------- camera: a low broadcast angle that leans toward the action ---------- */
   const camPos = new T3.Vector3(0, 3.4, 12.5), camLook = new T3.Vector3(0, 1.1, 0);
+  // the drone: every so often the camera lifts off and circles the two teams, then settles back on the broadcast angle
+  const D = { st: -1, next: lite ? 18 : 12, len: 10 };
   function camera(dt) {
     if (window.__TGCAM) { const c = window.__TGCAM; cam.position.set(...c.p); cam.lookAt(...c.l); return }
+    if (G.phase === 'play' && D.st < 0 && tNow > D.next) { D.st = tNow; D.a0 = rnd(-.4, .4); D.dir = Math.random() < .5 ? 1 : -1 }
+    if (D.st >= 0) {
+      const k = (tNow - D.st) / D.len;
+      if (k >= 1 || G.phase !== 'play') { D.st = -1; D.next = tNow + rnd(20, 28) }
+      else {
+        const e = k * k * (3 - 2 * k), a = D.a0 + D.dir * e * Math.PI * 2, r = 9.5 - Math.sin(k * Math.PI) * 2.5, cx = G.off * WIN;
+        const tp = new T3.Vector3(cx + Math.sin(a) * r, 2.4 + Math.sin(k * Math.PI) * 4.2, Math.cos(a) * r), tl = new T3.Vector3(cx, 1.0, 0);
+        const f = Math.min(1, dt * (k < .12 || k > .88 ? 1.6 : 3)); camPos.lerp(tp, f); camLook.lerp(tl, f);
+        cam.position.copy(camPos); cam.lookAt(camLook); return;
+      }
+    }
     const x = G.off * WIN, near = Math.abs(G.off) > .6;
     const tp = new T3.Vector3(x * .5 + Math.sin(tNow * .12) * 1.2, near ? 2.8 : 3.4, near ? 10.2 : (lite ? 11.5 : 12.5)), tl = new T3.Vector3(x * .7, 1.0, 0);
     if (G.phase === 'end') { const a = tNow * .14; tp.set(Math.sin(a) * 9 + (G.win === 'd' ? 0 : (G.win === 'r' ? -2 : 2)), 3.6, Math.cos(a) * 9 + 3); tl.set(G.win === 'r' ? -3 : G.win === 'b' ? 3 : 0, 1, 0) }
@@ -187,7 +200,8 @@ function tgEngine(host, sq, opt = {}) {
       if (G.phase !== 'play') return; const s = t === 'r' ? -1 : 1;
       P.forEach(p => { if (p.t === t && p.v) setTimeout(() => { p.heave = 1; if (!lite && Math.random() < .6) puff(rig.position.x + p.x + s * .1, p.z, 3, Math.random() < .5 ? turfM : dustM, 1, 1.2) }, p.i * 45 + rnd(0, 60)) });
       G.jerk = 1; G.heat = Math.min(2.4, G.heat + (pw > 1 ? .7 : .45)); G.shake = Math.max(G.shake, pw > 1 ? .9 : .5);
-      const q = now(); if (q - G.last[t] > .22) { G.last[t] = q; play('tg_grunt' + (1 + ((Math.random() * 3) | 0)), .55 + (pw > 1 ? .3 : 0), { rate: rnd(.88, 1.12) }); if (pw > 1) setTimeout(() => play('tg_grunt' + (1 + ((Math.random() * 3) | 0)), .55, { rate: rnd(.85, 1.1) }), 160); play('tg_creak', .45, { rate: rnd(.8, 1.15) }) }
+      // the pull: the rope snapping tight in their hands, and the team's "heave!" on strong pulls (or now and then)
+      const q = now(); if (q - G.last[t] > .2) { G.last[t] = q; play('tg_snatch' + (1 + ((Math.random() * 3) | 0)), .75 + (pw > 1 ? .2 : 0), { rate: rnd(.85, 1.1) }); if ((pw > 1 || q - (G.hv || 0) > 2.5) && q - (G.hv || 0) > 1) { G.hv = q; play('tg_heave', .6, { rate: t === 'r' ? rnd(.95, 1.02) : rnd(1.04, 1.12) }) } }
     },
     scr(t) {   // where a team stands on screen (for the name pop-ups)
       const ps = P.filter(p => p.t === t && p.v), v = new T3.Vector3(rig.position.x + (ps.length ? ps.reduce((a, p) => a + p.x, 0) / ps.length : (t === 'r' ? -3 : 3)), 2.2, 0).project(cam);
@@ -201,6 +215,7 @@ function tgEngine(host, sq, opt = {}) {
       P.forEach(p => { if (!p.v) return; if (p.t === w) p.cel = tNow + 1.1 + Math.random() * .4; else setTimeout(() => { p.fall = tNow; puff(rig.position.x + p.x, p.z, lite ? 4 : 10, mudM, 2, 2) }, 450 + p.i * 110) });
       setTimeout(() => { play('tg_splat', .8); setTimeout(() => play('tg_splat', .6, { rate: .85 }), 220); G.shake = 1.2 }, 650);
     },
+    drone() { D.next = 0 },
     done: () => G.phase === 'end',
     stop() { if (!alive) return; alive = false; cancelAnimationFrame(raf); ro.disconnect(); Object.values(loops).forEach(o => { try { o.g.gain.setTargetAtTime(0, A.currentTime, .3); setTimeout(() => { try { o.s && o.s.stop(); o.g.disconnect() } catch (e) {} }, 1200) } catch (e) {} }); scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { m.map && m.map.dispose(); m.dispose() }) }); R.dispose(); R.domElement.remove() },
     _dbg: { G, P, cam, scene, R },

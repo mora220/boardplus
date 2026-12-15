@@ -7,9 +7,9 @@ grandstand of fans that bounce with the pulls, team banners and waving flags. At
 off their feet into the grass with a mud splash, the winners jump with fists up, and confetti falls.
 Sounds are continuous and real (CC0 Freesound clips, public/snd/tg_*.mp3, sources in CREDITS.txt): an outdoor
 crowd egging on the teams, a marching drum loop whose tempo and level rise with the tension, rope friction that
-grows with the heat of the pull, grunts of effort, rope creaks, the referee's whistle, students cheering and a
+grows with the heat of the pull, the rope snapping tight on each pull with the team's heave shout, the referee's whistle, students cheering and a
 mud splat. The game's sound button sets their level. The 2D panels stay on top; if 3D can't run, the old 2D
-scene is shown. Students in the plain tug see the same scene, lighter, above their questions."""
+scene is shown. A drone camera circles the teams every 20-30 s; full-screen button as in the other 3D games. Students in the plain tug see the same scene, lighter, above their questions."""
 
 import os, re
 HERE = os.path.dirname(__file__)
@@ -24,6 +24,7 @@ CSS = r"""
 .tug.t3 .tg-sky,.tug.t3 .tg-crowd,.tug.t3 .tg-field{display:none}
 .tug.t3 .tg-mid2 .t{text-shadow:0 3px 8px rgba(0,0,0,.45)}
 .tug .tg-load3{position:absolute;inset:auto 0 46% 0;z-index:2;text-align:center;color:#fff;font:900 20px var(--f-display);text-shadow:0 2px 6px rgba(0,0,0,.4)}
+#raceT.fbfull .tug{position:fixed;inset:0;height:auto;z-index:60}
 .tgstu{position:absolute;inset:0}.tgstu canvas{display:block;width:100%!important;height:100%!important}
 """
 
@@ -76,6 +77,10 @@ def apply(s, rep):
             "    const g3 = !!TG3.g; if (!g3) FX.whistle(.9); setTimeout(() => { FX.fanfare(); if (!g3) { FX.cheer(2.6, .38); SFX.applause() } confetti() }, g3 ? 3600 : 600); setTimeout(confetti, g3 ? 4500 : 1500);")
     s = rep(s, "if (FB.g) footStop(); if (CR.g) carStop(); bbStop();", "if (FB.g) footStop(); if (CR.g) carStop(); bbStop(); tg3Stop();")
     s = rep(s, "function closeRace() {\n  footStop();", "function closeRace() {\n  tg3Stop(); tg3StopS(); footStop();")
+    # full screen, like the other 3D games
+    s = rep(s, r'''  $('#tgAct').innerHTML = `<button class="rbtn gvol" type="button" title="صوت اللعبة">${gvolLbl()}</button>` + (end ? '' : '<button class="rbtn red" id="rcEnd">⏹ إنهاء</button><button class="rbtn" id="rcHide">إغلاق مؤقت</button>');''',
+            r'''  $('#tgAct').innerHTML = `<button class="rbtn gvol" type="button" title="صوت اللعبة">${gvolLbl()}</button>` + (TG3.g ? `<button class="rbtn" id="fbFull">${el.classList.contains('fbfull') ? '🗗 تصغير' : '⛶ ملء الشاشة'}</button>` : '') + (end ? '' : '<button class="rbtn red" id="rcEnd">⏹ إنهاء</button><button class="rbtn" id="rcHide">إغلاق مؤقت</button>');
+  { const f = el.querySelector('#fbFull'); if (f) f.onclick = () => footFull(el, !el.classList.contains('fbfull')) }''')
     # students
     s = rep(s, "footStopS(); carStopS(); bbStopS(); swStopS(); return }", "footStopS(); carStopS(); bbStopS(); swStopS(); tg3StopS(); return }")
     s = rep(s, "  const tm = (sq.team || {})[S.sid], st = tugState(sq, RACE.a);\n  return `<span class=\"pill2 tgp",
