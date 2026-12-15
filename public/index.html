@@ -2867,14 +2867,13 @@ function cloudRT() {
       }
       if (fa) {
         if (window.top !== window) {
-          // inside Microsoft Teams the page around the board (/teams/…) runs Teams' own sign-in window and posts the result back
-          const tms = /[?&]teams=1/.test(location.search), w = tms ? null : window.open('/auth-pop.html', 'bp_auth', 'width=460,height=620');
-          if (tms) parent.postMessage({ bpTeamsAuth: 1 }, location.origin); else if (!w) throw { code: 'auth/popup-blocked' };
+          const w = window.open('/auth-pop.html', 'bp_auth', 'width=460,height=620');
+          if (!w) throw { code: 'auth/popup-blocked' };
           const cr = await new Promise((res, rej) => {
             const done = () => { removeEventListener('message', on); clearInterval(t) };
             const on = e => { if (e.origin !== location.origin || !e.data || !e.data.bpAuth) return; done(); const a = e.data.bpAuth; a.err ? rej({ code: a.err }) : res(a) };
             addEventListener('message', on);
-            const t = setInterval(() => { if (!w) return; let c = false; try { c = w.closed } catch (x) {} if (c) { setTimeout(() => { done(); rej({ code: 'auth/popup-closed-by-user' }) }, 400) } }, 800);
+            const t = setInterval(() => { let c = false; try { c = w.closed } catch (x) {} if (c) { setTimeout(() => { done(); rej({ code: 'auth/popup-closed-by-user' }) }, 400) } }, 800);
           });
           const c = await fa.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(cr.idToken || null, cr.accessToken || null));
           return { uid: c.user.uid };
@@ -7867,9 +7866,10 @@ function bbEngine(host, sq, opt = {}) {
 const SW = { id: null, g: null, s: null, sid: null, seen: null, sseen: null, fin: new Set(), sh: null, party: null, sparty: null };
 // the pool shows the ranking: distance = right answers; among equal right answers the quicker one is slightly ahead
 function swList(sq, meSid) {
-  const st = carStand(sq, RACE.a), ok = {}, off = {}, cnt = {};
-  st.forEach(x => { ok[x.sid] = x.ok; off[x.sid] = cnt[x.ok] = (cnt[x.ok] || 0); cnt[x.ok]++ });
-  return carList(sq, meSid).map(it => ({ ...it, prog: Math.max(0, (ok[it.sid] || 0) - .12 * (off[it.sid] || 0)), fin: (sq.n || 0) > 0 && (ok[it.sid] || 0) >= sq.n }));
+  const st = carStand(sq, RACE.a), ok = {}, off = {}, cnt = {}, done = {};
+  st.forEach(x => { ok[x.sid] = x.ok; done[x.sid] = x.fin; off[x.sid] = cnt[x.ok] = (cnt[x.ok] || 0); cnt[x.ok]++ });
+  // whoever has answered every question reaches the wall, even with mistakes; the order stays: most right answers, then the quickest
+  return carList(sq, meSid).map(it => ({ ...it, prog: Math.max(0, (ok[it.sid] || 0) - .12 * (off[it.sid] || 0)), fin: !!done[it.sid] }));
 }
 function swStop() { if (SW.g) { try { SW.g.stop() } catch (e) {} SW.g = null } SW.id = null }
 function swStopS() { if (SW.s) { try { SW.s.stop() } catch (e) {} } SW.s = null; SW.sid = null; SW.sseen = null; SW.sparty = null }
@@ -10101,7 +10101,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '052e1f8fab';
+const BUILD = '760620ec7f';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();

@@ -29,9 +29,10 @@ JS = r"""
 const SW = { id: null, g: null, s: null, sid: null, seen: null, sseen: null, fin: new Set(), sh: null, party: null, sparty: null };
 // the pool shows the ranking: distance = right answers; among equal right answers the quicker one is slightly ahead
 function swList(sq, meSid) {
-  const st = carStand(sq, RACE.a), ok = {}, off = {}, cnt = {};
-  st.forEach(x => { ok[x.sid] = x.ok; off[x.sid] = cnt[x.ok] = (cnt[x.ok] || 0); cnt[x.ok]++ });
-  return carList(sq, meSid).map(it => ({ ...it, prog: Math.max(0, (ok[it.sid] || 0) - .12 * (off[it.sid] || 0)), fin: (sq.n || 0) > 0 && (ok[it.sid] || 0) >= sq.n }));
+  const st = carStand(sq, RACE.a), ok = {}, off = {}, cnt = {}, done = {};
+  st.forEach(x => { ok[x.sid] = x.ok; done[x.sid] = x.fin; off[x.sid] = cnt[x.ok] = (cnt[x.ok] || 0); cnt[x.ok]++ });
+  // whoever has answered every question reaches the wall, even with mistakes; the order stays: most right answers, then the quickest
+  return carList(sq, meSid).map(it => ({ ...it, prog: Math.max(0, (ok[it.sid] || 0) - .12 * (off[it.sid] || 0)), fin: !!done[it.sid] }));
 }
 function swStop() { if (SW.g) { try { SW.g.stop() } catch (e) {} SW.g = null } SW.id = null }
 function swStopS() { if (SW.s) { try { SW.s.stop() } catch (e) {} } SW.s = null; SW.sid = null; SW.sseen = null; SW.sparty = null }
