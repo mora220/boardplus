@@ -552,6 +552,8 @@ import feat_swim
 s = feat_swim.apply(s, _r1)
 import feat_tug3d
 s = feat_tug3d.apply(s, _r1)
+import feat_footvar20
+s = feat_footvar20.apply(s, _r1)
 import feat_lessons
 s = feat_lessons.apply(s, _r1)
 import feat_meet
