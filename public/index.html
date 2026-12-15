@@ -6207,7 +6207,7 @@ function footGoalPop(sq, g, tm) {
 }
 function footHello(sq) {
   const tm = (sq.team || {})[S.sid];
-  return `<div class="tghi"><h1>⚽ مباراة كرة قدم!</h1>${tm ? `<div class="tm ${tm}">أنت تلعب مع ${TEAMS[tm].n} ${TEAMS[tm].e}</div><p>كل إجابة صحيحة = هجمة لفريقك ⚽ وكل ١٠ إجابات متتالية من كل فريق: الأعلى في الإجابات الصح يسجّل هدف، ولو متساويين يسجّل الفريقين ⚽⚽<br>والفار 🖥️ يحتسب هدف كل ٢٠ دقيقة تقريبًا بالتناوب بين الفريقين!</p>` : '<div class="tm x">⏳ المعلم يوزّعك على فريق…</div>'}</div>`;
+  return `<div class="tghi"><h1>⚽ مباراة كرة قدم!</h1>${tm ? `<div class="tm ${tm}">أنت تلعب مع ${TEAMS[tm].n} ${TEAMS[tm].e}</div><p>كل إجابة صحيحة = هجمة لفريقك ⚽ وكل ١٠ إجابات متتالية من كل فريق: الأعلى في الإجابات الصح يسجّل هدف، ولو متساويين: أول مرة للأسرع وبعدها بالتناوب ⚽<br>وكل فريق له مراجعة فار 🖥️ واحدة في وقت مفاجئ!</p>` : '<div class="tm x">⏳ المعلم يوزّعك على فريق…</div>'}</div>`;
 }
 function footResult(sq) {
   const tm = (sq.team || {})[S.sid], w = sq.win; if (!w) return ''; const g = footGoals(sq, tugState(sq, RACE.a));
@@ -10460,7 +10460,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '5261f685c9';
+const BUILD = '687b6ddb3a';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
