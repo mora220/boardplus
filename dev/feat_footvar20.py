@@ -47,6 +47,20 @@ START = "  // one goal for every two questions' worth of answers from each team"
 STOP = "  const nm = sid => !sid ? '' : role === 't'"
 
 
+P="مراجعة لعبة سابقة لـ"
+VARTXT=[("footCom(`سقوط داخل منطقة الجزاء! الحكم يوقف اللعب… مراجعة VAR 🖥️`)", "footCom(`🖥️ "+P+"${TEAMS[p.t].n}`)"),
+("d.innerHTML = '🖥️ مراجعة VAR<small>هل هي ضربة جزاء؟ تعادل في نسبة الإجابات… والأسرع يستحقها</small>';", "d.innerHTML = `🖥️ "+P+"${TEAMS[p.t].n}`;"),
+("footCom('الحكم يوقف اللعب… مراجعة VAR 🖥️')", "footCom(`🖥️ "+P+"${TEAMS[t].n}`)"),
+("d.innerHTML = '🖥️ مراجعة VAR<small>تعادل في نسبة الإجابات الصحيحة… من أنهى أولًا؟</small>';", "d.innerHTML = `🖥️ "+P+"${TEAMS[t].n}`;"),
+("footCom('الحكم يشاهد الإعادة على شاشة الـVAR…')", "footCom(`🖥️ "+P+"${TEAMS[v.t].n}`)"),
+("footCom(`القرار: ضربة جزاء لـ${TEAMS[v.t].n}! بقرار الفار 🖥️`)", "footCom(`ضربة جزاء لـ${TEAMS[v.t].n}`)"),
+("footCom(`القرار: هدف لـ${TEAMS[v.t].n}! بقرار الفار 🖥️`)", "footCom(`هدف لـ${TEAMS[v.t].n}`)"),
+("v.el.innerHTML = `✅ ضربة جزاء لـ${TEAMS[v.t].n}<small>الفار يحتسب هدف كل ٢٠ دقيقة تقريبًا، بالتناوب بين الفريقين</small>`", "v.el.innerHTML = `✅ ضربة جزاء لـ${TEAMS[v.t].n}`"),
+("v.el.innerHTML = `✅ هدف لـ${TEAMS[v.t].n}<small>الفار يحتسب هدف كل ٢٠ دقيقة تقريبًا، بالتناوب بين الفريقين</small>`", "v.el.innerHTML = `✅ هدف لـ${TEAMS[v.t].n}`"),
+("fillText('CHECKING… · المراجعة: من أنهى أسرع؟', W / 2, 543)", "fillText(`"+P+"${gk.n}`, W / 2, 543)"),
+]
+
+
 def apply(s, rep):
     i = s.index(START); j = s.index(STOP, i); assert s.count(START) == 1
     s = s[:i] + NEW + s[j:]
@@ -56,4 +70,6 @@ def apply(s, rep):
     s = s.replace("نفس النسبة… لكن ${TEAMS[v.t].n} أنهى العشر إجابات أسرع ⚡", "الفار يحتسب هدف كل ٢٠ دقيقة تقريبًا، بالتناوب بين الفريقين")
     s = rep(s, "وكل ما الفريقين يجاوبوا سؤالين تقريبًا: الفريق اللي نسبة إجاباته الصح أعلى يسجّل هدف!",
             "وكل ١٠ إجابات متتالية من كل فريق: الأعلى في الإجابات الصح يسجّل هدف، ولو متساويين يسجّل الفريقين ⚽⚽<br>والفار 🖥️ يحتسب هدف كل ٢٠ دقيقة تقريبًا بالتناوب بين الفريقين!")
+    for a, b in VARTXT:
+        s = rep(s, a, b)
     return s

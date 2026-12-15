@@ -5932,7 +5932,7 @@ function footEngine(host, sq, opt = {}) {
       // status
       x.textAlign = 'center';
       if (mode === 'goal' || mode === 'pen') { x.fillStyle = '#16a34a'; x.fillRect(0, 506, W, 70); x.fillStyle = '#fff'; x.font = F(900, 44); x.fillText(mode === 'pen' ? `PENALTY ✓  ضربة جزاء لـ${gk.n}` : `GOAL ✓  هدف لـ${gk.n}`, W / 2, 543) }
-      else if (mode === 'check') { x.fillStyle = Math.floor(t * 2.5) % 2 ? '#f59e0b' : '#b45309'; x.fillRect(0, 506, W, 70); x.fillStyle = '#111'; x.font = F(900, 40); x.fillText('CHECKING… · المراجعة: من أنهى أسرع؟', W / 2, 543) }
+      else if (mode === 'check') { x.fillStyle = Math.floor(t * 2.5) % 2 ? '#f59e0b' : '#b45309'; x.fillRect(0, 506, W, 70); x.fillStyle = '#111'; x.font = F(900, 40); x.fillText(`مراجعة لعبة سابقة لـ${gk.n}`, W / 2, 543) }
       else { x.fillStyle = '#111827'; x.fillRect(0, 506, W, 70); x.fillStyle = 'rgba(255,255,255,.7)'; x.font = F(800, 34); x.fillText('VIDEO ASSISTANT REFEREE', W / 2, 543) }
       tex.needsUpdate = true;
     }
@@ -5954,8 +5954,8 @@ function footEngine(host, sq, opt = {}) {
   }
   function penVar(p) {                                                       // the attacker goes down in the box: VAR check
     G.phase = 'var'; G.ts = 1; G.var = { t: p.t, tz: 0, step: 'go', st: now(), pen: true, p }; B.owner = null; B.fl = null; B.x = p.x + p.dir * .8; B.z = p.z; B.y = .22; p.down = now();
-    FX.whistle(.5); roar(.13, 3); footCom(`سقوط داخل منطقة الجزاء! الحكم يوقف اللعب… مراجعة VAR 🖥️`);
-    const d = document.createElement('div'); d.className = 'fb-var'; d.innerHTML = '🖥️ مراجعة VAR<small>هل هي ضربة جزاء؟ تعادل في نسبة الإجابات… والأسرع يستحقها</small>'; host.appendChild(d); G.var.el = d;
+    FX.whistle(.5); roar(.13, 3); footCom(`🖥️ مراجعة لعبة سابقة لـ${TEAMS[p.t].n}`);
+    const d = document.createElement('div'); d.className = 'fb-var'; d.innerHTML = `🖥️ مراجعة لعبة سابقة لـ${TEAMS[p.t].n}`; host.appendChild(d); G.var.el = d;
   }
   function penStep(t) {                                                      // set up, run up, kick
     const pn = G.pen; if (!pn) return; const gx = oppGoalX(pn.t), d = Math.sign(gx), spot = gx - d * 11;
@@ -5968,14 +5968,14 @@ function footEngine(host, sq, opt = {}) {
   }
   function startVar(t, tz) {
     G.phase = 'var'; G.ts = 1; G.var = { t, tz, step: 'go', st: now() }; B.owner = null; B.fl = null; B.y = .5; B.x = oppGoalX(t) + (t === 'r' ? 1.4 : -1.4); B.z = tz;
-    FX.whistle(.5); roar(.11, 3); footCom('الحكم يوقف اللعب… مراجعة VAR 🖥️');
-    const d = document.createElement('div'); d.className = 'fb-var'; d.innerHTML = '🖥️ مراجعة VAR<small>تعادل في نسبة الإجابات الصحيحة… من أنهى أولًا؟</small>'; host.appendChild(d); G.var.el = d;
+    FX.whistle(.5); roar(.11, 3); footCom(`🖥️ مراجعة لعبة سابقة لـ${TEAMS[t].n}`);
+    const d = document.createElement('div'); d.className = 'fb-var'; d.innerHTML = `🖥️ مراجعة لعبة سابقة لـ${TEAMS[t].n}`; host.appendChild(d); G.var.el = d;
   }
   function varStep(t) {
     const v = G.var; if (v) VS.draw(t, v.step === 'sign' ? (v.pen ? 'pen' : 'goal') : 'check', v.t); if (!v || G.phase !== 'var') { if (v && v.el) v.el.remove(); if (G.phase !== 'var') G.var = null; return }
-    if (v.step === 'go' && (Math.hypot(REF.x - VARM.x - .2, REF.z - VARM.z + 1.1) < .8 || t - v.st > 6)) { v.step = 'look'; v.st = t; footCom('الحكم يشاهد الإعادة على شاشة الـVAR…') }
-    else if (v.step === 'look' && t - v.st > 2.8 && v.pen) { v.step = 'sign'; v.st = t; footCom(`القرار: ضربة جزاء لـ${TEAMS[v.t].n}! بقرار الفار 🖥️`); if (v.el) v.el.innerHTML = `✅ ضربة جزاء لـ${TEAMS[v.t].n}<small>الفار يحتسب هدف كل ٢٠ دقيقة تقريبًا، بالتناوب بين الفريقين</small>` }
-    else if (v.step === 'look' && t - v.st > 2.8) { v.step = 'sign'; v.st = t; FX.whistle(.4); footCom(`القرار: هدف لـ${TEAMS[v.t].n}! بقرار الفار 🖥️`); if (v.el) v.el.innerHTML = `✅ هدف لـ${TEAMS[v.t].n}<small>الفار يحتسب هدف كل ٢٠ دقيقة تقريبًا، بالتناوب بين الفريقين</small>` }
+    if (v.step === 'go' && (Math.hypot(REF.x - VARM.x - .2, REF.z - VARM.z + 1.1) < .8 || t - v.st > 6)) { v.step = 'look'; v.st = t; footCom(`🖥️ مراجعة لعبة سابقة لـ${TEAMS[v.t].n}`) }
+    else if (v.step === 'look' && t - v.st > 2.8 && v.pen) { v.step = 'sign'; v.st = t; footCom(`ضربة جزاء لـ${TEAMS[v.t].n}`); if (v.el) v.el.innerHTML = `✅ ضربة جزاء لـ${TEAMS[v.t].n}` }
+    else if (v.step === 'look' && t - v.st > 2.8) { v.step = 'sign'; v.st = t; FX.whistle(.4); footCom(`هدف لـ${TEAMS[v.t].n}`); if (v.el) v.el.innerHTML = `✅ هدف لـ${TEAMS[v.t].n}` }
     else if (v.step === 'sign' && t - v.st > 2.2 && v.pen) { if (v.el) setTimeout(() => v.el.remove(), 1500); G.var = null; G.phase = 'pen'; G.pen = { t: v.t, p: v.p, name: G.scorer[v.t] || TEAMS[v.t].n, st: t, step: 'setup' }; banner(v.t, 'ضربة جزاء! 🎯', TEAMS[v.t].n) }
     else if (v.step === 'sign' && t - v.st > 2.2) { if (v.el) setTimeout(() => v.el.remove(), 1500); G.var = null; G.phase = 'play'; G.varOK = true; goal(v.t, v.tz) }
   }
@@ -10451,7 +10451,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '5d75d85f0c';
+const BUILD = '3675dd6e18';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
