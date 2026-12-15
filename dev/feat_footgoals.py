@@ -17,10 +17,13 @@ function footGoals(sq) {
   const L = { r: [], b: [] };                                                    // each team's answers in the order they arrived
   for (const [sid, m] of Object.entries(a)) { const t = team[sid]; if (!L[t]) continue; for (const [j, v] of Object.entries(m || {})) if (/^\d+$/.test(j) && v) L[t].push({ sid, j: +j, ok: !!v.ok, at: +v.at || 0, dt: +v.dt || 0 }) }
   for (const t of ['r', 'b']) L[t].sort((x, y) => x.at - y.at || (x.sid < y.sid ? -1 : x.sid > y.sid ? 1 : x.j - y.j));
-  const N = 10;
+  // one goal for every two questions' worth of answers from each team (at least 10 answers), so a big class
+  // doesn't score goal after goal; a last, unfinished block counts at the end only when both teams are half way
+  const sz = { r: 0, b: 0 }; for (const t of Object.values(team)) if (t in sz) sz[t]++;
+  const NR = Math.max(10, 2 * sz.r), NB = Math.max(10, 2 * sz.b);
   for (let k = 0; ; k++) {
-    const A = L.r.slice(k * N, k * N + N), B = L.b.slice(k * N, k * N + N);
-    if (!(A.length === N && B.length === N) && !(end && A.length && B.length)) break;   // a goal once both teams have ten more answers
+    const A = L.r.slice(k * NR, k * NR + NR), B = L.b.slice(k * NB, k * NB + NB);
+    if (!(A.length === NR && B.length === NB) && !(end && A.length >= NR / 2 && B.length >= NB / 2)) break;   // a goal once both teams have ten more answers
     const av = { r: A.filter(x => x.ok).length / A.length, b: B.filter(x => x.ok).length / B.length };
     const fin = X => X.length ? X[X.length - 1].at : Infinity;                    // equal share: the team that finished its ten first
     const w = Math.abs(av.r - av.b) > 1e-9 ? (av.r > av.b ? 'r' : 'b') : av.r > 0 && fin(A) !== fin(B) ? (fin(A) < fin(B) ? 'r' : 'b') : null;
@@ -51,7 +54,7 @@ def apply(s, rep):
     s = rep(s, "if (gl[t] > G.want[t]) { G.want[t] = gl[t]; G.scorer[t] = G.last[t]; if (ME && ME.t === t && now() - meT < 6 && G.phase === 'play')",
             "if (gl[t] > G.want[t]) { G.want[t] = gl[t]; G.scorer[t] = (gl.nm && gl.nm[t]) || G.last[t]; if (ME && ME.t === t && (gl.me ? gl.me[t] : now() - meT < 6) && G.phase === 'play')")
     s = rep(s, "<p>كل إجابة صحيحة = هجمة لفريقك ⚽ وكل ما تجاوبوا صح أكثر تسجّلون أهداف!</p>",
-            "<p>كل إجابة صحيحة = هجمة لفريقك ⚽ وكل ١٠ إجابات من كل فريق: الفريق اللي نسبة إجاباته الصح أعلى يسجّل هدف!</p>")
+            "<p>كل إجابة صحيحة = هجمة لفريقك ⚽ وكل ما الفريقين يجاوبوا سؤالين تقريبًا: الفريق اللي نسبة إجاباته الصح أعلى يسجّل هدف!</p>")
     s = rep(s, "  const gl = footGoals(sq, tugState(sq, RACE.a)); FB.s.setGoals(gl);", "  const gl = footGoals(sq, tugState(sq, RACE.a)); if (gl.wait) return; FB.s.setGoals(gl);")
     s = rep(s, "g = footGoals(sq, st); if (!FB.s) footGoalPop(sq, g, tm);", "g = footGoals(sq, st); if (!FB.s && !g.wait) footGoalPop(sq, g, tm);")
     s = rep(s, "<small>${mine ? 'لفريقك! 🎉' : `لـ${TEAMS[t].n} ${TEAMS[t].e}`}</small>", "<small>${mine ? 'لفريقك! 🎉' : `لـ${TEAMS[t].n} ${TEAMS[t].e}`}${g.nm && g.nm[t] ? ` · ${esc(g.nm[t])}` : ''}</small>")
