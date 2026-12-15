@@ -15,3 +15,12 @@ Swimming sounds (sw_*.mp3) — cut from Freesound recordings released under CC0 
   sw_cheer    hello_world+123 #764934 "swimming competion_mixdown"
   sw_finish   3to1video #845594 "50 People Cheering and Applauding"
   sw_applause craigsmith #480688 "R07-07-Applause and Cheers.wav"
+Tug-of-war sounds (tg_*.mp3) — cut from Freesound recordings released under CC0 (public domain):
+  tg_crowd    craigsmith #486215 "R07-32-Crowd Egging On Team.wav"
+  tg_cheer    Robo9418 #736924 "100 STUDENTS CHEERING"
+  tg_drum     Robo9418 #880295 "Marching Band Drum Loop 80bpm"
+  tg_rope/tg_creak Valerie-Vivegnis #862995 "Creaky Playground Swing - Rope Friction 1"
+  tg_grunt1/2 DeqstersLab #680135 "Grunting effort pushing something.wav"
+  tg_grunt3   Keskaowl #507730 "EffortNoise.wav"
+  tg_whistle  SpliceSound #218318 "Referee whistle blow, gymnasium.wav"
+  tg_splat    Breviceps #445109 "Mud Splat"
