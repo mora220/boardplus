@@ -15,6 +15,9 @@
   <div class="msg" id="msg">جاري فتح السبورة…</div>
 <script>
   // the main stage: the teacher's board for the teacher, the class's join page for everyone else
+  // same language rule as the side panel: the teacher's choice on this device, else the browser's language
+  const LANG = (() => { try { const s = localStorage.getItem('bp_lang'); if (s === 'en' || s === 'ar') return s } catch (e) {} return /^ar\b/i.test(navigator.language || '') ? 'ar' : 'en' })();
+  if (LANG === 'en') { document.documentElement.lang = 'en'; document.documentElement.dir = 'ltr'; document.getElementById('msg').textContent = 'Opening the board…' }
   const Q = new URLSearchParams(location.search), P = Q.get('p') || '', code = (Q.get('code') || '').replace(/\D/g, '').slice(0, 6), lock = Q.get('lock') === '1' ? 1 : 0;
   window.addEventListener('load', async () => {
     // the teacher who pressed «اعرض السبورة للجميع» gets the class's teacher view; everyone else gets the join page
@@ -26,8 +29,8 @@
       try { await client.notifySidePanel(JSON.stringify({ bp: 'opened' })) } catch (e) {}
     } catch (e) { console.warn(e) }
     try { if (localStorage.getItem('bp_meet_teach') === code) teacher = true } catch (e) {}
-    if (!/^\d{6}$/.test(code)) { document.getElementById('msg').textContent = 'كود الحصة غير صحيح. ارجع للوحة الجانبية واكتبه من جديد.'; return }
-    const f = document.createElement('iframe'); f.src = teacher ? `/?teach=${code}&meet=1&lock=${lock}` : `/?code=${code}&meet=1`; f.allow = 'microphone; camera; clipboard-read; clipboard-write; fullscreen; autoplay';
+    if (!/^\d{6}$/.test(code)) { document.getElementById('msg').textContent = LANG === 'en' ? 'The class code is not valid. Go back to the side panel and type it again.' : 'كود الحصة غير صحيح. ارجع للوحة الجانبية واكتبه من جديد.'; return }
+    const f = document.createElement('iframe'); f.src = teacher ? `/?teach=${code}&meet=1&lock=${lock}&lang=${LANG}` : `/?code=${code}&meet=1&lang=${LANG}`; f.allow = 'microphone; camera; clipboard-read; clipboard-write; fullscreen; autoplay';
     f.onload = () => { const m = document.getElementById('msg'); if (m) m.remove() };
     document.body.appendChild(f);
   });
