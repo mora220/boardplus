@@ -13,35 +13,50 @@ CSS = r"""
 #lb3{order:1;position:relative;width:min(1400px,100%);height:clamp(320px,calc(100dvh - 250px),820px);margin:8px auto 0;border-radius:22px;overflow:hidden;box-shadow:0 18px 40px -18px rgba(30,20,90,.55);flex:none}
 #lb3 canvas{display:block;width:100%!important;height:100%!important}
 #lb3rest{order:1;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:10px auto 0;max-width:min(1100px,100%)}
-#lb3rest span{display:inline-flex;align-items:center;gap:8px;background:#4a3c9e;color:#fff;border-radius:14px;padding:6px 14px;font:800 clamp(14px,1.9vh,18px) var(--k-f1,inherit)}
-#lb3rest span b{display:grid;place-items:center;width:1.7em;height:1.7em;border-radius:50%;background:rgba(255,255,255,.18)}
-#lb3rest span i{font-style:normal;color:#ffd166}
+#lb3rest span{display:inline-flex;align-items:center;gap:8px;background:var(--surface,#fff);color:var(--ink,#1f2433);border:1px solid var(--line,#e5e7f0);box-shadow:0 6px 14px -10px rgba(30,30,60,.35);border-radius:14px;padding:6px 14px;font:800 clamp(14px,1.9vh,18px) var(--k-f1,inherit)}
+#lb3rest span b{display:grid;place-items:center;width:1.7em;height:1.7em;border-radius:50%;background:var(--accent-soft,#ece8ff);color:var(--accent,#7c5cff)}
+#lb3rest span i{font-style:normal;color:#9a6a00;background:#fff4d6;border-radius:99px;padding:1px 9px}
 #lb3rest span.me{outline:3px solid #ff4d8d}
 #lbView:fullscreen #lb3{height:calc(100vh - 140px)}
 """
 
 JS = r"""
 
-/* the «📸 لقطة» picture: the live 3D podium, a title on the wall and places 4–8 under it */
+/* the «📸 لقطة» picture: a calm title band in the theme colour, the live 3D podium, then places 4–8 as tidy cards */
 function lb3Shot() {
   const host = $('#lb3'); if (!lb3On() || !LB3.g || !host || host.hidden) return null;
-  const src = LB3.g.canvas(), W = src.width, H0 = src.height, sc = W / 1400, rest = [...document.querySelectorAll('#lb3rest span')];
-  const band = rest.length ? Math.round(110 * sc) : Math.round(40 * sc), c = document.createElement('canvas'); const TOP = Math.round(140 * sc); c.width = W; c.height = TOP + H0 + band; const x = c.getContext('2d');
-  const bg = x.createLinearGradient(0, 0, 0, TOP); bg.addColorStop(0, '#5b4cc0'); bg.addColorStop(1, '#8f80d8'); x.fillStyle = '#4a3c9e'; x.fillRect(0, 0, W, c.height); x.fillStyle = bg; x.fillRect(0, 0, W, TOP); x.drawImage(src, 0, TOP);
-  const F = getComputedStyle(document.body).fontFamily || 'sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'rtl';
-  x.shadowColor = 'rgba(30,20,90,.45)'; x.shadowBlur = 14 * sc; x.fillStyle = '#fff'; x.font = `900 ${Math.round(58 * sc)}px ${F}`; x.fillText(EN ? '🏆 Leaderboard' : '🏆 لوحة الصدارة', W / 2, 62 * sc);
-  x.font = `700 ${Math.round(24 * sc)}px ${F}`; x.fillStyle = 'rgba(255,255,255,.85)'; x.fillText(new Date().toLocaleDateString(EN ? 'en-GB' : 'ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), W / 2, 112 * sc); x.shadowColor = 'transparent';
+  const src = LB3.g.canvas(), W = src.width, H0 = src.height, sc = W / 1600, ac = LB3.acc || lb3Acc();
+  const rest = [...document.querySelectorAll('#lb3rest span')].map(r => ({ pl: r.querySelector('b').textContent, n: (r.childNodes[1] && r.childNodes[1].textContent || '').trim(), p: r.querySelector('i').textContent.replace('⭐', '').trim(), me: r.classList.contains('me') }));
+  const per = Math.min(4, rest.length || 1), rows = Math.ceil(rest.length / per), CH = 74 * sc, GAP = 16 * sc, TOP = Math.round(150 * sc), BOT = rest.length ? Math.round(rows * (CH + GAP) + 46 * sc) : Math.round(46 * sc);
+  const c = document.createElement('canvas'); c.width = W; c.height = TOP + H0 + BOT; const x = c.getContext('2d'), F = getComputedStyle(document.body).fontFamily || 'sans-serif';
+  const pale = lb3Mix(ac, '#ffffff', .9), ink = lb3Mix(ac, '#1f2433', .55);
+  x.fillStyle = pale; x.fillRect(0, 0, W, c.height); x.drawImage(src, 0, TOP);
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'rtl';
+  x.fillStyle = ink; x.font = `900 ${Math.round(62 * sc)}px ${F}`; x.fillText(EN ? '🏆 Leaderboard' : '🏆 لوحة الصدارة', W / 2, 64 * sc);
+  x.font = `700 ${Math.round(26 * sc)}px ${F}`; x.fillStyle = lb3Mix(ac, '#1f2433', .25); x.fillText(new Date().toLocaleDateString(EN ? 'en-GB' : 'ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), W / 2, 116 * sc);
+  const rr = (x0, y0, w, h, r) => { x.beginPath(); if (x.roundRect) x.roundRect(x0, y0, w, h, r); else x.rect(x0, y0, w, h) };
+  const fit = (t, mw) => { if (x.measureText(t).width <= mw) return t; while (t.length > 1 && x.measureText(t + '…').width > mw) t = t.slice(0, -1); return t + '…' };
   if (rest.length) {
-    const items = rest.map(r => ({ pl: r.querySelector('b').textContent, n: r.childNodes[1] ? r.childNodes[1].textContent : '', p: r.querySelector('i').textContent, me: r.classList.contains('me') }));
-    const cw = Math.min(260 * sc, (W - 40 * sc) / items.length - 14 * sc), ch = 60 * sc, y = TOP + H0 + (band - ch) / 2 - 8 * sc; let cx = W / 2 + (items.length * (cw + 14 * sc) - 14 * sc) / 2;
-    items.forEach(it => { const x0 = cx - cw; x.fillStyle = 'rgba(255,255,255,.14)'; x.beginPath(); x.roundRect ? x.roundRect(x0, y, cw, ch, 16 * sc) : x.rect(x0, y, cw, ch); x.fill(); if (it.me) { x.strokeStyle = '#ff4d8d'; x.lineWidth = 4 * sc; x.stroke() }
-      x.fillStyle = '#fff'; x.font = `900 ${Math.round(24 * sc)}px ${F}`; x.textAlign = 'right'; x.direction = 'rtl'; x.fillText(`${it.pl}. ${it.n}`.slice(0, 22), cx - 16 * sc, y + ch / 2); x.textAlign = 'left'; x.direction = 'ltr'; x.fillStyle = '#ffd166'; x.fillText(it.p, x0 + 14 * sc, y + ch / 2); cx -= cw + 14 * sc });
+    const cw = Math.min(360 * sc, (W - 80 * sc - (per - 1) * GAP) / per);
+    rest.forEach((it, k) => {
+      const row = Math.floor(k / per), inRow = Math.min(per, rest.length - row * per), col = k % per, rowW = inRow * cw + (inRow - 1) * GAP;
+      const x1 = W / 2 + rowW / 2 - col * (cw + GAP), x0 = x1 - cw, y0 = TOP + H0 + 24 * sc + row * (CH + GAP);   // right to left
+      x.save(); x.shadowColor = 'rgba(30,30,60,.12)'; x.shadowBlur = 14 * sc; x.shadowOffsetY = 4 * sc; x.fillStyle = '#ffffff'; rr(x0, y0, cw, CH, 18 * sc); x.fill(); x.restore();
+      if (it.me) { x.strokeStyle = '#ff4d8d'; x.lineWidth = 4 * sc; rr(x0, y0, cw, CH, 18 * sc); x.stroke() }
+      const R = 20 * sc, cx = x1 - 12 * sc - R, cy = y0 + CH / 2; x.fillStyle = lb3Mix(ac, '#ffffff', .82); x.beginPath(); x.arc(cx, cy, R, 0, 7); x.fill();
+      x.fillStyle = ink; x.textAlign = 'center'; x.direction = 'ltr'; x.font = `900 ${Math.round(24 * sc)}px ${F}`; x.fillText(it.pl, cx, cy + 1);
+      const pw = 78 * sc; x.fillStyle = '#fff4d6'; rr(x0 + 10 * sc, cy - 18 * sc, pw, 36 * sc, 18 * sc); x.fill(); x.fillStyle = '#9a6a00'; x.font = `900 ${Math.round(20 * sc)}px ${F}`; x.fillText(`⭐ ${it.p}`, x0 + 10 * sc + pw / 2, cy + 1);
+      x.fillStyle = '#1f2433'; x.textAlign = 'right'; x.direction = 'rtl'; x.font = `800 ${Math.round(24 * sc)}px ${F}`; x.fillText(fit(it.n, cw - 2 * R - pw - 44 * sc), cx - R - 10 * sc, cy + 1);
+    });
   }
-  x.textAlign = 'center'; x.font = `800 ${Math.round(18 * sc)}px ${F}`; x.fillStyle = 'rgba(255,255,255,.55)'; x.fillText(/boardmath/i.test(location.host) ? 'BoardMath' : 'BoardPlus', W / 2, c.height - 16 * sc);
+  x.textAlign = 'center'; x.direction = 'ltr'; x.font = `800 ${Math.round(18 * sc)}px ${F}`; x.fillStyle = lb3Mix(ac, '#ffffff', .4); x.fillText(/boardmath/i.test(location.host) ? 'BoardMath' : 'BoardPlus', W / 2, c.height - 20 * sc);
   return c;
 }
+
 /* ---------- leaderboard podium in 3D ---------- */
 const LB3 = { g: null, loading: false, fail: false };
+const lb3Acc = () => { try { return (PALS.find(p => p[0] === document.documentElement.dataset.pal) || PALS[0])[2] } catch (e) { return '#7c5cff' } };
+const lb3Mix = (a, b, t) => { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), A = p(a), B = p(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join('') };
 const lb3On = () => ROLE === 't' ? !!(ME && ME.admin) : !!S.p3;   // the admin's account only (his students see it too)
 function lb3Show(list, me) {
   const im = $('#lbImg'); if (LB3.fail || !im) return;
@@ -55,10 +70,11 @@ function lb3Show(list, me) {
   rest.innerHTML = dl.filter(r => r.pl > 3 && r.pl <= 8).slice(0, 8).map(r => `<span${r.sid === me ? ' class="me"' : ''}><b>${r.pl}</b>${esc(r.n || '')}<i>⭐ ${r.t}</i></span>`).join('');
   const replay = !LBP.played || LB3.replay;
   const go = () => { LB3.replay = false; LB3.g.set(places, me, replay); host.hidden = false; rest.hidden = !rest.innerHTML; im.hidden = true };
+  const acc = lb3Acc(); if (LB3.g && LB3.acc !== acc) { try { LB3.g.stop() } catch (e) {} LB3.g = null }
   if (LB3.g && host.contains(LB3.gc)) return go();
   if (LB3.g) { try { LB3.g.stop() } catch (e) {} LB3.g = null }
   LB3.replay = true; if (LB3.loading) return; LB3.loading = true;
-  loadThree().then(() => { LB3.loading = false; try { host.hidden = false; LB3.g = podEngine(host, { rtl: !EN, meTxt: EN ? 'You' : 'أنت' }); LB3.gc = host.querySelector('canvas'); renderLB.last && renderLB(...renderLB.last) } catch (e) { console.error(e); LB3.fail = true; host.hidden = true } })
+  loadThree().then(() => { LB3.loading = false; try { host.hidden = false; LB3.acc = lb3Acc(); LB3.g = podEngine(host, { rtl: !EN, meTxt: EN ? 'You' : 'أنت', acc: LB3.acc }); LB3.gc = host.querySelector('canvas'); renderLB.last && renderLB(...renderLB.last) } catch (e) { console.error(e); LB3.fail = true; host.hidden = true } })
     .catch(() => { LB3.loading = false; LB3.fail = true });
 }
 """

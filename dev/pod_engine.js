@@ -8,6 +8,10 @@ function podEngine(host, opt = {}) {
   host.prepend(R.domElement);
   const scene = new T3.Scene(), cam = new T3.PerspectiveCamera(34, 16 / 9, .1, 200);
   const col = h => new T3.Color(h).convertSRGBToLinear();
+  // calm colours from the chosen site theme (accent): pale tinted hall, soft floor, deep muted blocks
+  const mix = (a, b, t) => { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), A = p(a), B = p(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join('') };
+  const AC = /^#[0-9a-f]{6}$/i.test(opt.acc || '') ? opt.acc : '#7c5cff', INKC = '#1f2433';
+  const TH = { w1: mix(AC, '#ffffff', .86), w2: mix(AC, '#ffffff', .74), fr: mix(AC, '#ffffff', .62), f1: mix(AC, '#ffffff', .7), f2: mix(AC, '#ffffff', .5), b1: mix(AC, INKC, .42), b2: mix(AC, INKC, .55), bs: mix(AC, INKC, .62), bt: mix(AC, INKC, .3) };
   const tex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T3.CanvasTexture(c); t.encoding = T3.sRGBEncoding; t.anisotropy = 8; return t };
   const grad = (() => { const d = new Uint8Array([90, 170, 255]); const t = new T3.DataTexture(d, 3, 1, T3.LuminanceFormat); t.minFilter = t.magFilter = T3.NearestFilter; t.needsUpdate = true; return t })();
   const MAT = {}, toon = c => MAT[c] || (MAT[c] = new T3.MeshToonMaterial({ color: col(c), gradientMap: grad }));
@@ -16,18 +20,18 @@ function podEngine(host, opt = {}) {
 
   /* ---------- the room: a lavender party hall, bunting, a stage frame and soft light ---------- */
   const wallTex = tex(1024, 512, (x, w, h) => {
-    let g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#8f80d8'); g.addColorStop(1, '#6a5bc4'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    let g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, TH.w1); g.addColorStop(1, TH.w2); x.fillStyle = g; x.fillRect(0, 0, w, h);
     x.fillStyle = 'rgba(255,255,255,.07)'; for (let i = 0; i < 9; i++) x.fillRect(i * w / 9, 0, 3, h);
-    x.strokeStyle = 'rgba(70,60,170,.55)'; x.lineWidth = 16; x.strokeRect(w * .3, h * .2, w * .4, h * .82);
+    x.strokeStyle = TH.fr; x.lineWidth = 16; x.strokeRect(w * .3, h * .2, w * .4, h * .82);
     x.fillStyle = 'rgba(255,255,255,.08)'; x.fillRect(w * .3 + 8, h * .2 + 8, w * .4 - 16, h * .82);
-    const flags = ['#ff6b8a', '#ffc83d', '#3fd0a0', '#4cb5ff', '#b48cff'];
+    const flags = ['#f4a6b5', '#f6d78b', '#9fdcc4', '#a9d2f2', '#c9b6ef'];
     [[0, .08, w * .3, .2], [w, .08, w * .7, .2]].forEach(([x0, y0, x1, y1]) => { x.strokeStyle = 'rgba(40,30,90,.5)'; x.lineWidth = 3; x.beginPath(); x.moveTo(x0, y0 * h); x.quadraticCurveTo((x0 + x1) / 2, h * .26, x1, y1 * h); x.stroke();
       for (let i = 1; i < 9; i++) { const t = i / 9, px = (1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * (x0 + x1) / 2 + t * t * x1, py = (1 - t) * (1 - t) * y0 * h + 2 * (1 - t) * t * h * .26 + t * t * y1 * h; x.fillStyle = flags[i % flags.length]; x.beginPath(); x.moveTo(px - 18, py); x.lineTo(px + 18, py); x.lineTo(px, py + 46); x.closePath(); x.fill() } });
   });
   const wall = new T3.Mesh(new T3.PlaneGeometry(40, 20), new T3.MeshBasicMaterial({ map: wallTex })); wall.position.set(0, 7, -7); scene.add(wall);
-  const floorTex = tex(512, 512, (x, w, h) => { const g = x.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, w / 2); g.addColorStop(0, '#7d6fd0'); g.addColorStop(1, '#4a3c9e'); x.fillStyle = g; x.fillRect(0, 0, w, h) });
+  const floorTex = tex(512, 512, (x, w, h) => { const g = x.createRadialGradient(w / 2, h / 2, 20, w / 2, h / 2, w / 2); g.addColorStop(0, TH.f1); g.addColorStop(1, TH.f2); x.fillStyle = g; x.fillRect(0, 0, w, h) });
   const floor = new T3.Mesh(new T3.PlaneGeometry(40, 20), new T3.MeshStandardMaterial({ map: floorTex, roughness: .9 })); floor.rotation.x = -Math.PI / 2; floor.position.z = 3; floor.receiveShadow = true; scene.add(floor);
-  scene.add(new T3.HemisphereLight(0xffffff, 0x6a5bc4, .75));
+  scene.add(new T3.HemisphereLight(0xffffff, col(TH.f2), .8));
   const key = new T3.DirectionalLight(0xffffff, .85); key.position.set(4, 10, 8); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -8, right: 8, top: 8, bottom: -2, near: 1, far: 40 }); key.shadow.bias = -.0005; scene.add(key);
   const spot = new T3.SpotLight(0xfff1c0, .8, 20, .5, .6); spot.position.set(0, 9, 4); spot.target.position.set(0, 2.5, 0); scene.add(spot, spot.target);
 
@@ -72,11 +76,11 @@ function podEngine(host, opt = {}) {
   const hash = s => { let h = 2166136261; for (const ch of String(s)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) } return h >>> 0 };
 
   /* ---------- the blocks ---------- */
-  const PL = { 1: { x: 0, h: 2.5, c: '#ffc83d', c2: '#e39a00' }, 2: { x: rtl ? 2.45 : -2.45, h: 1.85, c: '#d9e1ec', c2: '#8f9db3' }, 3: { x: rtl ? -2.45 : 2.45, h: 1.35, c: '#f0a066', c2: '#b8632a' } };
-  const W = 2.3, D = 1.9, side = new T3.MeshStandardMaterial({ color: col('#2d2a9e'), roughness: .7 }), topM = new T3.MeshStandardMaterial({ color: col('#3e3bc4'), roughness: .6 });
+  const PL = { 1: { x: 0, h: 2.3, c: '#f2c45a', c2: '#c9971f' }, 2: { x: rtl ? 3.0 : -3.0, h: 1.7, c: '#d6dce6', c2: '#97a3b6' }, 3: { x: rtl ? -3.0 : 3.0, h: 1.25, c: '#e2a77a', c2: '#a86a3e' } };
+  const W = 2.85, D = 2.0, side = new T3.MeshStandardMaterial({ color: col(TH.bs), roughness: .75 }), topM = new T3.MeshStandardMaterial({ color: col(TH.bt), roughness: .6 });
   function faceTex(pl, names, pts) {
     return tex(512, Math.round(512 * PL[pl].h / W), (x, w, h) => {
-      let g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#3431b8'); g.addColorStop(1, '#2a2796'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+      let g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, TH.b1); g.addColorStop(1, TH.b2); x.fillStyle = g; x.fillRect(0, 0, w, h);
       x.fillStyle = 'rgba(255,255,255,.05)'; for (let i = 0; i < w; i += 16) for (let j = (i / 16) % 2 * 8; j < h; j += 16) x.fillRect(i, j, 8, 8);
       const cx = w / 2, r = Math.min(62, h * .16), cy = r + 26; x.save(); x.translate(cx, cy); x.beginPath(); for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * 2 * Math.PI / 5; x.lineTo(Math.cos(a) * r, Math.sin(a) * r) } x.closePath();
       x.fillStyle = '#f7f7ff'; x.fill(); x.scale(.82, .82); x.beginPath(); for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * 2 * Math.PI / 5; x.lineTo(Math.cos(a) * r, Math.sin(a) * r) } x.closePath(); x.fillStyle = PL[pl].c; x.fill(); x.restore();
@@ -95,7 +99,7 @@ function podEngine(host, opt = {}) {
     if (sig === b.sig) return false; b.sig = sig; b.grp.visible = rows.length > 0; if (!rows.length) return false;
     const old = b.m.material[4].map; b.m.material[4] = new T3.MeshBasicMaterial({ map: faceTex(pl, rows.map(r => r.n || '؟'), rows[0].t) }); if (old) old.dispose();
     const ids = rows.slice(0, 3).map(r => r.sid).join(',');
-    if (b.ids !== ids) { b.chars.forEach(c => { b.grp.remove(c); try { c.userData.anim && c.userData.anim.destroy() } catch (e) {} }); b.chars = []; b.ids = ids; const n = Math.min(3, rows.length), s = 1.45 * (n === 1 ? 1 : n === 2 ? .72 : .55), used = new Set(chars.map(c => c.userData.kind));
+    if (b.ids !== ids) { b.chars.forEach(c => { b.grp.remove(c); try { c.userData.anim && c.userData.anim.destroy() } catch (e) {} }); b.chars = []; b.ids = ids; const n = Math.min(3, rows.length), s = 1.6 * (n === 1 ? 1 : n === 2 ? .72 : .55), used = new Set(chars.map(c => c.userData.kind));
       rows.slice(0, 3).forEach((r, i) => { const hsh = hash(r.sid || r.n); let k = KINDS[hsh % KINDS.length]; for (let j = 1; used.has(k) && j < KINDS.length; j++) k = KINDS[(hsh + j) % KINDS.length]; used.add(k);
         const c = mkChar(k, hsh, pl); c.userData.kind = k; c.scale.setScalar(s); c.position.set((i - (n - 1) / 2) * W / n * 1.05, info.h + .06, .1); b.grp.add(c); b.chars.push(c);
         c.userData.drop = 0; c.userData.me = r.sid === me;
@@ -130,8 +134,10 @@ function podEngine(host, opt = {}) {
         const wp = c.getWorldPosition(new T3.Vector3()); c.rotation.y = Math.atan2(cam.position.x - wp.x, cam.position.z - wp.z); const sq = d >= 1 ? 1 + Math.sin(tNow * (pl === 1 ? 8 : 6) + u.ph) * .03 : 1; u.inner.scale.set(1 / sq, sq, 1);
         if (u.crown) { u.crown.rotation.z = Math.sin(tNow * 2.4) * .15; u.crown.position.y = (u.top || 1.75) + .02 + u.inner.position.y } if (u.tx && u.ready) u.tx.needsUpdate = true }) }
     for (let i = parts.length - 1; i >= 0; i--) { const q = parts[i]; q.o.position.x += (q.vx + Math.sin(tNow * 2 + q.ph) * .4) * dt; q.o.position.y += q.vy * dt; q.o.rotation.x += q.s * dt; q.o.rotation.y += q.s * .6 * dt; if (q.o.position.y < 0) { scene.remove(q.o); parts.splice(i, 1) } }
-    const far = cam.aspect < 1.25 ? 1.25 / cam.aspect : 1, sw = Math.sin(tNow * .35) * .6;
-    cam.position.set(sw, 4.1 + (far - 1) * 1.4, 11.4 * far); cam.lookAt(0, 3.0 + (far - 1) * .7, 0);
+    const sw = Math.sin(tNow * .35) * .6;
+    // frame the three blocks and their characters as large as the view allows
+    const vt = Math.tan(cam.fov * Math.PI / 360), ht = vt * cam.aspect, dist = Math.max(9.4 / .94 / 2 / ht, 5.7 / .96 / 2 / vt) + 1.0;
+    cam.position.set(sw * .6, 3.3, dist); cam.lookAt(0, 2.75, 0);
     R.render(scene, cam);
   }
   raf = requestAnimationFrame(frame);
