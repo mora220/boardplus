@@ -10100,7 +10100,7 @@ function lb3Show(list, me) {
 }
 function podEngine(host, opt = {}) {
   /* منصة التتويج ثلاثية الأبعاد: غرفة احتفال بنفسجية، ثلاث منصات زرقاء ترتفع واحدة بعد الأخرى (الثالث ثم الثاني ثم الأول)،
-     وعلى كل منصة شخصية من عائلة البوم وأصحابها من الطيور (بومة بنية، ثلجية، زرقاء بنظارة، وردية بفيونكة، رمادية بقبعة تخرج، بنفسجية بسماعات، بطريق، كتكوت، ببغاء، بومة سماوية) بعيون كبيرة وحذاء رياضي،
+     وعلى كل منصة شخصية كرتونية متحركة (بوم ملونة وأصحابها، رسوم Lottie مجانية من LottieFiles تُرسم حيّة على المنصة)،
      تقفز وترفع يديها بعلامة النصر. الشخصية ثابتة لكل طالب (تُختار من رقمه). الاسم والنقاط ورقم المركز مكتوبة على واجهة المنصة. */
   const T3 = THREE, rtl = opt.rtl !== false, rnd = (a, b) => a + Math.random() * (b - a);
   const R = new T3.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true });
@@ -10136,58 +10136,37 @@ function podEngine(host, opt = {}) {
   const SPH = new T3.SphereGeometry(1, 28, 20);
   const part = (geo, c, parent, pos, scl, outline = true) => { const m = new T3.Mesh(geo, typeof c === 'string' ? toon(c) : c); if (pos) m.position.set(...pos); if (scl) m.scale.set(...scl); m.castShadow = true; if (outline) { const o = new T3.Mesh(geo, INK); o.scale.setScalar(1.06); m.add(o) } parent.add(m); return m };
 
-  /* ---------- the characters: a family of owls and their bird friends (original designs) ---------- */
-  const KINDS = ['owl', 'snowy', 'night', 'rose', 'sage', 'violet', 'penguin', 'chick', 'parrot', 'sky'];
-  const BIRD = {
-    owl: { f: '#a8754a', d: '#f3dcb8', b: '#ffb02e', tuft: 1, acc: '' },
-    snowy: { f: '#eef0f7', d: '#ffffff', b: '#ffb02e', tuft: 0, acc: 'spots' },
-    night: { f: '#4a6fd6', d: '#d6e4ff', b: '#ffc83d', tuft: 1, acc: 'glasses' },
-    rose: { f: '#f28cb8', d: '#ffe3ef', b: '#ff9f43', tuft: 0, acc: 'bow' },
-    sage: { f: '#8a94ad', d: '#eceff5', b: '#ffb02e', tuft: 1, acc: 'cap' },
-    violet: { f: '#8f6ad6', d: '#ece2ff', b: '#ffc83d', tuft: 1, acc: 'phones' },
-    penguin: { f: '#2a2d45', d: '#ffffff', b: '#ffb02e', tuft: 0, acc: 'scarf', peng: 1 },
-    chick: { f: '#ffd23f', d: '#fff1a8', b: '#ff8c2e', tuft: 0, acc: 'sprout' },
-    parrot: { f: '#3fbf6a', d: '#fff0a0', b: '#3a2a20', tuft: 0, acc: 'crest' },
-    sky: { f: '#3fb4f0', d: '#e3f6ff', b: '#ffb02e', tuft: 1, acc: 'star' },
-  };
-  const SHOE = ['#ff6b8a', '#4cb5ff', '#3fd0a0', '#ffc83d', '#b48cff', '#ff9638'];
+  /* ---------- the characters: animated cartoon owls and friends (Lottie, drawn live onto the podium) ---------- */
+  const KINDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+  const LOT = window.__LOT || (window.__LOT = { lib: null, data: {} });
+  const lotLib = () => LOT.lib || (LOT.lib = new Promise((ok, no) => { const prev = window.lottie, s = document.createElement('script'); s.src = 'kid/lottie_canvas.min.js'; s.onload = () => { const L = window.lottie; if (prev) window.lottie = prev; else try { delete window.lottie } catch (e) { window.lottie = undefined } L ? ok(L) : no() }; s.onerror = () => { LOT.lib = null; no() }; document.head.appendChild(s) }));
+  const lotData = n => LOT.data[n] || (LOT.data[n] = fetch(`kid/pod/c${n}.json`).then(r => r.json()));
+  const shadowTex = tex(128, 64, (x, w, h) => { const g = x.createRadialGradient(64, 32, 2, 64, 32, 62); g.addColorStop(0, 'rgba(20,10,60,.45)'); g.addColorStop(1, 'rgba(20,10,60,0)'); x.fillStyle = g; x.scale(1, .5); x.fillRect(0, 0, w, h * 2) });
+  const anims = [];
   function mkChar(kind, seed, rank) {
-    const B = BIRD[kind] || BIRD.owl, g = new T3.Group(), inner = new T3.Group(); g.add(inner);
-    const shoe = SHOE[seed % SHOE.length], leg = '#ff9f43';
-    // short bird legs in sneakers
-    const legs = [-1, 1].map(s => { const l = new T3.Group(); l.position.set(s * .14, .42, 0); inner.add(l); part(capG(.05, .14), leg, l, [0, -.12, 0]);
-      part(SPH, '#ffffff', l, [0, -.29, .06], [.14, .07, .21]); part(SPH, shoe, l, [0, -.24, .04], [.13, .075, .17]); return l });
-    // a round feathered body with a light belly
-    part(SPH, B.f, inner, [0, .78, 0], [.36, .4, .32]);
-    part(SPH, B.d, inner, [0, .74, .17], [.25, .29, .17], false);
-    if (B.acc === 'spots') for (let i = 0; i < 7; i++) part(SPH, '#9aa1b8', inner, [Math.sin(i * 2.4) * .17, .62 + (i % 3) * .1, .29 + Math.cos(i) * .02], [.025, .02, .012], false);
-    // wings raised in celebration
-    const arms = [-1, 1].map(s => { const a = new T3.Group(); a.position.set(s * .3, .98, 0); inner.add(a); a.rotation.z = s * 2.5;
-      part(SPH, B.f, a, [0, -.22, 0], [.1, .26, .07]); part(SPH, B.d, a, [0, -.4, .01], [.07, .1, .05], false); return a });
-    // the head: big round, two pale face discs, huge eyes, a little beak
-    const head = new T3.Group(); head.position.set(0, 1.42, 0); inner.add(head); const H = .48;
-    part(SPH, B.f, head, [0, 0, 0], [H, H * .9, H * .88]);
-    const eyeW = new T3.MeshBasicMaterial({ color: 0xffffff }), eyeB = new T3.MeshBasicMaterial({ color: col('#16102e') });
-    if (B.peng) part(SPH, '#ffffff', head, [0, -.04, .16], [.38, .32, .3], false);
-    else [-1, 1].forEach(s => part(SPH, B.d, head, [s * .17, .03, H * .64], [.18, .19, .1], false));
-    [-1, 1].forEach(s => { part(SPH, eyeW, head, [s * .17, .04, H * .76], [.12, .135, .08]); part(SPH, eyeB, head, [s * .165, .03, H * .76 + .06], [.07, .08, .04], false); part(SPH, eyeW, head, [s * .17 - .03, .075, H * .76 + .09], [.022, .022, .01], false) });
-    const beak = part(new T3.ConeGeometry(.065, .16, 4), B.b, head, [0, -.1, H * .92]); beak.rotation.x = Math.PI / 2 + .35;
-    [-1, 1].forEach(s => part(SPH, new T3.MeshBasicMaterial({ color: col('#ff9fb4'), transparent: true, opacity: .75 }), head, [s * .3, -.12, H * .66], [.065, .04, .03], false));
-    if (B.tuft) [-1, 1].forEach(s => { const t = part(new T3.ConeGeometry(.08, .22, 5), B.f, head, [s * .27, .4, -.02]); t.rotation.z = -s * .5 });
-    const top = rank === 1 ? null : B.acc;   // the champion wears the crown instead
-    if (top === 'glasses') { const gm = new T3.MeshBasicMaterial({ color: col('#1d1442') }); [-1, 1].forEach(s => { const r = new T3.Mesh(new T3.TorusGeometry(.13, .018, 6, 20), gm); r.position.set(s * .17, .04, H * .84); head.add(r) }); const br = new T3.Mesh(new T3.CylinderGeometry(.012, .012, .08, 4), gm); br.rotation.z = Math.PI / 2; br.position.set(0, .06, H * .9); head.add(br) }
-    if (top === 'bow') { [-1, 1].forEach(s => { const w = part(new T3.ConeGeometry(.1, .18, 4), '#ff4d8d', head, [s * .1, .44, .1]); w.rotation.z = s * Math.PI / 2 }); part(SPH, '#ff4d8d', head, [0, .44, .1], [.05, .05, .05]) }
-    if (top === 'cap') { part(new T3.BoxGeometry(.5, .04, .5), '#2a2d45', head, [0, .46, 0]).rotation.y = .6; part(new T3.CylinderGeometry(.16, .18, .12, 12), '#2a2d45', head, [0, .4, 0]); part(SPH, '#ffc83d', head, [.2, .4, .14], [.03, .06, .03], false) }
-    if (top === 'phones') { part(new T3.TorusGeometry(.47, .03, 8, 24, Math.PI), '#2a2d45', head, [0, .02, 0]); [-1, 1].forEach(s => part(new T3.CylinderGeometry(.1, .1, .08, 16), '#ff6b8a', head, [s * .46, 0, 0]).rotation.z = Math.PI / 2) }
-    if (top === 'scarf') part(new T3.TorusGeometry(.26, .06, 8, 20), '#ff4d6d', inner, [0, 1.08, 0]).rotation.x = Math.PI / 2;
-    if (top === 'sprout') { part(new T3.CylinderGeometry(.012, .012, .14, 5), '#2fa84f', head, [0, .48, 0]); [-1, 1].forEach(s => { const l = part(SPH, '#3fd06a', head, [s * .06, .56, 0], [.07, .03, .04]); l.rotation.z = s * .5 }) }
-    if (top === 'crest') for (let i = 0; i < 3; i++) { const c = part(new T3.ConeGeometry(.05, .24, 5), ['#ff4d6d', '#ffc83d', '#4cb5ff'][i], head, [0, .44, -.06 - i * .07]); c.rotation.x = -.4 - i * .25 }
-    if (top === 'star') { const st = part(new T3.OctahedronGeometry(.09), '#ffc83d', head, [.24, .38, .12]); st.scale.set(1, 1, .5) }
-    if (rank === 1) { // a golden crown for the champion
-      const cr = new T3.Group(); cr.position.set(0, .45, 0); cr.rotation.z = -.12; head.add(cr); const gold = new T3.MeshStandardMaterial({ color: col('#ffc83d'), metalness: .7, roughness: .25, emissive: col('#7a5200'), emissiveIntensity: .25 });
-      part(new T3.CylinderGeometry(.2, .2, .1, 20, 1, true), gold, cr, [0, 0, 0]); for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; part(new T3.ConeGeometry(.05, .14, 6), gold, cr, [Math.cos(a) * .19, .11, Math.sin(a) * .19], null, false); part(SPH, new T3.MeshBasicMaterial({ color: col(['#ff4d6d', '#3fd0a0', '#4cb5ff'][i % 3]) }), cr, [Math.cos(a) * .2, .01, Math.sin(a) * .2], [.025, .025, .025], false) }
+    const g = new T3.Group(), inner = new T3.Group(); g.add(inner); const HC = 1.75;
+    const sh = new T3.Mesh(new T3.PlaneGeometry(1.3, .45), new T3.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = .015; g.add(sh);
+    const cv = document.createElement('canvas'), ctx = cv.getContext('2d'), tx = new T3.CanvasTexture(cv); tx.encoding = T3.sRGBEncoding; tx.anisotropy = 4;
+    const pm = new T3.MeshBasicMaterial({ map: tx, transparent: true, alphaTest: .03 }), plane = new T3.Mesh(new T3.PlaneGeometry(1, 1), pm); plane.visible = false; inner.add(plane);
+    const u = g.userData = { inner, plane, tx, ph: Math.random() * 6, ready: false };
+    Promise.all([lotLib(), lotData(kind)]).then(([L, d]) => {
+      if (!alive) return; const ar = d.w / d.h, S = 512; cv.width = Math.round(ar >= 1 ? S : S * ar); cv.height = Math.round(ar >= 1 ? S / ar : S);
+      const a = L.loadAnimation({ renderer: 'canvas', loop: true, autoplay: true, animationData: d, rendererSettings: { context: ctx, clearCanvas: true, preserveAspectRatio: 'xMidYMid meet' } }); anims.push(a); u.anim = a;
+      // find where the drawing really is (union over a few frames) and crop to it, so the feet stand on the block
+      let bb = null, n = 0; const scan = () => { if (!alive) return; try { const im = ctx.getImageData(0, 0, cv.width, cv.height).data, W0 = cv.width, H0 = cv.height; let x0 = W0, y0 = H0, x1 = -1, y1 = -1;
+          for (let y = 0; y < H0; y += 2) for (let x = 0; x < W0; x += 2) if (im[(y * W0 + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y }
+          if (x1 > 0) bb = bb ? [Math.min(bb[0], x0), Math.min(bb[1], y0), Math.max(bb[2], x1), Math.max(bb[3], y1)] : [x0, y0, x1, y1] } catch (e) {}
+        if (++n < 6) return setTimeout(scan, 140);
+        if (!bb) bb = [0, 0, cv.width, cv.height]; const pad = 6, X0 = Math.max(0, bb[0] - pad), Y0 = Math.max(0, bb[1] - pad), X1 = Math.min(cv.width, bb[2] + pad), Y1 = Math.min(cv.height, bb[3] + pad);
+        tx.repeat.set((X1 - X0) / cv.width, (Y1 - Y0) / cv.height); tx.offset.set(X0 / cv.width, 1 - Y1 / cv.height);
+        const asp = (X1 - X0) / (Y1 - Y0), hgt = Math.min(HC, 1.9 / Math.max(asp, .01)); plane.scale.set(hgt * asp, hgt, 1); plane.position.y = hgt / 2; sh.scale.set(Math.min(1.3, hgt * asp) / 1.3 + .2, 1, 1);
+        u.top = hgt; plane.visible = true; u.ready = true; if (u.crown) u.crown.position.y = hgt + .12 };
+      setTimeout(scan, 200);
+    }).catch(() => {});
+    if (rank === 1) { // a golden crown floating over the champion
+      const cr = new T3.Group(); cr.position.y = HC + .12; g.add(cr); u.crown = cr; const gold = new T3.MeshStandardMaterial({ color: col('#ffc83d'), metalness: .7, roughness: .25, emissive: col('#7a5200'), emissiveIntensity: .3 });
+      part(new T3.CylinderGeometry(.24, .24, .12, 20, 1, true), gold, cr, [0, 0, 0]); for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; part(new T3.ConeGeometry(.06, .17, 6), gold, cr, [Math.cos(a) * .23, .13, Math.sin(a) * .23], null, false); part(SPH, new T3.MeshBasicMaterial({ color: col(['#ff4d6d', '#3fd0a0', '#4cb5ff'][i % 3]) }), cr, [Math.cos(a) * .24, .01, Math.sin(a) * .24], [.03, .03, .03], false) }
     }
-    g.userData = { inner, arms, legs, head, ph: Math.random() * 6 };
     return g;
   }
   const hash = s => { let h = 2166136261; for (const ch of String(s)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) } return h >>> 0 };
@@ -10216,9 +10195,9 @@ function podEngine(host, opt = {}) {
     if (sig === b.sig) return false; b.sig = sig; b.grp.visible = rows.length > 0; if (!rows.length) return false;
     const old = b.m.material[4].map; b.m.material[4] = new T3.MeshBasicMaterial({ map: faceTex(pl, rows.map(r => r.n || '؟'), rows[0].t) }); if (old) old.dispose();
     const ids = rows.slice(0, 3).map(r => r.sid).join(',');
-    if (b.ids !== ids) { b.chars.forEach(c => { b.grp.remove(c) }); b.chars = []; b.ids = ids; const n = Math.min(3, rows.length), s = 1.45 * (n === 1 ? 1 : n === 2 ? .78 : .62), used = new Set(chars.map(c => c.userData.kind));
+    if (b.ids !== ids) { b.chars.forEach(c => { b.grp.remove(c); try { c.userData.anim && c.userData.anim.destroy() } catch (e) {} }); b.chars = []; b.ids = ids; const n = Math.min(3, rows.length), s = 1.45 * (n === 1 ? 1 : n === 2 ? .72 : .55), used = new Set(chars.map(c => c.userData.kind));
       rows.slice(0, 3).forEach((r, i) => { const hsh = hash(r.sid || r.n); let k = KINDS[hsh % KINDS.length]; for (let j = 1; used.has(k) && j < KINDS.length; j++) k = KINDS[(hsh + j) % KINDS.length]; used.add(k);
-        const c = mkChar(k, hsh, pl); c.userData.kind = k; c.scale.setScalar(s); c.position.set((i - (n - 1) / 2) * W / n * 1.05, info.h + .06, .1); c.rotation.y = (i - (n - 1) / 2) * -.25; b.grp.add(c); b.chars.push(c);
+        const c = mkChar(k, hsh, pl); c.userData.kind = k; c.scale.setScalar(s); c.position.set((i - (n - 1) / 2) * W / n * 1.05, info.h + .06, .1); b.grp.add(c); b.chars.push(c);
         c.userData.drop = 0; c.userData.me = r.sid === me;
         if (r.sid === me) { const sp = new T3.Sprite(new T3.SpriteMaterial({ map: tex(256, 96, (x, w, h) => { x.fillStyle = '#ff4d8d'; x.beginPath(); x.roundRect ? x.roundRect(8, 8, w - 16, h - 28, 30) : x.rect(8, 8, w - 16, h - 28); x.fill(); x.beginPath(); x.moveTo(w / 2 - 14, h - 21); x.lineTo(w / 2 + 14, h - 21); x.lineTo(w / 2, h - 4); x.fill(); x.fillStyle = '#fff'; x.font = `900 44px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(opt.meTxt || 'أنت', w / 2, (h - 20) / 2 + 4) }), depthTest: false })); sp.scale.set(.6, .22, 1); sp.position.set(0, 2.25, 0); c.add(sp) }
       }); chars.length = 0; Object.values(P).forEach(p => p && chars.push(...p.chars)) }
@@ -10233,7 +10212,7 @@ function podEngine(host, opt = {}) {
   let t0 = -1, tNow = 0;
   const api = {
     set(places, me, replay) { let ch = false; [1, 2, 3].forEach(pl => { ch = setBlock(pl, places[pl - 1] || [], me) || ch }); if (replay || t0 < 0) { t0 = tNow; Object.values(P).forEach(p => p && p.chars.forEach(c => c.userData.drop = 0)); setTimeout(() => confetti(160), 1900) } return ch },
-    stop() { alive = false; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); scene.traverse(o => { if (o.geometry) o.geometry.dispose() }); R.dispose(); R.domElement.remove() },
+    stop() { alive = false; cancelAnimationFrame(raf); anims.forEach(a => { try { a.destroy() } catch (e) {} }); ro.disconnect(); io.disconnect(); scene.traverse(o => { if (o.geometry) o.geometry.dispose() }); R.dispose(); R.domElement.remove() },
     canvas: () => { R.render(scene, cam); return R.domElement },
   };
   const ease = k => 1 - Math.pow(1 - Math.min(1, Math.max(0, k)), 3), bounce = k => { k = Math.min(1, Math.max(0, k)); return k < .7 ? (k / .7) ** 2 : 1 - Math.sin((k - .7) / .3 * Math.PI) * .12 };
@@ -10248,7 +10227,8 @@ function podEngine(host, opt = {}) {
     for (const pl of [1, 2, 3]) { const b = P[pl]; if (!b) continue; const k = Math.max(.001, ease((s - ORDER[pl]) / .7)), hh = PL[pl].h; b.m.scale.y = k; b.m.position.y = hh * k / 2; b.rim.position.y = hh * k;
       b.chars.forEach((c, i) => { const u = c.userData, d = bounce((s - ORDER[pl] - .55 - i * .12) / .6); c.visible = d > 0; c.position.y = hh + .08 + (1 - d) * 5;
         const jump = pl === 1 ? Math.abs(Math.sin(tNow * 4 + u.ph)) * .28 : Math.abs(Math.sin(tNow * 3 + u.ph)) * .1; u.inner.position.y = d >= 1 ? jump : 0;
-        u.arms.forEach((a, j) => { const sd = j ? 1 : -1; a.rotation.z = sd * (2.45 + Math.sin(tNow * (pl === 1 ? 8 : 5) + u.ph + j) * .18) }); u.head.rotation.z = Math.sin(tNow * 2 + u.ph) * .1; u.inner.rotation.y = Math.sin(tNow * .8 + u.ph) * .15 }) }
+        const wp = c.getWorldPosition(new T3.Vector3()); c.rotation.y = Math.atan2(cam.position.x - wp.x, cam.position.z - wp.z); const sq = d >= 1 ? 1 + Math.sin(tNow * (pl === 1 ? 8 : 6) + u.ph) * .03 : 1; u.inner.scale.set(1 / sq, sq, 1);
+        if (u.crown) { u.crown.rotation.z = Math.sin(tNow * 2.4) * .15; u.crown.position.y = (u.top || 1.75) + .14 + u.inner.position.y } if (u.tx && u.ready) u.tx.needsUpdate = true }) }
     for (let i = parts.length - 1; i >= 0; i--) { const q = parts[i]; q.o.position.x += (q.vx + Math.sin(tNow * 2 + q.ph) * .4) * dt; q.o.position.y += q.vy * dt; q.o.rotation.x += q.s * dt; q.o.rotation.y += q.s * .6 * dt; if (q.o.position.y < 0) { scene.remove(q.o); parts.splice(i, 1) } }
     const far = cam.aspect < 1.25 ? 1.25 / cam.aspect : 1, sw = Math.sin(tNow * .35) * .6;
     cam.position.set(sw, 4.1 + (far - 1) * 1.4, 11.4 * far); cam.lookAt(0, 3.0 + (far - 1) * .7, 0);
@@ -10669,7 +10649,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '5b92168f19';
+const BUILD = 'ce860d9ba8';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();

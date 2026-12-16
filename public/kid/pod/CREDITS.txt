@@ -1,0 +1,5 @@
+Podium characters (c1–c12.json): Lottie animations from the LottieFiles free library (https://lottiefiles.com/free-animations),
+used under the Lottie Simple License. c1 is the BoardPlus owl already used on the student join page.
+  c1 owl (red) · c2 "Smiling Owl" · c3 owl (green) · c4 "owl2" · c5 "Owl is Graduated" · c6 "Owl Blushing" · c7 "Owl Bird"
+  c8 "Owl Lottie" · c9 blue bird · c10 cheering monster (student screen) · c11, c12 cute monsters
+lottie_canvas.min.js: lottie-web 5.12.2 (MIT), self-hosted.
