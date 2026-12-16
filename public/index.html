@@ -10137,7 +10137,7 @@ function podEngine(host, opt = {}) {
   const part = (geo, c, parent, pos, scl, outline = true) => { const m = new T3.Mesh(geo, typeof c === 'string' ? toon(c) : c); if (pos) m.position.set(...pos); if (scl) m.scale.set(...scl); m.castShadow = true; if (outline) { const o = new T3.Mesh(geo, INK); o.scale.setScalar(1.06); m.add(o) } parent.add(m); return m };
 
   /* ---------- the characters: animated cartoon owls and friends (Lottie, drawn live onto the podium) ---------- */
-  const KINDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+  const KINDS = Array.from({ length: 24 }, (_, i) => i + 1);
   const LOT = window.__LOT || (window.__LOT = { lib: null, data: {} });
   const lotLib = () => LOT.lib || (LOT.lib = new Promise((ok, no) => { const prev = window.lottie, s = document.createElement('script'); s.src = 'kid/lottie_canvas.min.js'; s.onload = () => { const L = window.lottie; if (prev) window.lottie = prev; else try { delete window.lottie } catch (e) { window.lottie = undefined } L ? ok(L) : no() }; s.onerror = () => { LOT.lib = null; no() }; document.head.appendChild(s) }));
   const lotData = n => LOT.data[n] || (LOT.data[n] = fetch(`kid/pod/c${n}.json`).then(r => r.json()));
@@ -10228,7 +10228,7 @@ function podEngine(host, opt = {}) {
       b.chars.forEach((c, i) => { const u = c.userData, d = bounce((s - ORDER[pl] - .55 - i * .12) / .6); c.visible = d > 0; c.position.y = hh + .08 + (1 - d) * 5;
         const jump = pl === 1 ? Math.abs(Math.sin(tNow * 4 + u.ph)) * .28 : Math.abs(Math.sin(tNow * 3 + u.ph)) * .1; u.inner.position.y = d >= 1 ? jump : 0;
         const wp = c.getWorldPosition(new T3.Vector3()); c.rotation.y = Math.atan2(cam.position.x - wp.x, cam.position.z - wp.z); const sq = d >= 1 ? 1 + Math.sin(tNow * (pl === 1 ? 8 : 6) + u.ph) * .03 : 1; u.inner.scale.set(1 / sq, sq, 1);
-        if (u.crown) { u.crown.rotation.z = Math.sin(tNow * 2.4) * .15; u.crown.position.y = (u.top || 1.75) + .14 + u.inner.position.y } if (u.tx && u.ready) u.tx.needsUpdate = true }) }
+        if (u.crown) { u.crown.rotation.z = Math.sin(tNow * 2.4) * .15; u.crown.position.y = (u.top || 1.75) + .02 + u.inner.position.y } if (u.tx && u.ready) u.tx.needsUpdate = true }) }
     for (let i = parts.length - 1; i >= 0; i--) { const q = parts[i]; q.o.position.x += (q.vx + Math.sin(tNow * 2 + q.ph) * .4) * dt; q.o.position.y += q.vy * dt; q.o.rotation.x += q.s * dt; q.o.rotation.y += q.s * .6 * dt; if (q.o.position.y < 0) { scene.remove(q.o); parts.splice(i, 1) } }
     const far = cam.aspect < 1.25 ? 1.25 / cam.aspect : 1, sw = Math.sin(tNow * .35) * .6;
     cam.position.set(sw, 4.1 + (far - 1) * 1.4, 11.4 * far); cam.lookAt(0, 3.0 + (far - 1) * .7, 0);
@@ -10649,7 +10649,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = 'ce860d9ba8';
+const BUILD = '82cee20454';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
