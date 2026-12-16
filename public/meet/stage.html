@@ -15,17 +15,19 @@
   <div class="msg" id="msg">جاري فتح السبورة…</div>
 <script>
   // the main stage: the teacher's board for the teacher, the class's join page for everyone else
-  const Q = new URLSearchParams(location.search), P = Q.get('p') || '', code = (Q.get('code') || '').replace(/\D/g, '').slice(0, 6);
+  const Q = new URLSearchParams(location.search), P = Q.get('p') || '', code = (Q.get('code') || '').replace(/\D/g, '').slice(0, 6), lock = Q.get('lock') === '1' ? 1 : 0;
   window.addEventListener('load', async () => {
     // the teacher who pressed «اعرض السبورة للجميع» gets the class's teacher view; everyone else gets the join page
     let teacher = false;
     try {
       const session = await window.meet.addon.createAddonSession({ cloudProjectNumber: P }), client = await session.createMainStageClient();
       try { teacher = (await client.getFrameOpenReason()) === 'START_ACTIVITY' } catch (e) {}
+      // tell the side panel the board really opened (a cancelled start never gets here)
+      try { await client.notifySidePanel(JSON.stringify({ bp: 'opened' })) } catch (e) {}
     } catch (e) { console.warn(e) }
     try { if (localStorage.getItem('bp_meet_teach') === code) teacher = true } catch (e) {}
     if (!/^\d{6}$/.test(code)) { document.getElementById('msg').textContent = 'كود الحصة غير صحيح. ارجع للوحة الجانبية واكتبه من جديد.'; return }
-    const f = document.createElement('iframe'); f.src = teacher ? `/?teach=${code}&meet=1` : `/?code=${code}&meet=1`; f.allow = 'microphone; camera; clipboard-read; clipboard-write; fullscreen; autoplay';
+    const f = document.createElement('iframe'); f.src = teacher ? `/?teach=${code}&meet=1&lock=${lock}` : `/?code=${code}&meet=1`; f.allow = 'microphone; camera; clipboard-read; clipboard-write; fullscreen; autoplay';
     f.onload = () => { const m = document.getElementById('msg'); if (m) m.remove() };
     document.body.appendChild(f);
   });

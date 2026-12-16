@@ -22,7 +22,13 @@
   .go{background:#6c4ce6;color:#fff}.go:disabled{background:#b9b2e8;cursor:default}
   .ghost{background:#fff;color:#6c4ce6;border:2px solid #d9d6f5}
   .msg{min-height:20px;margin-top:10px;font-size:13px;color:#c81e3a}
-  .ok{color:#15803d}
+  .ok{color:#15803d}.info{color:#4b5270}
+  fieldset{border:2px solid #d9d6f5;border-radius:12px;background:#fff;margin:14px 0 0;padding:10px 12px}
+  legend{font-weight:700;font-size:14px;padding:0 6px}
+  .opt{display:flex;gap:8px;align-items:flex-start;font-weight:600;font-size:13.5px;margin:6px 0;cursor:pointer}
+  .opt input{width:auto;margin-top:5px;accent-color:#6c4ce6}
+  .opt small{display:block;font-weight:400;color:#6b7190}
+  .stop{background:#fff;color:#c81e3a;border:2px solid #f3c2cb}
 </style>
 </head>
 <body>
@@ -31,11 +37,18 @@
   <ol>
     <li>ابدأ حصتك من BoardPlus (الزر تحت يفتحها في تبويب جديد).</li>
     <li>اكتب كود الحصة هنا.</li>
+    <li>اختار صلاحيات الطلاب.</li>
     <li>اضغط «اعرض السبورة للجميع».</li>
   </ol>
   <label for="code">كود الحصة</label>
   <input id="code" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="off">
+  <fieldset id="perm">
+    <legend>صلاحيات الطلاب قبل العرض</legend>
+    <label class="opt"><input type="radio" name="perm" value="write" checked><span>الطلاب يكتبوا على سبوراتهم<small>كل طالب يحل على سبورته وأنت تشوف الكل.</small></span></label>
+    <label class="opt"><input type="radio" name="perm" value="view"><span>الطلاب يتفرجوا بس<small>سبورات الطلاب مقفولة لحد ما تفتحها من زر «فتح السبورات».</small></span></label>
+  </fieldset>
   <button class="go" id="go" disabled>اعرض السبورة للجميع</button>
+  <button class="stop" id="stop" hidden>أوقف عرض السبورة</button>
   <button class="ghost" id="open">افتح BoardPlus لبدء حصة</button>
   <div class="msg" id="msg"></div>
   <div id="inv" hidden>
@@ -61,20 +74,49 @@
     try {
       if (!P) throw new Error('رقم مشروع جوجل (p) غير موجود في رابط الإضافة');
       const session = await window.meet.addon.createAddonSession({ cloudProjectNumber: P });
-      side = await session.createSidePanelClient();
+      side = await session.createSidePanelClient(); hook();
     } catch (e) { msg.textContent = 'تعذّر الاتصال بجوجل ميت: ' + (e && e.message || e) }
   });
+  // the main stage tells us when the board really opened, so a cancelled start never shows as success
+  let opened = false, waitT = 0;
+  const setStarted = on => { $('#stop').hidden = !on; $('#perm').disabled = on; go.textContent = on ? 'اعرض السبورة من جديد' : 'اعرض السبورة للجميع' };
+  const ready = () => { go.disabled = code.value.length !== 6 };
+  const cancelled = () => {
+    clearTimeout(waitT); if (opened) return;
+    msg.className = 'msg info'; msg.textContent = 'السبورة ماتعرضتش (يمكن اتلغى العرض). تقدر تغيّر الصلاحيات وتضغط «اعرض السبورة للجميع» تاني.';
+    setStarted(false); ready();
+  };
+  const unsure = () => {
+    if (opened) return;
+    msg.className = 'msg info'; msg.textContent = 'لو السبورة ظاهرة على الشاشة الرئيسية فكله تمام. لو مش ظاهرة (يمكن اتلغى العرض)، اضغط «اعرض السبورة من جديد».';
+    setStarted(true); ready(); showInv();
+  };
+  const onOpened = () => {
+    opened = true; clearTimeout(waitT);
+    msg.className = 'msg ok'; msg.textContent = '✓ السبورة ظاهرة الآن على الشاشة الرئيسية';
+    setStarted(true); ready(); showInv();
+  };
+  const hook = () => { try { side.on('frameToFrameMessage', m => { if (m && /"bp":"opened"/.test(String(m.payload))) onOpened() }) } catch (e) {} };
   go.onclick = async () => {
     if (!side) { msg.textContent = 'افتح الإضافة من داخل اجتماع جوجل ميت'; return }
-    try { sessionStorage.setItem('bp_meet_code', code.value); localStorage.setItem('bp_meet_teach', code.value) } catch (e) {}
-    go.disabled = true; msg.className = 'msg'; msg.textContent = '';
+    const perm = (document.querySelector('input[name=perm]:checked') || {}).value === 'view' ? 'view' : 'write';
+    try { sessionStorage.setItem('bp_meet_code', code.value); sessionStorage.setItem('bp_meet_perm', perm); localStorage.setItem('bp_meet_teach', code.value) } catch (e) {}
+    opened = false; go.disabled = true; msg.className = 'msg info'; msg.textContent = 'جاري فتح السبورة… لو لغيت، الزرار هيرجع يشتغل.';
+    const url = `${location.origin}/meet/stage.html?p=${encodeURIComponent(P)}&code=${code.value}&lock=${perm === 'view' ? 1 : 0}`;
+    // never leave the button stuck: if Meet neither opens the board nor answers, treat it as cancelled
+    waitT = setTimeout(cancelled, 20000);
     try {
-      await side.startActivity({ mainStageUrl: `${location.origin}/meet/stage.html?p=${encodeURIComponent(P)}&code=${code.value}` });
-      msg.className = 'msg ok'; msg.textContent = '✓ السبورة ظاهرة الآن على الشاشة الرئيسية';
-      showInv();
-    } catch (e) { msg.textContent = 'تعذّر فتح السبورة: ' + (e && e.message || e) }
-    go.disabled = false;
+      await side.startActivity({ mainStageUrl: url, additionalData: JSON.stringify({ code: code.value, perm }) });
+      // a resolved start can still be a cancelled one; give the main stage a moment to confirm
+      if (!opened) { clearTimeout(waitT); waitT = setTimeout(unsure, 8000) }
+    } catch (e) { cancelled() }
   };
+  $('#stop').onclick = async () => {
+    try { await side.endActivity() } catch (e) {}
+    opened = false; setStarted(false); ready();
+    msg.className = 'msg info'; msg.textContent = 'وقفت عرض السبورة. تقدر تعرضها تاني في أي وقت.';
+  };
+  try { if (sessionStorage.getItem('bp_meet_perm') === 'view') document.querySelector('input[value=view]').checked = true } catch (e) {}
 </script>
 </body>
 </html>
