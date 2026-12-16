@@ -4,7 +4,7 @@ second, first), the place badge, names and points printed on each block's face, 
 cartoon character (owl, bear, cat, fox, panda, bunny, penguin, frog, robot or lion: always the same one for the same
 student) in sneakers, cheering with both hands up in a V; the champion wears a gold crown and jumps; tied students
 stand together; the student sees «أنت» over his own character; confetti falls. Places 4–8 are shown as chips under it.
-While three.js loads (or if WebGL can't run) the old picture stays. The «📸 لقطة» copy still uses the picture."""
+While three.js loads (or if WebGL can't run) the old picture stays. The «📸 لقطة» copy takes the live 3D podium (with a title and places 4–8)."""
 import os
 ENGINE = open(os.path.join(os.path.dirname(__file__), 'pod_engine.js'), encoding='utf-8').read()
 
@@ -20,6 +20,25 @@ CSS = r"""
 """
 
 JS = r"""
+
+/* the «📸 لقطة» picture: the live 3D podium, a title on the wall and places 4–8 under it */
+function lb3Shot() {
+  const host = $('#lb3'); if (!LB3.g || !host || host.hidden) return null;
+  const src = LB3.g.canvas(), W = src.width, H0 = src.height, sc = W / 1400, rest = [...document.querySelectorAll('#lb3rest span')];
+  const band = rest.length ? Math.round(110 * sc) : Math.round(40 * sc), c = document.createElement('canvas'); const TOP = Math.round(140 * sc); c.width = W; c.height = TOP + H0 + band; const x = c.getContext('2d');
+  const bg = x.createLinearGradient(0, 0, 0, TOP); bg.addColorStop(0, '#5b4cc0'); bg.addColorStop(1, '#8f80d8'); x.fillStyle = '#4a3c9e'; x.fillRect(0, 0, W, c.height); x.fillStyle = bg; x.fillRect(0, 0, W, TOP); x.drawImage(src, 0, TOP);
+  const F = getComputedStyle(document.body).fontFamily || 'sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'rtl';
+  x.shadowColor = 'rgba(30,20,90,.45)'; x.shadowBlur = 14 * sc; x.fillStyle = '#fff'; x.font = `900 ${Math.round(58 * sc)}px ${F}`; x.fillText(EN ? '🏆 Leaderboard' : '🏆 لوحة الصدارة', W / 2, 62 * sc);
+  x.font = `700 ${Math.round(24 * sc)}px ${F}`; x.fillStyle = 'rgba(255,255,255,.85)'; x.fillText(new Date().toLocaleDateString(EN ? 'en-GB' : 'ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), W / 2, 112 * sc); x.shadowColor = 'transparent';
+  if (rest.length) {
+    const items = rest.map(r => ({ pl: r.querySelector('b').textContent, n: r.childNodes[1] ? r.childNodes[1].textContent : '', p: r.querySelector('i').textContent, me: r.classList.contains('me') }));
+    const cw = Math.min(260 * sc, (W - 40 * sc) / items.length - 14 * sc), ch = 60 * sc, y = TOP + H0 + (band - ch) / 2 - 8 * sc; let cx = W / 2 + (items.length * (cw + 14 * sc) - 14 * sc) / 2;
+    items.forEach(it => { const x0 = cx - cw; x.fillStyle = 'rgba(255,255,255,.14)'; x.beginPath(); x.roundRect ? x.roundRect(x0, y, cw, ch, 16 * sc) : x.rect(x0, y, cw, ch); x.fill(); if (it.me) { x.strokeStyle = '#ff4d8d'; x.lineWidth = 4 * sc; x.stroke() }
+      x.fillStyle = '#fff'; x.font = `900 ${Math.round(24 * sc)}px ${F}`; x.textAlign = 'right'; x.direction = 'rtl'; x.fillText(`${it.pl}. ${it.n}`.slice(0, 22), cx - 16 * sc, y + ch / 2); x.textAlign = 'left'; x.direction = 'ltr'; x.fillStyle = '#ffd166'; x.fillText(it.p, x0 + 14 * sc, y + ch / 2); cx -= cw + 14 * sc });
+  }
+  x.textAlign = 'center'; x.font = `800 ${Math.round(18 * sc)}px ${F}`; x.fillStyle = 'rgba(255,255,255,.55)'; x.fillText(/boardmath/i.test(location.host) ? 'BoardMath' : 'BoardPlus', W / 2, c.height - 16 * sc);
+  return c;
+}
 /* ---------- leaderboard podium in 3D ---------- */
 const LB3 = { g: null, loading: false, fail: false };
 function lb3Show(list, me) {
@@ -45,4 +64,5 @@ def apply(s, rep):
     s = rep(s, "/* ---- student: quiz ---- */", (JS + ENGINE).strip() + "\n\n/* ---- student: quiz ---- */")
     s = rep(s, "    const cv = lbShotCanvas(list, me, innerWidth < 760 || innerWidth < innerHeight); im.hidden = !cv; $('#lbPod').hidden = $('#lbList').hidden = $('#lbInfo').hidden = !!cv; if (cv) im.src = cv.toDataURL('image/png');\n  }",
             "    const cv = lbShotCanvas(list, me, innerWidth < 760 || innerWidth < innerHeight); im.hidden = !cv; $('#lbPod').hidden = $('#lbList').hidden = $('#lbInfo').hidden = !!cv; if (cv) im.src = cv.toDataURL('image/png');\n    renderLB.last = [list, me]; if (cv) lb3Show(list, me); else { const h = $('#lb3'), r = $('#lb3rest'); if (h) h.hidden = true; if (r) r.hidden = true }\n  }")
+    s = rep(s, "  const c = lbShotCanvas(); if (!c) return toast(", "  const c = lb3Shot() || lbShotCanvas(); if (!c) return toast(")
     return s

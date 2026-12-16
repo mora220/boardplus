@@ -10046,7 +10046,7 @@ function lbShotCanvas(list, me, por) {
   return c;
 }
 async function lbShot() {
-  const c = lbShotCanvas(); if (!c) return toast('ما في نقاط على لوحة الصدارة لسه', true);
+  const c = lb3Shot() || lbShotCanvas(); if (!c) return toast('ما في نقاط على لوحة الصدارة لسه', true);
   try {
     if (!window.ClipboardItem || !navigator.clipboard || !navigator.clipboard.write) throw 0;
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': new Promise(r => c.toBlob(r, 'image/png')) })]);
@@ -10059,6 +10059,24 @@ async function lbShot() {
 setTimeout(() => { const b = document.getElementById('lbShot'); if (b) b.onclick = lbShot; const f = document.getElementById('lbFull'); if (f) f.onclick = () => { try { document.fullscreenElement ? document.exitFullscreen() : $('#lbView').requestFullscreen() } catch (e) {} } });
 document.addEventListener('fullscreenchange', () => { const f = document.getElementById('lbFull'); if (f) f.innerHTML = document.fullscreenElement === $('#lbView') ? '🗗 <span class="hide-sm">تصغير</span>' : '⛶ <span class="hide-sm">ملء الشاشة</span>' });
 
+/* the «📸 لقطة» picture: the live 3D podium, a title on the wall and places 4–8 under it */
+function lb3Shot() {
+  const host = $('#lb3'); if (!LB3.g || !host || host.hidden) return null;
+  const src = LB3.g.canvas(), W = src.width, H0 = src.height, sc = W / 1400, rest = [...document.querySelectorAll('#lb3rest span')];
+  const band = rest.length ? Math.round(110 * sc) : Math.round(40 * sc), c = document.createElement('canvas'); const TOP = Math.round(140 * sc); c.width = W; c.height = TOP + H0 + band; const x = c.getContext('2d');
+  const bg = x.createLinearGradient(0, 0, 0, TOP); bg.addColorStop(0, '#5b4cc0'); bg.addColorStop(1, '#8f80d8'); x.fillStyle = '#4a3c9e'; x.fillRect(0, 0, W, c.height); x.fillStyle = bg; x.fillRect(0, 0, W, TOP); x.drawImage(src, 0, TOP);
+  const F = getComputedStyle(document.body).fontFamily || 'sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'rtl';
+  x.shadowColor = 'rgba(30,20,90,.45)'; x.shadowBlur = 14 * sc; x.fillStyle = '#fff'; x.font = `900 ${Math.round(58 * sc)}px ${F}`; x.fillText(EN ? '🏆 Leaderboard' : '🏆 لوحة الصدارة', W / 2, 62 * sc);
+  x.font = `700 ${Math.round(24 * sc)}px ${F}`; x.fillStyle = 'rgba(255,255,255,.85)'; x.fillText(new Date().toLocaleDateString(EN ? 'en-GB' : 'ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), W / 2, 112 * sc); x.shadowColor = 'transparent';
+  if (rest.length) {
+    const items = rest.map(r => ({ pl: r.querySelector('b').textContent, n: r.childNodes[1] ? r.childNodes[1].textContent : '', p: r.querySelector('i').textContent, me: r.classList.contains('me') }));
+    const cw = Math.min(260 * sc, (W - 40 * sc) / items.length - 14 * sc), ch = 60 * sc, y = TOP + H0 + (band - ch) / 2 - 8 * sc; let cx = W / 2 + (items.length * (cw + 14 * sc) - 14 * sc) / 2;
+    items.forEach(it => { const x0 = cx - cw; x.fillStyle = 'rgba(255,255,255,.14)'; x.beginPath(); x.roundRect ? x.roundRect(x0, y, cw, ch, 16 * sc) : x.rect(x0, y, cw, ch); x.fill(); if (it.me) { x.strokeStyle = '#ff4d8d'; x.lineWidth = 4 * sc; x.stroke() }
+      x.fillStyle = '#fff'; x.font = `900 ${Math.round(24 * sc)}px ${F}`; x.textAlign = 'right'; x.direction = 'rtl'; x.fillText(`${it.pl}. ${it.n}`.slice(0, 22), cx - 16 * sc, y + ch / 2); x.textAlign = 'left'; x.direction = 'ltr'; x.fillStyle = '#ffd166'; x.fillText(it.p, x0 + 14 * sc, y + ch / 2); cx -= cw + 14 * sc });
+  }
+  x.textAlign = 'center'; x.font = `800 ${Math.round(18 * sc)}px ${F}`; x.fillStyle = 'rgba(255,255,255,.55)'; x.fillText(/boardmath/i.test(location.host) ? 'BoardMath' : 'BoardPlus', W / 2, c.height - 16 * sc);
+  return c;
+}
 /* ---------- leaderboard podium in 3D ---------- */
 const LB3 = { g: null, loading: false, fail: false };
 function lb3Show(list, me) {
@@ -10639,7 +10657,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = 'f3f91add0c';
+const BUILD = '8ba7770fb1';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
