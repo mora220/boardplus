@@ -1,7 +1,0 @@
-Podium characters (c1–c24.json), all animated Lottie files:
-  c1–c11  LottieFiles free library (https://lottiefiles.com/free-animations), Lottie Simple License:
-          c1 owl (red, the BoardPlus student-page owl) · c2 "Smiling Owl" · c3 green owl · c4 "Owl is Graduated" · c5 "Owl Blushing"
-          c6 blue bird · c7 cheering monster · c8, c9 cute monsters · c10 lucky cat · c11 panda
-  c12–c24 Noto Emoji Animation by Google (https://googlefonts.github.io/noto-emoji-animation/), CC BY 4.0:
-          penguin, baby chick, dog, T-rex, sauropod, turtle, otter, hedgehog, octopus, monkey, sloth, chipmunk, unicorn
-lottie_canvas.min.js: lottie-web 5.12.2 (MIT), self-hosted.

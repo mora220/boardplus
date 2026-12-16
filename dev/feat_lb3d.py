@@ -1,9 +1,8 @@
 """Leaderboard podium in 3D (three.js, engine in dev/pod_engine.js), asked for after the teacher compared ours with
 Kahoot's: a lavender party hall with bunting, three navy blocks with gold/silver/bronze rims that rise in turn (third,
-second, first), the place badge, names and points printed on each block's face, and on top of each block an animated
-cartoon character (24: owls, monsters, a lucky cat and a panda from LottieFiles, plus Google Noto animated emoji
-animals — penguin, chick, dog, dinosaurs, turtle, otter, hedgehog, octopus, monkey, sloth, chipmunk, unicorn — in public/kid/pod,
-drawn live onto the podium through lottie_canvas; always the same one for the same student); the champion wears a gold crown and jumps; tied students
+second, first), the place badge, names and points printed on each block's face, and on top of each block one of the teacher's
+own cartoon characters (owl, robot, falcon, camel, curious boy, astronaut, doctor, builder, footballer — his rights,
+public/kid/pod2/p1–p9.webp; always the same one for the same student), gently bouncing and swaying; the champion wears a gold crown and jumps; tied students
 stand together; the student sees «أنت» over his own character; confetti falls. Places 4–8 are shown as chips under it.
 Only in the admin's account (ME.admin; his session's tinfo.p3 tells his students); other teachers keep the picture. While three.js loads (or if WebGL can't run) the old picture stays. The «📸 لقطة» copy takes the live 3D podium (with a title and places 4–8)."""
 import os
