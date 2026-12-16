@@ -1,10 +1,10 @@
 """Leaderboard podium in 3D (three.js, engine in dev/pod_engine.js), asked for after the teacher compared ours with
 Kahoot's: a lavender party hall with bunting, three navy blocks with gold/silver/bronze rims that rise in turn (third,
 second, first), the place badge, names and points printed on each block's face, and on top of each block an original
-cartoon character (owl, bear, cat, fox, panda, bunny, penguin, frog, robot or lion: always the same one for the same
+character from a family of owls and bird friends (brown, snowy, blue with glasses, pink with a bow, grey with a graduation cap, purple with headphones, a penguin, a chick, a parrot, a sky-blue owl: always the same one for the same
 student) in sneakers, cheering with both hands up in a V; the champion wears a gold crown and jumps; tied students
 stand together; the student sees «أنت» over his own character; confetti falls. Places 4–8 are shown as chips under it.
-While three.js loads (or if WebGL can't run) the old picture stays. The «📸 لقطة» copy takes the live 3D podium (with a title and places 4–8)."""
+Only in the admin's account (ME.admin; his session's tinfo.p3 tells his students); other teachers keep the picture. While three.js loads (or if WebGL can't run) the old picture stays. The «📸 لقطة» copy takes the live 3D podium (with a title and places 4–8)."""
 import os
 ENGINE = open(os.path.join(os.path.dirname(__file__), 'pod_engine.js'), encoding='utf-8').read()
 
@@ -23,7 +23,7 @@ JS = r"""
 
 /* the «📸 لقطة» picture: the live 3D podium, a title on the wall and places 4–8 under it */
 function lb3Shot() {
-  const host = $('#lb3'); if (!LB3.g || !host || host.hidden) return null;
+  const host = $('#lb3'); if (!lb3On() || !LB3.g || !host || host.hidden) return null;
   const src = LB3.g.canvas(), W = src.width, H0 = src.height, sc = W / 1400, rest = [...document.querySelectorAll('#lb3rest span')];
   const band = rest.length ? Math.round(110 * sc) : Math.round(40 * sc), c = document.createElement('canvas'); const TOP = Math.round(140 * sc); c.width = W; c.height = TOP + H0 + band; const x = c.getContext('2d');
   const bg = x.createLinearGradient(0, 0, 0, TOP); bg.addColorStop(0, '#5b4cc0'); bg.addColorStop(1, '#8f80d8'); x.fillStyle = '#4a3c9e'; x.fillRect(0, 0, W, c.height); x.fillStyle = bg; x.fillRect(0, 0, W, TOP); x.drawImage(src, 0, TOP);
@@ -41,8 +41,12 @@ function lb3Shot() {
 }
 /* ---------- leaderboard podium in 3D ---------- */
 const LB3 = { g: null, loading: false, fail: false };
+const lb3On = () => ROLE === 't' ? !!(ME && ME.admin) : !!S.p3;   // the admin's account only (his students see it too)
 function lb3Show(list, me) {
   const im = $('#lbImg'); if (LB3.fail || !im) return;
+  if (ROLE === 't' && ME && ME.admin && T.code && !T.watch && LB3.p3w !== T.code) { LB3.p3w = T.code; DB.update(`sessions/${T.code}/tinfo`, { p3: true }).catch(() => {}) }
+  if (ROLE === 's' && !S.p3 && S.code && Date.now() - (LB3.chk || 0) > 20000) { LB3.chk = Date.now(); DB.get(`sessions/${S.code}/tinfo/p3`).then(v => { if (v) { S.p3 = true; renderLB.last && renderLB(...renderLB.last) } }).catch(() => {}) }
+  if (!lb3On()) { const h = $('#lb3'), r = $('#lb3rest'); if (h) h.hidden = true; if (r) r.hidden = true; return }
   const dl = denseRank((list || []).filter(r => r.t > 0)), places = [1, 2, 3].map(pl => dl.filter(r => r.pl === pl));
   let host = $('#lb3'), rest = $('#lb3rest');
   if (!dl.length) { if (host) host.hidden = true; if (rest) rest.hidden = true; return }
@@ -65,4 +69,8 @@ def apply(s, rep):
     s = rep(s, "    const cv = lbShotCanvas(list, me, innerWidth < 760 || innerWidth < innerHeight); im.hidden = !cv; $('#lbPod').hidden = $('#lbList').hidden = $('#lbInfo').hidden = !!cv; if (cv) im.src = cv.toDataURL('image/png');\n  }",
             "    const cv = lbShotCanvas(list, me, innerWidth < 760 || innerWidth < innerHeight); im.hidden = !cv; $('#lbPod').hidden = $('#lbList').hidden = $('#lbInfo').hidden = !!cv; if (cv) im.src = cv.toDataURL('image/png');\n    renderLB.last = [list, me]; if (cv) lb3Show(list, me); else { const h = $('#lb3'), r = $('#lb3rest'); if (h) h.hidden = true; if (r) r.hidden = true }\n  }")
     s = rep(s, "  const c = lbShotCanvas(); if (!c) return toast(", "  const c = lb3Shot() || lbShotCanvas(); if (!c) return toast(")
+    s = rep(s, "  T.code = code; if (!watch) { DB.update(`sessions/${code}/tinfo`, { lang: LANG }).catch(() => {});",
+            "  T.code = code; if (!watch) { DB.update(`sessions/${code}/tinfo`, { lang: LANG, p3: !!(ME && ME.admin) }).catch(() => {});")
+    s = rep(s, "  DB.get(`sessions/${code}/tinfo`).then(ti => { ti = ti || {}; const nm = ti.name || ADMIN_NAME;",
+            "  DB.get(`sessions/${code}/tinfo`).then(ti => { ti = ti || {}; S.p3 = !!ti.p3; const nm = ti.name || ADMIN_NAME;")
     return s
