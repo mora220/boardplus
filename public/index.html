@@ -3559,7 +3559,7 @@ function initTeacherUI() {
   }, 1600));
   runTimer($('#fsTimer'), () => T.meta.timerEnd, true);
   $('#fsExit').onclick = () => toggleFull(false);
-  const setBlur = on => { document.body.classList.toggle('blurthumbs', on); $('#blurBtn').classList.toggle('on', on); $('#blurBtn').title = on ? 'إظهار سبورات الطلاب' : 'إخفاء سبورات الطلاب أثناء مشاركة الشاشة'; ls.set('rb_blur', on ? '1' : '') };
+  const setBlur = window.tSetBlur = on => { document.body.classList.toggle('blurthumbs', on); $('#blurBtn').classList.toggle('on', on); $('#blurBtn').title = on ? 'إظهار سبورات الطلاب' : 'إخفاء سبورات الطلاب أثناء مشاركة الشاشة'; ls.set('rb_blur', on ? '1' : '') };
   $('#blurBtn').onclick = () => { const on = !document.body.classList.contains('blurthumbs'); setBlur(on); toast(on ? 'السبورات مخفية، افتح أي طالب لتشوف سبورته' : 'السبورات ظاهرة') };
   setBlur(ls.get('rb_blur') === '1');
   $('#demoBanner').hidden = DB.mode !== 'local';
@@ -3593,7 +3593,8 @@ function attach(code, watch) {
   T.code = code; if (!watch) { DB.update(`sessions/${code}/tinfo`, { lang: LANG }).catch(() => {}); if (ME.uid) DB.set(`teachers/${ME.uid}/live`, { code, at: DB.now() }).catch(() => {}) } $('#tCode').textContent = code; $('#fsCode').textContent = code; renderJoinMinis(); renderEmpty();
   const b = `sessions/${code}`;
   T.unsubs.push(DB.onValue(b + '/meta', m => {
-    if (!m) return; T.meta = m;
+    if (!m) return; const te0 = T.metaTE; T.metaTE = +m.timerEnd || 0; T.meta = m;
+    if (te0 !== undefined && T.metaTE && T.metaTE !== te0 && T.metaTE > DB.now() && window.tSetBlur && !document.body.classList.contains('blurthumbs')) { tSetBlur(true); toast(EN ? 'Timer started: the boards are hidden until the corrections are done' : 'بدأ التايمر: السبورات اتخفت لحد ما تخلص التصحيح') }
     if (!m.locked) { AU.first = null; AU.seen = new Set() }
     $('#tLock').classList.toggle('on', !!m.locked); $('#tLock').lastElementChild.textContent = m.locked ? 'فتح السبورات' : 'قفل السبورات'; $('#tLock').title = m.locked ? 'فتح سبورات الطلاب' : 'قفل سبورات الطلاب';
     if (T.bg.type !== m.bgType) { T.bg.type = m.bgType; baseChanged() }
@@ -5440,8 +5441,8 @@ function reviewStep(sid) {
   if (!T.meta || !T.meta.locked) { AU.first = null; AU.seen = new Set(); return }
   if (!AU.first) { AU.first = sid; AU.seen = new Set([sid]); return }
   if (sid === AU.first && AU.seen.size > 1) {
-    AU.first = null; AU.seen = new Set(); DB.update(`sessions/${T.code}/meta`, { locked: false });
-    toast(EN ? 'Back to the first board: the boards are open again for the students ✓' : 'رجعت لأول سبورة صححتها، فتم فتح السبورات للطلاب ✓'); return
+    AU.first = null; AU.seen = new Set(); DB.update(`sessions/${T.code}/meta`, { locked: false }); if (window.tSetBlur) tSetBlur(false);
+    toast(EN ? 'Back to the first board: the boards are open again for the students ✓' : 'رجعت لأول سبورة صححتها، فتم فتح السبورات للطلاب وإظهارها ✓'); return
   }
   AU.seen.add(sid);
 }
@@ -10460,7 +10461,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '687b6ddb3a';
+const BUILD = '6da704e398';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
