@@ -40,8 +40,8 @@ function podEngine(host, opt = {}) {
   const SPH = new T3.SphereGeometry(1, 28, 20);
   const part = (geo, c, parent, pos, scl, outline = true) => { const m = new T3.Mesh(geo, typeof c === 'string' ? toon(c) : c); if (pos) m.position.set(...pos); if (scl) m.scale.set(...scl); m.castShadow = true; if (outline) { const o = new T3.Mesh(geo, INK); o.scale.setScalar(1.06); m.add(o) } parent.add(m); return m };
 
-  /* ---------- the characters: the teacher's own cartoon characters (public/kid/pod2/p1–p11.webp, his rights) ---------- */
-  const KINDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+  /* ---------- the characters: the teacher's own cartoon characters (public/kid/pod2/p1–p9.webp, his rights) ---------- */
+  const KINDS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
   const TL = new T3.TextureLoader(), IMG = {};
   const shadowTex = tex(128, 64, (x, w, h) => { const g = x.createRadialGradient(64, 32, 2, 64, 32, 62); g.addColorStop(0, 'rgba(20,10,60,.4)'); g.addColorStop(1, 'rgba(20,10,60,0)'); x.fillStyle = g; x.scale(1, .5); x.fillRect(0, 0, w, h * 2) });
   function mkChar(kind, seed, rank) {
