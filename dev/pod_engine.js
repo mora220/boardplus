@@ -61,12 +61,23 @@ function podEngine(host, opt = {}) {
   const hash = s => { let h = 2166136261; for (const ch of String(s)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) } return h >>> 0 };
 
   /* ---------- the blocks ---------- */
-  const PL = { 1: { x: 0, h: 2.3, c: '#f2c45a', c2: '#c9971f' }, 2: { x: rtl ? 3.0 : -3.0, h: 1.7, c: '#d6dce6', c2: '#97a3b6' }, 3: { x: rtl ? -3.0 : 3.0, h: 1.25, c: '#e2a77a', c2: '#a86a3e' } };
-  const W = 2.85, D = 2.0, side = new T3.MeshStandardMaterial({ color: col(TH.bs), roughness: .75 }), topM = new T3.MeshStandardMaterial({ color: col(TH.bt), roughness: .6 });
+  // three places, or five (opt.n = 5): 1 in the middle, 2 and 4 to one side, 3 and 5 to the other, getting lower
+  const NB = opt.n === 5 ? 5 : 3, SP = NB === 5 ? 2.62 : 3.0, sd = rtl ? 1 : -1, PLS = Array.from({ length: NB }, (_, i) => i + 1);
+  const PL = NB === 5
+    ? { 1: { x: 0, h: 2.2, c: '#f2c45a', c2: '#c9971f' }, 2: { x: sd * SP, h: 1.7, c: '#d6dce6', c2: '#97a3b6' }, 3: { x: -sd * SP, h: 1.3, c: '#e2a77a', c2: '#a86a3e' }, 4: { x: sd * SP * 2, h: 1.0, c: mix(AC, '#ffffff', .55), c2: mix(AC, INKC, .2) }, 5: { x: -sd * SP * 2, h: .78, c: mix(AC, '#ffffff', .7), c2: mix(AC, INKC, .1) } }
+    : { 1: { x: 0, h: 2.3, c: '#f2c45a', c2: '#c9971f' }, 2: { x: sd * SP, h: 1.7, c: '#d6dce6', c2: '#97a3b6' }, 3: { x: -sd * SP, h: 1.25, c: '#e2a77a', c2: '#a86a3e' } };
+  const W = NB === 5 ? 2.45 : 2.85, D = 2.0, side = new T3.MeshStandardMaterial({ color: col(TH.bs), roughness: .75 }), topM = new T3.MeshStandardMaterial({ color: col(TH.bt), roughness: .6 });
   function faceTex(pl, names, pts) {
     return tex(512, Math.round(512 * PL[pl].h / W), (x, w, h) => {
       let g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, TH.b1); g.addColorStop(1, TH.b2); x.fillStyle = g; x.fillRect(0, 0, w, h);
       x.fillStyle = 'rgba(255,255,255,.05)'; for (let i = 0; i < w; i += 16) for (let j = (i / 16) % 2 * 8; j < h; j += 16) x.fillRect(i, j, 8, 8);
+      if (h < 240) {   // a short block (4th, 5th): badge on the side, name and points beside it
+        const r = Math.min(40, h * .28), bx = rtl ? w - r - 22 : r + 22, by = h / 2; x.save(); x.translate(bx, by); x.beginPath(); for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * 2 * Math.PI / 5; x.lineTo(Math.cos(a) * r, Math.sin(a) * r) } x.closePath(); x.fillStyle = PL[pl].c; x.fill(); x.restore();
+        x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `900 ${Math.round(r)}px ${FONT}`; x.fillText(String(pl), bx, by + 3);
+        const aw = w - 2 * r - 70, ax = rtl ? (w - 2 * r - 44) / 2 : 2 * r + 44 + aw / 2, nm = names.length > 1 ? `${names[0]} +${names.length - 1}` : names[0];
+        let fs = 44; x.direction = 'rtl'; x.font = `900 ${fs}px ${FONT}`; while (x.measureText(nm).width > aw && fs > 22) { fs -= 2; x.font = `900 ${fs}px ${FONT}` } x.fillText(nm, ax, h * .4);
+        x.direction = 'ltr'; x.font = `800 ${Math.min(32, h * .2)}px ${FONT}`; x.fillStyle = 'rgba(255,255,255,.85)'; x.fillText(`⭐ ${pts}`, ax, h * .76); return;
+      }
       const cx = w / 2, r = Math.min(62, h * .16), cy = r + 26; x.save(); x.translate(cx, cy); x.beginPath(); for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * 2 * Math.PI / 5; x.lineTo(Math.cos(a) * r, Math.sin(a) * r) } x.closePath();
       x.fillStyle = '#f7f7ff'; x.fill(); x.scale(.82, .82); x.beginPath(); for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * 2 * Math.PI / 5; x.lineTo(Math.cos(a) * r, Math.sin(a) * r) } x.closePath(); x.fillStyle = PL[pl].c; x.fill(); x.restore();
       x.fillStyle = '#fff'; x.font = `900 ${Math.round(r * 1.03)}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.shadowColor = 'rgba(0,0,0,.25)'; x.shadowOffsetY = 3; x.fillText(String(pl), cx, cy + 4); x.shadowColor = 'transparent';
@@ -75,7 +86,7 @@ function podEngine(host, opt = {}) {
       x.font = `800 ${Math.min(40, Math.max(26, h - y - 30))}px ${FONT}`; x.fillStyle = 'rgba(255,255,255,.85)'; x.direction = 'ltr'; x.fillText(`⭐ ${pts}`, cx, Math.min(y + 6, h - 26));
     });
   }
-  const P = { 1: null, 2: null, 3: null }, chars = [], parts = [];
+  const P = {}, chars = [], parts = [];
   function setBlock(pl, rows, me) {
     let b = P[pl]; const info = PL[pl];
     if (!b) { const mats = [side, side, topM, side, new T3.MeshBasicMaterial({ color: 0xffffff }), side]; const m = new T3.Mesh(new T3.BoxGeometry(W, info.h, D), mats); m.castShadow = m.receiveShadow = true; const grp = new T3.Group(); grp.add(m); m.position.y = info.h / 2; grp.position.x = info.x; scene.add(grp);
@@ -84,7 +95,7 @@ function podEngine(host, opt = {}) {
     if (sig === b.sig) return false; b.sig = sig; b.grp.visible = rows.length > 0; if (!rows.length) return false;
     const old = b.m.material[4].map; b.m.material[4] = new T3.MeshBasicMaterial({ map: faceTex(pl, rows.map(r => r.n || '؟'), rows[0].t) }); if (old) old.dispose();
     const ids = rows.slice(0, 3).map(r => r.sid).join(',');
-    if (b.ids !== ids) { b.chars.forEach(c => { b.grp.remove(c); }); b.chars = []; b.ids = ids; const n = Math.min(3, rows.length), s = 1.6 * (n === 1 ? 1 : n === 2 ? .72 : .55), used = new Set(chars.map(c => c.userData.kind));
+    if (b.ids !== ids) { b.chars.forEach(c => { b.grp.remove(c); }); b.chars = []; b.ids = ids; const n = Math.min(3, rows.length), s = (NB === 5 ? 1.42 : 1.6) * (n === 1 ? 1 : n === 2 ? .72 : .55), used = new Set(chars.map(c => c.userData.kind));
       rows.slice(0, 3).forEach((r, i) => { const hsh = hash(r.sid || r.n); let k = KINDS[hsh % KINDS.length]; for (let j = 1; used.has(k) && j < KINDS.length; j++) k = KINDS[(hsh + j) % KINDS.length]; used.add(k);
         const c = mkChar(k, hsh, pl); c.userData.kind = k; c.scale.setScalar(s); c.position.set((i - (n - 1) / 2) * W / n * 1.05, info.h + .06, .1); b.grp.add(c); b.chars.push(c);
         c.userData.drop = 0; c.userData.me = r.sid === me;
@@ -100,12 +111,12 @@ function podEngine(host, opt = {}) {
   /* ---------- show: the blocks rise 3 → 2 → 1, each character drops in ---------- */
   let t0 = -1, tNow = 0;
   const api = {
-    set(places, me, replay) { let ch = false; [1, 2, 3].forEach(pl => { ch = setBlock(pl, places[pl - 1] || [], me) || ch }); if (replay || t0 < 0) { t0 = tNow; Object.values(P).forEach(p => p && p.chars.forEach(c => c.userData.drop = 0)); setTimeout(() => confetti(160), 1900) } return ch },
+    set(places, me, replay) { let ch = false; PLS.forEach(pl => { ch = setBlock(pl, places[pl - 1] || [], me) || ch }); if (replay || t0 < 0) { t0 = tNow; Object.values(P).forEach(p => p && p.chars.forEach(c => c.userData.drop = 0)); setTimeout(() => confetti(160), 1900) } return ch },
     stop() { alive = false; cancelAnimationFrame(raf);  ro.disconnect(); io.disconnect(); scene.traverse(o => { if (o.geometry) o.geometry.dispose() }); R.dispose(); R.domElement.remove() },
     canvas: () => { R.render(scene, cam); return R.domElement },
   };
   const ease = k => 1 - Math.pow(1 - Math.min(1, Math.max(0, k)), 3), bounce = k => { k = Math.min(1, Math.max(0, k)); return k < .7 ? (k / .7) ** 2 : 1 - Math.sin((k - .7) / .3 * Math.PI) * .12 };
-  const ORDER = { 3: 0, 2: .55, 1: 1.1 };
+  const ORDER = NB === 5 ? { 5: 0, 4: .4, 3: .8, 2: 1.2, 1: 1.6 } : { 3: 0, 2: .55, 1: 1.1 };
   let alive = true, raf = 0, last = performance.now(), vis = true;
   const size = () => { const w = host.clientWidth || 800, h = host.clientHeight || 450; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix() };
   const ro = new ResizeObserver(size); ro.observe(host); size();
@@ -113,7 +124,7 @@ function podEngine(host, opt = {}) {
   function frame(t) {
     if (!alive) return; raf = requestAnimationFrame(frame); if (!host.isConnected) return api.stop();
     const dt = Math.min(.05, (t - last) / 1000); last = t; if (!vis || document.hidden) return; tNow += dt; const s = tNow - t0;
-    for (const pl of [1, 2, 3]) { const b = P[pl]; if (!b) continue; const k = Math.max(.001, ease((s - ORDER[pl]) / .7)), hh = PL[pl].h; b.m.scale.y = k; b.m.position.y = hh * k / 2; b.rim.position.y = hh * k;
+    for (const pl of PLS) { const b = P[pl]; if (!b) continue; const k = Math.max(.001, ease((s - ORDER[pl]) / .7)), hh = PL[pl].h; b.m.scale.y = k; b.m.position.y = hh * k / 2; b.rim.position.y = hh * k;
       b.chars.forEach((c, i) => { const u = c.userData, d = bounce((s - ORDER[pl] - .55 - i * .12) / .6); c.visible = d > 0; c.position.y = hh + .08 + (1 - d) * 5;
         const jump = pl === 1 ? Math.abs(Math.sin(tNow * 4 + u.ph)) * .28 : Math.abs(Math.sin(tNow * 3 + u.ph)) * .1; u.inner.position.y = d >= 1 ? jump : 0;
         const wp = c.getWorldPosition(new T3.Vector3()); c.rotation.y = Math.atan2(cam.position.x - wp.x, cam.position.z - wp.z); const sq = d >= 1 ? 1 + Math.sin(tNow * (pl === 1 ? 8 : 6) + u.ph) * .025 : 1; u.inner.scale.set(1 / sq, sq, 1); u.inner.rotation.z = d >= 1 ? Math.sin(tNow * 2.2 + u.ph) * .05 : 0;
@@ -121,7 +132,7 @@ function podEngine(host, opt = {}) {
     for (let i = parts.length - 1; i >= 0; i--) { const q = parts[i]; q.o.position.x += (q.vx + Math.sin(tNow * 2 + q.ph) * .4) * dt; q.o.position.y += q.vy * dt; q.o.rotation.x += q.s * dt; q.o.rotation.y += q.s * .6 * dt; if (q.o.position.y < 0) { scene.remove(q.o); parts.splice(i, 1) } }
     const sw = Math.sin(tNow * .35) * .6;
     // frame the three blocks and their characters as large as the view allows
-    const vt = Math.tan(cam.fov * Math.PI / 360), ht = vt * cam.aspect, dist = Math.max(9.4 / .94 / 2 / ht, 6.5 / .96 / 2 / vt) + 1.0;
+    const vt = Math.tan(cam.fov * Math.PI / 360), ht = vt * cam.aspect, dist = Math.max((NB === 5 ? 12.9 : 9.4) / .94 / 2 / ht, 6.5 / .96 / 2 / vt) + 1.0;
     cam.position.set(sw * .6, 3.5, dist); cam.lookAt(0, 3.05, 0);
     R.render(scene, cam);
   }

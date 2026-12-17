@@ -3,7 +3,7 @@ Kahoot's: a lavender party hall with bunting, three navy blocks with gold/silver
 second, first), the place badge, names and points printed on each block's face, and on top of each block one of the teacher's
 own cartoon characters (eight superhero kids — red, gold, fire, lightning, energy, water, speed, trophy — and a footballer; his rights,
 public/kid/pod2/p1–p9.webp; always the same one for the same student), gently bouncing and swaying; the champion wears a gold crown and jumps; tied students
-stand together; the student sees «أنت» over his own character; confetti falls. Places 4–8 are shown as chips under it.
+stand together; the student sees «أنت» over his own character; confetti falls. Five places stand on the podium (1 in the middle, 2/4 to one side, 3/5 to the other); places 6–10 are chips under it.
 Only in the admin's account (ME.admin; his session's tinfo.p3 tells his students); other teachers keep the picture. While three.js loads (or if WebGL can't run) the old picture stays. The «📸 لقطة» copy takes the live 3D podium (with a title and places 4–8)."""
 import os
 ENGINE = open(os.path.join(os.path.dirname(__file__), 'pod_engine.js'), encoding='utf-8').read()
@@ -68,11 +68,11 @@ function lb3Show(list, me) {
   if (ROLE === 't' && ME && ME.admin && T.code && !T.watch && LB3.p3w !== T.code) { LB3.p3w = T.code; DB.update(`sessions/${T.code}/tinfo`, { p3: true }).catch(() => {}) }
   if (ROLE === 's' && !S.p3 && S.code && Date.now() - (LB3.chk || 0) > 20000) { LB3.chk = Date.now(); DB.get(`sessions/${S.code}/tinfo/p3`).then(v => { if (v) { S.p3 = true; renderLB.last && renderLB(...renderLB.last) } }).catch(() => {}) }
   if (!lb3On()) { const h = $('#lb3'), r = $('#lb3rest'); if (h) h.hidden = true; if (r) r.hidden = true; return }
-  const dl = denseRank((list || []).filter(r => r.t > 0)), places = [1, 2, 3].map(pl => dl.filter(r => r.pl === pl));
+  const dl = denseRank((list || []).filter(r => r.t > 0)), places = [1, 2, 3, 4, 5].map(pl => dl.filter(r => r.pl === pl));
   let host = $('#lb3'), rest = $('#lb3rest');
   if (!dl.length) { if (host) host.hidden = true; if (rest) rest.hidden = true; return }
   if (!host) { host = document.createElement('div'); host.id = 'lb3'; host.hidden = true; im.before(host); rest = document.createElement('div'); rest.id = 'lb3rest'; rest.hidden = true; im.after(rest) }
-  { const rs = dl.filter(r => r.pl > 3 && r.pl <= 8).slice(0, 8), gs = []; rs.forEach(r => { const g = gs[gs.length - 1]; if (g && g[0].pl === r.pl) g.push(r); else gs.push([r]) });   // tied places stacked under each other
+  { const rs = dl.filter(r => r.pl > 5 && r.pl <= 10).slice(0, 8), gs = []; rs.forEach(r => { const g = gs[gs.length - 1]; if (g && g[0].pl === r.pl) g.push(r); else gs.push([r]) });   // tied places stacked under each other
     rest.innerHTML = gs.map(g => `<div class="lb3col">${g.map(r => `<span${r.sid === me ? ' class="me"' : ''}><b>${r.pl}</b>${esc(r.n || '')}<i>⭐ ${r.t}</i></span>`).join('')}</div>`).join('') }
   const replay = !LBP.played || LB3.replay;
   const go = () => { LB3.replay = false; LB3.g.set(places, me, replay); host.hidden = false; rest.hidden = !rest.innerHTML; im.hidden = true };
@@ -80,7 +80,7 @@ function lb3Show(list, me) {
   if (LB3.g && host.contains(LB3.gc)) return go();
   if (LB3.g) { try { LB3.g.stop() } catch (e) {} LB3.g = null }
   LB3.replay = true; if (LB3.loading) return; LB3.loading = true;
-  loadThree().then(() => { LB3.loading = false; try { host.hidden = false; LB3.acc = lb3Acc(); LB3.g = podEngine(host, { rtl: !EN, meTxt: EN ? 'You' : 'أنت', acc: LB3.acc }); LB3.gc = host.querySelector('canvas'); renderLB.last && renderLB(...renderLB.last) } catch (e) { console.error(e); LB3.fail = true; host.hidden = true } })
+  loadThree().then(() => { LB3.loading = false; try { host.hidden = false; LB3.acc = lb3Acc(); LB3.g = podEngine(host, { rtl: !EN, meTxt: EN ? 'You' : 'أنت', acc: LB3.acc, n: 5 }); LB3.gc = host.querySelector('canvas'); renderLB.last && renderLB(...renderLB.last) } catch (e) { console.error(e); LB3.fail = true; host.hidden = true } })
     .catch(() => { LB3.loading = false; LB3.fail = true });
 }
 """
