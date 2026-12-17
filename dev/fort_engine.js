@@ -64,9 +64,23 @@ function ftEngine(host, sq, opt = {}) {
   /* ---------- the players: each holds a paint blaster in his team colour ---------- */
   const NP = lite ? 4 : 6, P = [], SPAWN = { r: -15.5, b: 15.5 };
   const blasterM = { r: mat(TEAMS.r.c, .4, .3), b: mat(TEAMS.b.c, .4, .3) };
+  // a paint gun (paintball marker): body in the team colour, a clear hopper full of colourful balls, a long barrel, an air tank
+  const hopM = new T3.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: .35, roughness: .1, metalness: .1 }), metalM = mat('#2b2f3a', .35, .7), tankM = mat('#ffcc33', .35, .5);
+  const ballMs = ['#ff4d6d', '#ffd23f', '#3ddc97', '#4cc9f0', '#b48cff'].map(c => new T3.MeshBasicMaterial({ color: col(c) }));
+  function mkGun(t) {
+    const g = new T3.Group(); g.position.set(0, -.36, 0); g.scale.setScalar(1.35);   // in the hand: forward is the forearm (-y), up is +z
+    const body = new T3.Mesh(new T3.BoxGeometry(.09, .3, .11), blasterM[t]); body.position.set(0, -.1, .07); g.add(body);
+    const grip = new T3.Mesh(new T3.BoxGeometry(.06, .07, .13), metalM); grip.position.set(0, .02, -.01); g.add(grip);
+    const brl = new T3.Mesh(new T3.CylinderGeometry(.026, .03, .34, 10), metalM); brl.position.set(0, -.4, .1); g.add(brl);
+    const tip = new T3.Mesh(new T3.CylinderGeometry(.036, .036, .04, 10), blasterM[t]); tip.position.set(0, -.56, .1); g.add(tip);
+    const hop = new T3.Mesh(new T3.SphereGeometry(.085, 14, 10), hopM); hop.scale.set(1, 1.25, 1.15); hop.position.set(0, -.06, .23); g.add(hop);
+    if (!lite) for (let k = 0; k < 6; k++) { const bl = new T3.Mesh(new T3.SphereGeometry(.028, 8, 6), ballMs[k % 5]); bl.position.set(rnd(-.035, .035), -.06 + rnd(-.05, .05), .2 + rnd(-.03, .05)); g.add(bl) }
+    const neck = new T3.Mesh(new T3.CylinderGeometry(.025, .025, .05, 8), metalM); neck.position.set(0, -.06, .145); neck.rotation.x = Math.PI / 2; g.add(neck);
+    const tank = new T3.Mesh(new T3.CylinderGeometry(.04, .04, .2, 10), tankM); tank.position.set(0, .16, .05); g.add(tank);
+    return g;
+  }
   ['r', 'b'].forEach(t => { for (let i = 0; i < NP; i++) { const m = mkPlayer(t, i); m.root.scale.multiplyScalar(1.25);
-    const gun = new T3.Group(); const bd = new T3.Mesh(new T3.BoxGeometry(.09, .1, .34), blasterM[t]); gun.add(bd); const tk = new T3.Mesh(new T3.SphereGeometry(.07, 10, 8), mat('#ffffff', .3)); tk.position.set(0, .09, -.06); gun.add(tk); const br = new T3.Mesh(new T3.CylinderGeometry(.025, .025, .18, 8), mat('#333', .4, .6)); br.rotation.x = Math.PI / 2; br.position.z = .24; gun.add(br);
-    gun.position.set(0, -.32, .1); m.arms[1].el.add(gun);
+    m.arms[1].el.add(mkGun(t));
     const s = t === 'r' ? -1 : 1, a = (i / NP) * Math.PI * 1.2 - Math.PI * .6;
     const p = { t, i, m, x: SPAWN[t] + Math.cos(a) * 4 * -s, z: Math.sin(a) * 5, tx: 0, tz: 0, sp: rnd(2.2, 3), ph: rnd(0, 6), state: 'walk', st: 0, face: 0, aim: 0 }; p.tx = p.x; p.tz = p.z; m.root.position.set(p.x, 0, p.z); P.push(p) } });
   const ME = null;

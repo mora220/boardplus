@@ -99,7 +99,7 @@ function ftTop(sq) {
 }
 function ftHello(sq) {
   const tm = (sq.team || {})[S.sid];
-  return `<div class="tghi"><h1>🏝️ تحدي الجزيرة!</h1>${tm ? `<div class="tm ${tm}">أنت مع ${TEAMS[tm].n} ${TEAMS[tm].e}</div><p>كل إجابة صحيحة = كرة ألوان من فريقك على أقرب لاعب من الفريق الآخر 🎯<br>الإجابة الصحيحة السريعة = كرتين ⚡<br>العاصفة 🌀 بتقفل على الجزيرة مع كل سؤال<br>الفريق اللي يلوّن أكتر يفوز!</p>` : '<div class="tm x">⏳ ثواني ونحطك في فريق…</div>'}</div>`;
+  return `<div class="tghi"><h1>🏝️ تحدي الجزيرة!</h1>${tm ? `<div class="tm ${tm}">أنت مع ${TEAMS[tm].n} ${TEAMS[tm].e}</div><p>كل لاعب معاه مسدس ألوان 🔫🎨<br>كل إجابة صحيحة = كرة ألوان من فريقك على أقرب لاعب من الفريق الآخر 🎯<br>الإجابة الصحيحة السريعة = كرتين ⚡<br>العاصفة 🌀 بتقفل على الجزيرة مع كل سؤال<br>الفريق اللي يلوّن أكتر يفوز!</p>` : '<div class="tm x">⏳ ثواني ونحطك في فريق…</div>'}</div>`;
 }
 function ftResult(sq) {
   const tm = (sq.team || {})[S.sid], w = sq.win; if (!w) return ''; const g = ftPts(sq, RACE.a);
