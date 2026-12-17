@@ -134,7 +134,7 @@ r'''    authReady: Promise.resolve(ss.get('bu_demo') ? { uid: 'demo' } : null),
 rep("  const KEY = 'ragabboard_local_v1'; let tree = {};", "  const KEY = 'boardplus_local_v1'; let tree = {};")
 rep("  let bc = null; try { bc = new BroadcastChannel('ragabboard_v1') } catch (e) {}", "  let bc = null; try { bc = new BroadcastChannel('boardplus_v1') } catch (e) {}")
 rep_block("let DB;\nconst PREVIEW_ONLY", "/* ======================= drawing", r'''let DB;
-const PREVIEW_ONLY = /claude|anthropic/.test(location.hostname) || location.protocol === 'file:';   // Claude preview: works offline in this browser only
+const PREVIEW_ONLY = /claude|anthropic/.test(location.hostname) || /^boardplus-preview\./.test(location.hostname) || location.protocol === 'file:';   // preview copies: work offline in this browser only (never the live data)
 const DEV_HOST = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !FIREBASE_CONFIG.apiKey;
 async function sha(s) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('') }
 try { DB = PREVIEW_ONLY ? localDB() : cloudRT() } catch (e) { console.error(e); DB = localDB() }

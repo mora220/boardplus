@@ -32,7 +32,7 @@ s = re.sub(r"const FIREBASE_CONFIG = \{.*?\};\n", 'const FIREBASE_CONFIG = null;
 
 # store → BoardPlus rooms
 rep_block('async function initStore(){', 'const sp = (code, rest', r'''async function initStore(){
-  const PREVIEW = /claude|anthropic/.test(location.hostname) || location.protocol === 'file:' || !window.RT;
+  const PREVIEW = /claude|anthropic/.test(location.hostname) || /^boardplus-preview\./.test(location.hostname) || location.protocol === 'file:' || !window.RT;
   if(PREVIEW) Store = makeDemo();
   else {
     const route = p => { const s = String(p).split('/').filter(Boolean); return [RT.room('g:' + s[2]), s.slice(3).join('/')] };

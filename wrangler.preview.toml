@@ -1,0 +1,9 @@
+# BoardPlus preview copy — static files only, never the live data.
+# Built from the design-system branch to boardplus-preview.<account>.workers.dev
+# The page runs in demo mode on this host (everything stays in the visitor's browser).
+name = "boardplus-preview"
+compatibility_date = "2025-09-01"
+
+[assets]
+directory = "./public"
+not_found_handling = "single-page-application"
