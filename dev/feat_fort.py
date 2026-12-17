@@ -1,8 +1,8 @@
 """تحدي الجزيرة (🏝️ Island Challenge; the teacher asked for an educational name, not «معركة») — a Fortnite-style team game, admin account only (Dec 2026).
 Two teams (the usual tug teams) roam a tropical island in 3D (dev/fort_engine.js): trees, palms, rocks, crates, a fort
 for each team and a tower in the middle. Every right answer = one of your team's players aims at the nearest rival and
-tags him with a paint blaster (a fast right answer = a double shot, 2 points); the tagged player falls, vanishes in a puff
-and glides back down at his fort. The violet storm closes in as the questions go by, pulling everyone to the middle.
+tags him with a paint ball (a fast right answer = two balls, 2 points); the tagged player staggers and keeps playing,
+with a part of him now splashed in the other team's colour (more hits, more paint). The violet storm closes in as the questions go by, pulling everyone to the middle.
 Score = tags; the team with more tags wins (equal = draw). Real CC0 sounds (public/snd/ft_*.mp3): battle music, storm wind,
 blaster shots, paint splats, pops, a victory fanfare. Students see the same island, lighter, above their questions."""
 import os

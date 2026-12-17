@@ -1,7 +1,7 @@
 function ftEngine(host, sq, opt = {}) {
   /* تحدي الجزيرة: جزيرة استوائية فيها أشجار وصخور وصناديق وحصنين ملونين وبرج في النص، فريقين بقاذفات كرات ألوان (بينت بول)
-     بيدوروا على بعض. كل إجابة صحيحة = لاعب من الفريق يصوّب على أقرب منافس ويلوّنه، فيقع ويختفي في سحابة، ويرجع ينزل
-     بطائرة شراعية عند حصنه. العاصفة البنفسجية بتضيق مع تقدّم الأسئلة وبتجمعهم في النص. أصوات حقيقية: موسيقى معركة، رياح العاصفة،
+     بيدوروا على بعض. كل إجابة صحيحة = لاعب من الفريق يصوّب على أقرب منافس ويلوّنه: بيترنّح ويفضل في اللعب
+     بس جزء من جسمه بيبقى بلون الفريق التاني (كل ما يتلوّن أكتر يبان أكتر). العاصفة البنفسجية بتضيق مع تقدّم الأسئلة وبتجمعهم في النص. أصوات حقيقية: موسيقى معركة، رياح العاصفة،
      طلقات، رشّة لون، فرقعة، وموسيقى فوز في النهاية. */
   const T3 = THREE, lite = !!opt.lite, rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), now = () => performance.now() / 1000;
   const R = new T3.WebGLRenderer({ antialias: !lite, powerPreference: 'high-performance', preserveDrawingBuffer: false });
@@ -84,7 +84,7 @@ function ftEngine(host, sq, opt = {}) {
   const puff = (x, y, z) => { for (let i = 0; i < (lite ? 8 : 18); i++) { const o = new T3.Mesh(new T3.SphereGeometry(rnd(.2, .45), 8, 6), puffM.clone()); o.position.set(x + rnd(-.4, .4), y + rnd(0, 1.2), z + rnd(-.4, .4)); scene.add(o); parts.push({ o, vx: rnd(-.6, .6), vy: rnd(.4, 1.4), vz: rnd(-.6, .6), life: rnd(.7, 1.2), g: -.5, fade: true, grow: true }) } };
   const splatG = new T3.CircleGeometry(.6, 14), decals = [];
   const decal = (x, z, t) => { const d = new T3.Mesh(splatG, new T3.MeshBasicMaterial({ color: col(TEAMS[t].c), transparent: true, opacity: .85, depthWrite: false })); d.rotation.x = -Math.PI / 2; d.position.set(x, .02, z); d.scale.set(rnd(.7, 1.3), rnd(.7, 1.3), 1); scene.add(d); decals.push({ d, life: 14 }) };
-  const shots = [], ballG = new T3.SphereGeometry(.13, 12, 10);
+  const shots = [], ballG = new T3.SphereGeometry(.13, 12, 10), blobG = new T3.SphereGeometry(.1, 12, 9);
   const nameTag = (txt, t) => { const tx = canvasTex(512, 96, (x, w, h) => { x.fillStyle = TEAMS[t].c; x.beginPath(); x.roundRect ? x.roundRect(4, 8, w - 8, h - 16, 36) : x.rect(4, 8, w - 8, h - 16); x.fill(); x.fillStyle = '#fff'; x.font = '900 46px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'rtl'; x.fillText('🎯 ' + txt, w / 2, h / 2 + 2) }); const s = new T3.Sprite(new T3.SpriteMaterial({ map: tx, depthTest: false })); s.scale.set(2.6, .5, 1); return s };
 
   /* ---------- sound ---------- */
@@ -116,8 +116,12 @@ function ftEngine(host, sq, opt = {}) {
   }
   function hit(tg, team) {
     if (!tg || !(tg.state === 'walk' || tg.state === 'aim')) return;
-    tg.state = 'down'; tg.st = tNow; spray(tg.x, 1.2, tg.z, paintM[team], lite ? 12 : 26, 3.2, 3.5); decal(tg.x, tg.z, team); play('ft_splat', .8, { rate: rnd(.9, 1.1) }); G.shake = .6;
-    tg.paint = new T3.Mesh(new T3.SphereGeometry(.24, 10, 8), paintM[team]); tg.paint.position.set(0, 1.45, .12); tg.paint.scale.set(1.2, .9, .5); tg.m.root.add(tg.paint);
+    // he stays in the game, but part of him is now in the other team's colour (more hits, more paint)
+    spray(tg.x, 1.2, tg.z, paintM[team], lite ? 10 : 22, 2.6, 3); decal(tg.x, tg.z, team); play('ft_splat', .8, { rate: rnd(.9, 1.1) }); G.shake = .5;
+    tg.flinch = tNow; tg.x += Math.sin(tg.face) * -.5; tg.z += Math.cos(tg.face) * -.5;
+    const m = tg.m, spots = [[m.ch, 0, .2, .13], [m.ch, .1, .05, .14], [m.ch, -.1, .3, .12], [m.arms[0].s0, 0, -.15, .06], [m.arms[1].s0, 0, -.15, .06], [m.arms[0].el, 0, -.12, .05], [m.legs[0].th, 0, -.18, .07], [m.legs[1].th, 0, -.18, .07], [m.legs[0].kn, 0, -.18, .06], [m.legs[1].kn, 0, -.15, .06], [m.head, .04, .05, .1]];
+    tg.pn = tg.pn || 0; const n = lite ? 2 : 3;
+    for (let k = 0; k < n && tg.pn < 26; k++, tg.pn++) { const [par, x, y, z] = spots[(Math.random() * spots.length) | 0]; if (!par) continue; const b = new T3.Mesh(blobG, paintM[team]); b.position.set(x + rnd(-.05, .05), y + rnd(-.08, .08), z + rnd(-.02, .03)); b.scale.set(rnd(1.1, 1.9), rnd(.9, 1.6), .6); b.rotation.z = rnd(0, 3); par.add(b) }
   }
 
   function animWalk(p, dt) {
@@ -125,6 +129,7 @@ function ftEngine(host, sq, opt = {}) {
     m.legs.forEach((l, i) => { l.th.rotation.x = (i ? 1 : -1) * k * .65; l.kn.rotation.x = Math.max(0, (i ? -1 : 1) * k) * .9 });
     m.arms[0].s0.rotation.x = -k * .5; m.arms[1].s0.rotation.x = -.9; m.arms[1].el.rotation.x = -.6; m.body.rotation.x = .12; m.root.position.y = Math.abs(k) * .06;
   }
+  function flinch(p) { const k = tNow - (p.flinch || -9); if (k < .5) { const e = Math.sin(k / .5 * Math.PI); p.m.body.rotation.x = -e * .45; p.m.head.rotation.x = -e * .3; p.m.arms[0].s0.rotation.z = -e * .9 } }
   function animAim(p) { const m = p.m; m.legs.forEach((l, i) => { l.th.rotation.x = (i ? .25 : -.3); l.kn.rotation.x = .2 }); m.arms[1].s0.rotation.x = -1.55; m.arms[1].el.rotation.x = 0; m.arms[0].s0.rotation.x = -1.3; m.arms[0].s0.rotation.z = -.5; m.body.rotation.x = 0; m.root.position.y = 0 }
   function step(p, dt) {
     if (p.tag && tNow - p.tagT > 2.6) { p.m.root.remove(p.tag); p.tag = null }
@@ -136,10 +141,10 @@ function ftEngine(host, sq, opt = {}) {
       P.forEach(q => { if (q === p || q.state === 'gone' || q.state === 'drop') return; const ox = p.x - q.x, oz = p.z - q.z, od = Math.hypot(ox, oz); if (od < 1.1 && od > 0) { vx += ox / od * .8; vz += oz / od * .8 } });
       const vl = Math.hypot(vx, vz) || 1, sp = p.sp * (G.phase === 'end' ? .4 : 1); p.x += vx / vl * sp * dt; p.z += vz / vl * sp * dt;
       const want = Math.atan2(vx, vz); let df = want - p.face; while (df > Math.PI) df -= 6.283; while (df < -Math.PI) df += 6.283; p.face += df * Math.min(1, dt * 8);
-      animWalk(p, dt);
+      animWalk(p, dt); flinch(p);
     } else if (p.state === 'aim') {
       if (p.tgt) { const want = Math.atan2(p.tgt.x - p.x, p.tgt.z - p.z); let df = want - p.face; while (df > Math.PI) df -= 6.283; while (df < -Math.PI) df += 6.283; p.face += df * Math.min(1, dt * 12) }
-      animAim(p); if (tNow - p.st > 1.6) { p.state = 'walk'; p.m.arms[0].s0.rotation.z = 0; pickTarget(p) }
+      animAim(p); flinch(p); if (tNow - p.st > 1.6) { p.state = 'walk'; p.m.arms[0].s0.rotation.z = 0; pickTarget(p) }
     } else if (p.state === 'down') {
       const k = Math.min(1, (tNow - p.st) * 2.4); p.m.body.rotation.x = -k * 1.45; p.m.root.position.y = 0; p.face += dt * 3 * (1 - k);
       if (tNow - p.st > 1.1) { puff(p.x, 0, p.z); play('ft_pop', .45, { rate: rnd(.9, 1.2) }); p.state = 'gone'; p.st = tNow; p.m.root.visible = false; if (p.paint) { p.m.root.remove(p.paint); p.paint = null } }
