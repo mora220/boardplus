@@ -325,7 +325,7 @@ function swimEngine(host, sq, opt = {}) {
       for (const it of list) {
         const s = swimmer(it); s.name = it.name; s.me = !!it.me; if (it.col !== s.col) { s.col = it.col }
         s.go = true; if (!started) { started = performance.now(); if (!lite) { play('sw_beep', .8); swell(.8, 2) } }
-        s.tx = X0 + clamp(it.prog / Math.max(1, sq.n || 1), 0, 1) * (L - .95); if (it.fin && !s.fin) { s.fin = true; finOrder.push(s.sid); s.place = finOrder.length; s.tx = X1 - .95 }
+        s.tx = X0 + clamp(it.prog / Math.max(1, sq.n || 1), 0, 1) * (L - .95); if (it.fin && !s.fin) { s.fin = true; finOrder.push(s.sid); s.place = finOrder.length } if (s.fin) s.tx = X1 - .95;   // once finished he stays at the wall (later updates used to pull him back by his mistakes)
       }
     },
     ranks(ids) {
