@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="canonical" href="https://boardplus.mawhibax.com/">
 <title>BoardPlus | سبورة تفاعلية وألعاب تعليمية وكويزات</title>
 <meta name="description" content="منصة تعليمية تفاعلية للحصص الحضورية والأونلاين: سبورة لحظية لكل طالب، وتصحيح مباشر، وكويزات فورية، وألعاب تعليمية مثل شد الحبل ولوحة صدارة، وعرض صوت وفيديو وباوربوينت.">
 <meta property="og:title" content="BoardPlus | سبورة تفاعلية وألعاب تعليمية وكويزات">
@@ -1532,6 +1531,10 @@ html[data-pal]:not([data-pal="grape"]) .owlt .bb{background:var(--accent)!import
 #plPanel .row.out{opacity:.55}#plPanel .row.out .n{text-decoration:line-through}
 #plPanel .row.out button{background:#e2f6ec;color:#1f7a50}
 #plPanel .empty{opacity:.6;font-size:14px}
+.cr-tower.many{width:min(560px,62%);display:grid;grid-auto-flow:column;grid-template-columns:repeat(var(--cc,2),1fr);grid-template-rows:auto repeat(var(--rr,8),auto);column-gap:0}
+.cr-tower.many h4{grid-column:1/-1;grid-row:1}
+.cr-tower.many .r{padding:3px 10px;font-size:13px;border-inline-start:1px solid rgba(255,255,255,.07)}
+.cr-tower.many.c3{width:min(780px,86%)}
 .selbox{position:absolute;z-index:3;border:2px dashed var(--red);background:rgba(224,36,47,.08);border-radius:4px;pointer-events:none}
 /* quiz */
 .qz{position:fixed;inset:0;z-index:30;background:var(--wall);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
@@ -6766,7 +6769,7 @@ function drawCarT(el) {
   // timing tower
   const prev = CR.prev || {}; CR.prev = {}; st.forEach((x, i) => { CR.prev[x.sid] = i });
   const LP = carLaps(n), lead = st[0], lap = lead ? Math.min(LP, Math.floor(lead.d / Math.max(1, n) * LP) + 1) : 1;
-  const tw = $('#crTower'); if (tw) tw.innerHTML = `<h4><span>🏁 الترتيب</span><span>${st.length} سيارة</span></h4>` + (st.length ? st.slice(0, 12).map((x, i) => `<div class="r${x.fin ? ' f' : ''}${prev[x.sid] != null && prev[x.sid] > i ? ' up' : ''}"><b>${i + 1}</b><i style="background:${cols[x.sid] ? cols[x.sid].col : '#999'}"></i><span data-kid="${x.sid}">${esc(names(x.sid))}</span><em>✓${x.ok}/${n}${x.fin ? ' · ' + carTime(x.t) : ''}</em></div>`).join('') + (st.length > 12 ? `<div class="r"><b>…</b><i></i><span>و${st.length - 12} سيارات أخرى</span><em></em></div>` : '') : '<div class="r"><b></b><i></i><span>بانتظار ضغط الطلاب «ابدأ»</span><em></em></div>');
+  { const tw = $('#crTower'); if (tw) { const cc = st.length > 30 ? 3 : 2; tw.classList.toggle('many', st.length > 12); tw.classList.toggle('c3', st.length > 30); tw.style.setProperty('--cc', cc); tw.style.setProperty('--rr', Math.ceil(st.length / cc)) } } const tw = $('#crTower'); if (tw) tw.innerHTML = `<h4><span>🏁 الترتيب</span><span>${st.length} سيارة</span></h4>` + (st.length ? st.map((x, i) => `<div class="r${x.fin ? ' f' : ''}${prev[x.sid] != null && prev[x.sid] > i ? ' up' : ''}"><b>${i + 1}</b><i style="background:${cols[x.sid] ? cols[x.sid].col : '#999'}"></i><span data-kid="${x.sid}">${esc(names(x.sid))}</span><em>✓${x.ok}/${n}${x.fin ? ' · ' + carTime(x.t) : ''}</em></div>`).join('') + '' : '<div class="r"><b></b><i></i><span>بانتظار ضغط الطلاب «ابدأ»</span><em></em></div>');
   const lp = $('#crLap'); if (lp) lp.innerHTML = end ? '🏁 انتهى السباق' : `اللفة ${lap} / ${LP}<small>${st.filter(x => x.fin).length ? `🏁 ${st.filter(x => x.fin).length} وصلوا` : ''}</small>`;
   $('#crAn').innerHTML = anHTML(sq, RACE.a); { const rv = el.querySelector('.rq-view'); if (rv && rv._upd) rv._upd() }
   const full = el.classList.contains('fbfull');
@@ -7965,7 +7968,7 @@ function drawSwimT(el) {
   });
   if (SW.g) { SW.g.sync(swList(sq, null)); SW.g.ranks(st.map(x => x.sid)) }
   const prev = SW.prev || {}; SW.prev = {}; st.forEach((x, i) => { SW.prev[x.sid] = i });
-  const tw = $('#swTower'); if (tw) tw.innerHTML = `<h4><span>🏊 الترتيب</span><span>${st.length} سبّاح</span></h4>` + (st.length ? st.slice(0, 12).map((x, i) => `<div class="r${x.fin ? ' f' : ''}${prev[x.sid] != null && prev[x.sid] > i ? ' up' : ''}"><b>${end && i < 3 ? medal(i) : i + 1}</b><i style="background:${cols[x.sid] ? cols[x.sid].col : '#999'}"></i><span data-kid="${x.sid}">${esc(names(x.sid))}</span><em>✓${x.ok}/${n}${x.fin ? ' · ' + carTime(x.t) : ''}</em></div>`).join('') + (st.length > 12 ? `<div class="r"><b>…</b><i></i><span>و${st.length - 12} سبّاحين آخرين</span><em></em></div>` : '') : '<div class="r"><b></b><i></i><span>بانتظار ضغط الطلاب «ابدأ»</span><em></em></div>');
+  { const tw = $('#swTower'); if (tw) { const cc = st.length > 30 ? 3 : 2; tw.classList.toggle('many', st.length > 12); tw.classList.toggle('c3', st.length > 30); tw.style.setProperty('--cc', cc); tw.style.setProperty('--rr', Math.ceil(st.length / cc)) } } const tw = $('#swTower'); if (tw) tw.innerHTML = `<h4><span>🏊 الترتيب</span><span>${st.length} سبّاح</span></h4>` + (st.length ? st.map((x, i) => `<div class="r${x.fin ? ' f' : ''}${prev[x.sid] != null && prev[x.sid] > i ? ' up' : ''}"><b>${end && i < 3 ? medal(i) : i + 1}</b><i style="background:${cols[x.sid] ? cols[x.sid].col : '#999'}"></i><span data-kid="${x.sid}">${esc(names(x.sid))}</span><em>✓${x.ok}/${n}${x.fin ? ' · ' + carTime(x.t) : ''}</em></div>`).join('') + '' : '<div class="r"><b></b><i></i><span>بانتظار ضغط الطلاب «ابدأ»</span><em></em></div>');
   $('#swAn').innerHTML = anHTML(sq, RACE.a); { const rv = el.querySelector('.rq-view'); if (rv && rv._upd) rv._upd() }
   const full = el.classList.contains('fbfull');
   $('#swAct').innerHTML = `<button class="rbtn gvol" type="button" title="صوت اللعبة">${gvolLbl()}</button><button class="rbtn" id="fbFull">${full ? '🗗 تصغير' : '⛶ ملء الشاشة'}</button>` + (end ? '<button class="rbtn red" id="swExit">✕ خروج</button>' : '<button class="rbtn" id="rcHide">إغلاق مؤقت</button><button class="rbtn red" id="rcEnd">⏹ إنهاء السباق</button>');
@@ -10716,7 +10719,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '8bc2336adc';
+const BUILD = '551722d6fe';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
