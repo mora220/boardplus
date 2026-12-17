@@ -4,40 +4,38 @@
 CODE = r'''
   /* ---------- rocket-league skin: every player becomes a car, the ball grows ---------- */
   const RLS = { on: false, list: [], big: null, pads: [] };
+  // car + ball copied from Mawhiba Test's rocket football (kid/arena.js): same shape and same size
+  const rlCol = h => new T3.Color(h).convertSRGBToLinear();
+  const rlMat = (c, r = .6, m = 0, o = {}) => new T3.MeshStandardMaterial(Object.assign({ color: rlCol(c), roughness: r, metalness: m }, o));
+  const rlTex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T3.CanvasTexture(c); t.encoding = T3.sRGBEncoding; t.anisotropy = 8; return t };
+  const RLW = { wheelG: new T3.CylinderGeometry(.42, .42, .34, 18), wheelM: rlMat('#111318', .8), rimM: rlMat('#d1d5db', .3, .8), glassM2: rlMat('#0b1220', .15, .6), flameG: new T3.ConeGeometry(.28, 1.4, 12) };
   function rlCar(p) {
-    const team = p.role === 'gk' ? (p.t === 'r' ? 0xff8a1f : 0x18c2ff) : (p.t === 'r' ? 0xe8322c : 0x1f5fe0);
-    const root = new T3.Group(), body = new T3.Group(); root.add(body);
-    const paint = new T3.MeshStandardMaterial({ color: team, roughness: .32, metalness: .55 });
-    const dark = new T3.MeshStandardMaterial({ color: 0x15171d, roughness: .6, metalness: .3 });
-    const glass = new T3.MeshStandardMaterial({ color: 0x0d1626, roughness: .12, metalness: .8 });
-    const ext = (pts, w) => { const s = new T3.Shape(); pts.forEach(([a, b], i) => i ? s.lineTo(a, b) : s.moveTo(a, b)); const g = new T3.ExtrudeGeometry(s, { depth: w, bevelEnabled: true, bevelThickness: .06, bevelSize: .06, bevelSegments: 2 }); g.translate(0, 0, -w / 2); g.rotateY(-Math.PI / 2); return g };
-    const hull = new T3.Mesh(ext([[-1.7, .32], [-1.74, .86], [-.62, 1.02], [.95, .86], [1.78, .64], [1.84, .32]], 1.72), paint); hull.castShadow = !opt.lite; body.add(hull);
-    const cab = new T3.Mesh(ext([[-.95, .9], [-.62, 1.34], [.22, 1.34], [.86, .9]], 1.5), glass); body.add(cab);
-    const roof = new T3.Mesh(new T3.BoxGeometry(1.42, .08, .78), paint); roof.position.set(0, 1.4, .2); body.add(roof);
-    const wing = new T3.Mesh(new T3.BoxGeometry(1.9, .07, .42), dark); wing.position.set(0, 1.28, -1.62); body.add(wing);
-    [-.6, .6].forEach(x => { const s = new T3.Mesh(new T3.BoxGeometry(.08, .36, .18), dark); s.position.set(x, 1.06, -1.6); body.add(s) });
-    const stripe = new T3.Mesh(new T3.BoxGeometry(.34, .02, 1.5), new T3.MeshStandardMaterial({ color: 0xffffff, roughness: .4 })); stripe.position.set(0, .93, 1.05); stripe.rotation.x = .22; body.add(stripe);
-    const lamp = new T3.MeshBasicMaterial({ color: 0xfff6c8 }); [-.6, .6].forEach(x => { const l = new T3.Mesh(new T3.BoxGeometry(.36, .1, .05), lamp); l.position.set(x, .6, 1.9); body.add(l) });
-    const tail = new T3.MeshBasicMaterial({ color: 0xff2a2a }); [-.62, .62].forEach(x => { const l = new T3.Mesh(new T3.BoxGeometry(.4, .1, .05), tail); l.position.set(x, .7, -1.8); body.add(l) });
-    const wheels = [], WG = new T3.CylinderGeometry(.44, .44, .38, 20), HG = new T3.CylinderGeometry(.24, .24, .4, 12), hub = new T3.MeshStandardMaterial({ color: 0xc9ced8, roughness: .3, metalness: .8 });
-    [[-.98, 1.12], [.98, 1.12], [-.98, -1.12], [.98, -1.12]].forEach(([x, z]) => { const g = new T3.Group(); g.position.set(x, .44, z); const w = new T3.Mesh(WG, dark); w.rotation.z = Math.PI / 2; const h = new T3.Mesh(HG, hub); h.rotation.z = Math.PI / 2; g.add(w, h); body.add(g); wheels.push(g) });
-    // boost flame
-    const fl = new T3.Group(); fl.position.set(0, .62, -1.86); body.add(fl);
-    const fo = new T3.Mesh(new T3.ConeGeometry(.3, 1.6, 12, 1, true), new T3.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: .8, blending: T3.AdditiveBlending, depthWrite: false })); fo.rotation.x = -Math.PI / 2; fo.position.z = -.8;
-    const fi = new T3.Mesh(new T3.ConeGeometry(.16, 1, 10, 1, true), new T3.MeshBasicMaterial({ color: 0xfff0a0, transparent: true, opacity: .95, blending: T3.AdditiveBlending, depthWrite: false })); fi.rotation.x = -Math.PI / 2; fi.position.z = -.5;
-    fl.add(fo, fi);
-    // team underglow
-    const gc = document.createElement('canvas'); gc.width = gc.height = 64; { const x = gc.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 32); const c = new T3.Color(team); g.addColorStop(0, `rgba(${c.r * 255 | 0},${c.g * 255 | 0},${c.b * 255 | 0},.75)`); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64) }
-    const glow = new T3.Mesh(new T3.PlaneGeometry(3.4, 4.6), new T3.MeshBasicMaterial({ map: new T3.CanvasTexture(gc), transparent: true, blending: T3.AdditiveBlending, depthWrite: false })); glow.rotation.x = -Math.PI / 2; glow.position.y = .03;
-    root.add(glow); scene.add(root);
-    return { p, root, body, wheels, fl, kick: -9, spin: 0, hop: 0, lx: p.x, lz: p.z };
+    const T = T3, c = TEAMS[p.t].c, root = new T.Group(), g = new T.Group(); g.rotation.y = -Math.PI / 2; root.add(g); const body = new T.Group(); g.add(body);
+    const bm = rlMat(c, .3, .5), dk = rlMat('#1f2937', .5, .4);
+    const ch = new T.Mesh(new T.BoxGeometry(2.4, .5, 1.35), bm); ch.position.y = .62; body.add(ch);
+    const nose = new T.Mesh(new T.BoxGeometry(.7, .32, 1.3), bm); nose.position.set(1.25, .52, 0); nose.rotation.z = -.25; body.add(nose);
+    const cab = new T.Mesh(new T.BoxGeometry(1.05, .42, 1.1), RLW.glassM2); cab.position.set(-.15, 1.05, 0); body.add(cab);
+    const roof = new T.Mesh(new T.BoxGeometry(.9, .08, 1.12), bm); roof.position.set(-.2, 1.28, 0); body.add(roof);
+    const sp = new T.Mesh(new T.BoxGeometry(.3, .07, 1.5), dk); sp.position.set(-1.2, 1.18, 0); body.add(sp);
+    [-.5, .5].forEach(z => { const st = new T.Mesh(new T.BoxGeometry(.08, .32, .08), dk); st.position.set(-1.15, 1, z); body.add(st) });
+    [-.45, .45].forEach(z => { const hl = new T.Mesh(new T.BoxGeometry(.06, .12, .28), new T.MeshBasicMaterial({ color: '#fff8d0' })); hl.position.set(1.52, .6, z); body.add(hl); const tl = new T.Mesh(new T.BoxGeometry(.06, .1, .3), new T.MeshBasicMaterial({ color: '#ff2d2d' })); tl.position.set(-1.21, .7, z); body.add(tl) });
+    const n = p.role === 'gk' ? 1 : (p.i % 11) + 1;
+    const num = rlTex(128, 128, (x) => { x.fillStyle = '#fff'; x.beginPath(); x.arc(64, 64, 52, 0, 7); x.fill(); x.fillStyle = c; x.font = '900 76px Tahoma'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(n), 64, 70) });
+    const nm = new T.Mesh(new T.PlaneGeometry(.5, .5), new T.MeshBasicMaterial({ map: num, transparent: true })); nm.rotation.x = -Math.PI / 2; nm.position.set(-.2, 1.33, 0); body.add(nm);
+    const wheels = []; [[.85, .7], [.85, -.7], [-.8, .7], [-.8, -.7]].forEach(([x, z]) => { const w = new T.Group(); w.position.set(x, .42, z); const ty = new T.Mesh(RLW.wheelG, RLW.wheelM); ty.rotation.x = Math.PI / 2; w.add(ty); const rm = new T.Mesh(new T.CylinderGeometry(.22, .22, .36, 10), RLW.rimM); rm.rotation.x = Math.PI / 2; w.add(rm); body.add(w); wheels.push(w) });
+    const flame = new T.Mesh(RLW.flameG, new T.MeshBasicMaterial({ color: '#ffb347', transparent: true, opacity: .9, blending: T.AdditiveBlending, depthWrite: false })); flame.rotation.z = Math.PI / 2; flame.position.set(-1.9, .7, 0); flame.visible = false; body.add(flame);
+    const fl2 = new T.Mesh(RLW.flameG, new T.MeshBasicMaterial({ color: '#4cc9f0', transparent: true, opacity: .7, blending: T.AdditiveBlending, depthWrite: false })); fl2.scale.set(.6, .7, .6); fl2.rotation.z = Math.PI / 2; fl2.position.set(-1.7, .7, 0); fl2.visible = false; body.add(fl2);
+    if (!opt.lite) root.traverse(o => { if (o.isMesh) o.castShadow = true });
+    scene.add(root);
+    return { p, root, body, wheels, flame, fl2, kick: -9, lx: p.x, lz: p.z };
   }
   function rlSync(dt) {
     if (!RLS.on) {
       RLS.on = true;
       P.forEach(p => { if (p.role === 'ref') { p.m.root.visible = false; return } if (p.t === 'r' || p.t === 'b') RLS.list.push(rlCar(p)) });
       // the big ball
-      const bt = ball.material.map; RLS.big = new T3.Mesh(new T3.SphereGeometry(.95, 32, 22), new T3.MeshStandardMaterial({ map: bt, roughness: .35, metalness: .15, emissive: 0x223355, emissiveIntensity: .25 })); RLS.big.castShadow = !opt.lite; scene.add(RLS.big);
+      const ballTex = rlTex(1024, 512, (x, w, h) => { x.fillStyle = '#c9ced6'; x.fillRect(0, 0, w, h); const r = 34; x.strokeStyle = '#6b7280'; x.lineWidth = 5; for (let row = -1; row < h / (r * 1.5) + 1; row++) for (let c = -1; c < w / (r * 1.73) + 1; c++) { const cx = c * r * 1.732 + (row % 2) * r * .866, cy = row * r * 1.5; x.beginPath(); for (let k = 0; k < 6; k++) { const a = Math.PI / 6 + k * Math.PI / 3; x.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r) } x.closePath(); x.stroke() } x.fillStyle = '#ff8a1f'; x.fillRect(0, h / 2 - 14, w, 28); x.fillStyle = '#ffd08a'; x.fillRect(0, h / 2 - 4, w, 8) });
+      RLS.big = new T3.Mesh(new T3.SphereGeometry(1.25, 40, 28), new T3.MeshStandardMaterial({ map: ballTex, roughness: .45, metalness: .35, emissive: rlCol('#ff8a1f'), emissiveIntensity: .08 })); RLS.big.castShadow = !opt.lite; scene.add(RLS.big);
       // boost pads
       [[-40, -27], [40, -27], [-40, 27], [40, 27], [0, -29], [0, 29], [-20, 0], [20, 0]].forEach(([x, z], i) => {
         const pad = new T3.Mesh(new T3.CylinderGeometry(i < 4 ? 1.5 : .9, i < 4 ? 1.7 : 1.05, .12, 24), new T3.MeshBasicMaterial({ color: 0xff7a00, toneMapped: false }));
@@ -46,26 +44,25 @@ CODE = r'''
     }
     const t = performance.now() / 1000;
     ball.visible = false;
-    if (RLS.big) { RLS.big.position.set(B.x, Math.max(B.y, .22) + .73, B.z); RLS.big.quaternion.copy(ball.quaternion) }
+    if (RLS.big) { RLS.big.position.set(B.x, Math.max(B.y, .22) + 1.03, B.z); RLS.big.quaternion.copy(ball.quaternion) }
     RLS.pads.forEach((o, i) => { o.position.y = .9 + Math.sin(t * 2.4 + i) * .18; o.rotation.y = t })
     for (const u of RLS.list) {
       const p = u.p, m = p.m; if (m.root.visible) m.root.visible = false;
       const fx = Math.sin(p.face), fz = Math.cos(p.face), sp = Math.hypot(p.vx || 0, p.vz || 0);
       // the car's nose sits just behind the ball the player dribbles
-      u.root.position.set(p.x - fx * 2.05, 0, p.z - fz * 2.05); u.root.rotation.y = p.face;
-      u.wheels.forEach((w, i) => { w.rotation.x += sp * dt / .44; if (i < 2) w.rotation.y = 0 });
+      u.root.position.set(p.x - fx * 2.45, 0, p.z - fz * 2.45); u.root.rotation.y = p.face;
+      u.wheels.forEach(w => { w.rotation.z -= sp * dt / .42 });
       const boost = sp > 5.2 || (G.phase === 'goal' && sp > 2);
-      u.fl.visible = boost; if (boost) { const k = .8 + Math.random() * .45; u.fl.scale.set(1, 1, k * Math.min(1.5, sp / 6)) }
+      u.flame.visible = u.fl2.visible = boost; if (boost) { u.flame.scale.set(1, .7 + Math.random() * .9, 1); u.fl2.scale.set(.6, .5 + Math.random() * .5, .6) }
       // kick = a jump with a front flip into the ball
       if (m.R.hip.rotation.x < -.9 && t - u.kick > .9) u.kick = t;
       const ln = m.root.rotation.x, cel = Math.abs(m.AL.s.rotation.z) > .5 || Math.abs(m.AR.s.rotation.z) > .5;
-      let y = 0, rx = 0, rz = 0;
-      const kk = (t - u.kick) / .75; if (kk >= 0 && kk < 1) { y = Math.sin(kk * Math.PI) * 1.3; rx = kk * Math.PI * 2 * (sp > 3 ? 1 : .25) }
-      else if (cel) { const c = (t * 1.6 + p.i * .37) % 1; y = Math.max(0, Math.sin(c * Math.PI)) * 1.6; u.body.rotation.y = c * Math.PI * 2 }
-      else u.body.rotation.y = 0;
-      if (ln > .6) rz = Math.min(2.6, (ln - .6) * 3.2);            // knocked down = rolled on its side
-      else rz = -Math.max(-.12, Math.min(.12, ((u.lx - p.x) * fz - (u.lz - p.z) * fx) * 2));
-      u.body.position.y = y; u.body.rotation.x = rx; u.body.rotation.z = rz;
+      let y = 0, fl = 0, roll = 0;
+      const kk = (t - u.kick) / .75; if (kk >= 0 && kk < 1) { y = Math.sin(kk * Math.PI) * 1.3; fl = -kk * Math.PI * 2 * (sp > 3 ? 1 : .25) }
+      if (!(kk >= 0 && kk < 1) && cel) { const c = (t * 1.6 + p.i * .37) % 1; y = Math.max(0, Math.sin(c * Math.PI)) * 1.6; u.body.rotation.y = c * Math.PI * 2 } else u.body.rotation.y = 0;
+      if (ln > .6) roll = Math.min(2.6, (ln - .6) * 3.2);            // knocked down = rolled on its side
+      else roll = Math.max(-.12, Math.min(.12, ((u.lx - p.x) * fz - (u.lz - p.z) * fx) * 2));
+      u.body.position.y = y; u.body.rotation.z = fl; u.body.rotation.x = roll;
       u.lx = p.x; u.lz = p.z;
     }
   }
