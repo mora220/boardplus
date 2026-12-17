@@ -576,6 +576,8 @@ import feat_fbphoto
 s = feat_fbphoto.apply(s, _r1)
 import feat_rocket
 s = feat_rocket.apply(s, _r1)
+import feat_design          # design system layer (DESIGN.md): CSS only, always last
+s = feat_design.apply(s, _r1)
 
 # sanity: no leftovers
 for bad in ['__AVATAR__', 'ADMIN_HASH', 'ADMIN_EMAIL', 'emailOf(', 'createUser(', 'AVATAR_SRC', 'quizragab.html', "'teacher/q"]:
