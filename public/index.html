@@ -5722,7 +5722,7 @@ function footBuild(el, sq) {
   loadThree().then(() => {
     if (FB.id !== sq.id || !el.querySelector('#fbS')) return;
     try { FB.g = footEngine(el.querySelector('#fbS'), sq); el.querySelector('.fb-load').remove(); drawRaceT() }
-    catch (e) { console.error(e); FB.fail = true; el.querySelector('.fb-load').textContent = 'تعذّر تشغيل الملعب ثلاثي الأبعاد على هذا الجهاز' }
+    catch (e) { console.error(e); FB.fail = true; el.querySelector('.fb-load').textContent = 'تعذّر تشغيل الملعب ثلاثي الأبعاد على هذا الجهاز' + (/dbg/.test(location.search) ? ' — ' + (e && e.message) : '') }
   }).catch(() => { const l = el.querySelector('.fb-load'); if (l) l.textContent = 'تعذّر تحميل الملعب — تحقق من الإنترنت' });
   FX.whistle(.8); setTimeout(() => FX.cheer(1.8, .3), 300);
 }
@@ -11498,7 +11498,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '9802c60084';
+const BUILD = '2fd2df4518';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
