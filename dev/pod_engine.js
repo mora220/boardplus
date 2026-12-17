@@ -74,14 +74,16 @@ function podEngine(host, opt = {}) {
       if (h < 240) {   // a short block (4th, 5th): badge on the side, name and points beside it
         const r = Math.min(40, h * .28), bx = rtl ? w - r - 22 : r + 22, by = h / 2; x.save(); x.translate(bx, by); x.beginPath(); for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * 2 * Math.PI / 5; x.lineTo(Math.cos(a) * r, Math.sin(a) * r) } x.closePath(); x.fillStyle = PL[pl].c; x.fill(); x.restore();
         x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `900 ${Math.round(r)}px ${FONT}`; x.fillText(String(pl), bx, by + 3);
-        const aw = w - 2 * r - 70, ax = rtl ? (w - 2 * r - 44) / 2 : 2 * r + 44 + aw / 2, nm = names.length > 1 ? `${names[0]} +${names.length - 1}` : names[0];
-        let fs = 44; x.direction = 'rtl'; x.font = `900 ${fs}px ${FONT}`; while (x.measureText(nm).width > aw && fs > 22) { fs -= 2; x.font = `900 ${fs}px ${FONT}` } x.fillText(nm, ax, h * .4);
-        x.direction = 'ltr'; x.font = `800 ${Math.min(32, h * .2)}px ${FONT}`; x.fillStyle = 'rgba(255,255,255,.85)'; x.fillText(`⭐ ${pts}`, ax, h * .76); return;
+        // every tied name, one under the other (up to three; more shows «+n»), then the points
+        const aw = w - 2 * r - 70, ax = rtl ? (w - 2 * r - 44) / 2 : 2 * r + 44 + aw / 2, ls = names.length > 3 ? [names[0], names[1], `+${names.length - 2}`] : names.slice(0, 3);
+        const top = h * .14 + 6, rows = ls.length + .8, f0 = Math.max(16, Math.min(44, (h - top - 10) / rows / 1.12)); let y = top + (h - top - 10 - rows * f0 * 1.12) / 2 + f0 * .6;   // the block's rim covers its top edge x.direction = 'rtl';
+        for (const nm of ls) { let fs = f0; x.font = `900 ${fs}px ${FONT}`; while (x.measureText(nm).width > aw && fs > 16) { fs -= 1; x.font = `900 ${fs}px ${FONT}` } x.fillText(nm, ax, y); y += f0 * 1.12 }
+        x.direction = 'ltr'; x.font = `800 ${Math.round(f0 * .72)}px ${FONT}`; x.fillStyle = 'rgba(255,255,255,.85)'; x.fillText(`⭐ ${pts}`, ax, y - f0 * .1); return;
       }
       const cx = w / 2, r = Math.min(62, h * .16), cy = r + 26; x.save(); x.translate(cx, cy); x.beginPath(); for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * 2 * Math.PI / 5; x.lineTo(Math.cos(a) * r, Math.sin(a) * r) } x.closePath();
       x.fillStyle = '#f7f7ff'; x.fill(); x.scale(.82, .82); x.beginPath(); for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * 2 * Math.PI / 5; x.lineTo(Math.cos(a) * r, Math.sin(a) * r) } x.closePath(); x.fillStyle = PL[pl].c; x.fill(); x.restore();
       x.fillStyle = '#fff'; x.font = `900 ${Math.round(r * 1.03)}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.shadowColor = 'rgba(0,0,0,.25)'; x.shadowOffsetY = 3; x.fillText(String(pl), cx, cy + 4); x.shadowColor = 'transparent';
-      x.direction = 'rtl'; let y = 200; const lines = names.slice(0, 2); if (names.length > 2) lines.push(`+${names.length - 2}`);
+      x.direction = 'rtl'; let y = 200; const lines = names.length > 3 ? [names[0], names[1], `+${names.length - 2}`] : names.slice(0, 3);
       const y0 = cy + r + 22, f0 = Math.max(28, Math.min(54, (h - y0 - 52) / lines.length - 8)); y = y0 + f0 / 2; for (const n of lines) { let fs = f0; x.font = `900 ${fs}px ${FONT}`; while (x.measureText(n).width > w - 40 && fs > 26) { fs -= 2; x.font = `900 ${fs}px ${FONT}` } x.fillText(n, cx, y); y += fs + 10 }
       x.font = `800 ${Math.min(40, Math.max(26, h - y - 30))}px ${FONT}`; x.fillStyle = 'rgba(255,255,255,.85)'; x.direction = 'ltr'; x.fillText(`⭐ ${pts}`, cx, Math.min(y + 6, h - 26));
     });
