@@ -582,6 +582,8 @@ import feat_rocket2         # turbo ball: arena, cars, effects, sounds
 s = feat_rocket2.apply(s, _r1)
 import feat_library         # lesson library («مكتبة الدروس»): public/lib/lessons.json
 s = feat_library.apply(s, _r1)
+import feat_aiprep          # AI lesson prep: book page / PDF pages / lesson title → pages + quiz in «دروسي»
+s = feat_aiprep.apply(s, _r1)
 import feat_design          # design system layer (DESIGN.md): CSS only, always last
 s = feat_design.apply(s, _r1)
 
