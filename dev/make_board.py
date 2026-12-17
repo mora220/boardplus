@@ -580,6 +580,8 @@ import feat_attcert
 s = feat_attcert.apply(s, _r1)
 import feat_rocket2         # turbo ball: arena, cars, effects, sounds
 s = feat_rocket2.apply(s, _r1)
+import feat_library         # lesson library («مكتبة الدروس»): public/lib/lessons.json
+s = feat_library.apply(s, _r1)
 import feat_design          # design system layer (DESIGN.md): CSS only, always last
 s = feat_design.apply(s, _r1)
 
