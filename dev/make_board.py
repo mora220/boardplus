@@ -564,8 +564,6 @@ import feat_lb3d
 s = feat_lb3d.apply(s, _r1)
 import feat_footlog
 s = feat_footlog.apply(s, _r1)
-import feat_owlthink
-s = feat_owlthink.apply(s, _r1)
 
 # sanity: no leftovers
 for bad in ['__AVATAR__', 'ADMIN_HASH', 'ADMIN_EMAIL', 'emailOf(', 'createUser(', 'AVATAR_SRC', 'quizragab.html', "'teacher/q"]:
