@@ -5931,6 +5931,47 @@ function footEngine(host, sq, opt = {}) {
     else if (style === 'long') { cap(.52, 1.02, .112, -.008, -.34); const bk = part(new T3.SphereGeometry(.11, 12, 8, Math.PI * .6, Math.PI * 1.8), hairM, 0, .06, -.035, false); bk.scale.set(.95, 1.15, .9); hd.add(bk) }
     scene.add(root); return { root, L, R: Rr, AL, AR, up, hd, pel, ph: Math.random() * 6 };
   }
+  /* ---------- photo puppets: the teacher's real players, cut into parts that follow the skeleton ---------- */
+  const PUPM = {"r1":[166,512,606,315,{"body":[0,0,166,315,0,0,83.0,300],"armL":[168,0,53,256,0,74,33.3,99],"armR":[223,0,39,256,127,74,142.2,99],"thL":[264,0,84,139,0,274,53.0,289],"thR":[350,0,83,139,83,274,113.0,289],"shL":[435,0,84,111,0,401,53.0,406],"shR":[521,0,83,111,83,401,113.0,406]}],"r2":[158,512,573,323,{"body":[0,0,158,323,0,0,79.0,308],"armL":[160,0,45,264,0,74,28.0,99],"armR":[207,0,38,264,120,74,133.8,99],"thL":[247,0,79,135,0,282,49.0,297],"thR":[328,0,80,135,78,282,107.5,297],"shL":[410,0,79,107,0,405,49.0,410],"shR":[491,0,80,107,78,405,107.5,410]}],"r3":[164,512,596,319,{"body":[0,0,164,319,0,0,82.0,304],"armL":[166,0,50,260,0,74,34.2,99],"armR":[218,0,38,260,126,74,139.4,99],"thL":[258,0,85,137,0,278,53.2,293],"thR":[345,0,80,137,84,278,116.2,293],"shL":[427,0,85,109,0,403,53.2,408],"shR":[514,0,80,109,84,403,116.2,408]}],"r4":[156,512,565,318,{"body":[0,0,156,318,0,0,78.0,303],"armL":[158,0,44,259,0,74,27.0,99],"armR":[204,0,37,259,119,74,132.4,99],"thL":[243,0,78,138,0,277,47.5,292],"thR":[323,0,79,138,77,277,107.0,292],"shL":[404,0,78,109,0,403,47.5,408],"shR":[484,0,79,109,77,403,107.0,408]}],"r5":[175,512,641,313,{"body":[0,0,175,313,0,0,87.5,298],"armL":[177,0,54,254,0,74,33.0,99],"armR":[233,0,46,254,129,74,145.0,99],"thL":[281,0,89,140,0,272,55.8,287],"thR":[372,0,87,140,88,272,121.2,287],"shL":[461,0,89,112,0,400,55.8,405],"shR":[552,0,87,112,88,400,121.2,405]}],"r6":[177,512,659,328,{"body":[0,0,177,328,0,0,88.5,313],"armL":[179,0,73,269,0,74,50.2,99],"armR":[254,0,39,269,138,74,150.0,99],"thL":[295,0,89,133,0,287,57.2,302],"thR":[386,0,89,133,88,287,120.2,302],"shL":[477,0,89,104,0,408,57.2,413],"shR":[568,0,89,104,88,408,120.2,413]}],"r7":[185,512,679,318,{"body":[0,0,185,318,0,0,92.5,303],"armL":[187,0,61,259,0,74,38.2,99],"armR":[250,0,47,259,138,74,154.0,99],"thL":[299,0,90,138,0,277,57.2,292],"thR":[391,0,96,138,89,277,122.2,292],"shL":[489,0,90,109,0,403,57.2,408],"shR":[581,0,96,109,89,403,122.2,408]}],"r8":[161,512,593,339,{"body":[0,0,161,339,0,0,80.5,324],"armL":[163,0,54,280,0,74,37.0,99],"armR":[219,0,40,280,121,74,135.7,99],"thL":[261,0,91,128,0,298,62.0,313],"thR":[354,0,71,128,90,298,117.5,313],"shL":[427,0,91,98,0,414,62.0,419],"shR":[520,0,71,98,90,414,117.5,419]}],"r9":[169,512,625,325,{"body":[0,0,169,325,0,0,84.5,310],"armL":[171,0,64,266,0,74,46.2,99],"armR":[237,0,38,266,131,74,145.1,99],"thL":[277,0,93,134,0,284,62.8,299],"thR":[372,0,77,134,92,284,122.8,299],"shL":[451,0,93,106,0,406,62.8,411],"shR":[546,0,77,106,92,406,122.8,411]}],"r10":[176,512,653,330,{"body":[0,0,176,330,0,0,88.0,315],"armL":[178,0,66,271,0,74,46.8,99],"armR":[246,0,43,271,133,74,147.7,99],"thL":[291,0,98,132,0,289,65.2,304],"thR":[391,0,79,132,97,289,130.2,304],"shL":[472,0,98,103,0,409,65.2,414],"shR":[572,0,79,103,97,409,130.2,414]}],"b1":[170,512,631,316,{"body":[0,0,170,316,0,0,85.0,301],"armL":[172,0,65,257,0,74,42.6,99],"armR":[239,0,40,257,130,74,144.2,99],"thL":[281,0,84,139,0,275,52.0,290],"thR":[367,0,87,139,83,275,114.5,290],"shL":[456,0,84,110,0,402,52.0,407],"shR":[542,0,87,110,83,402,114.5,407]}],"b2":[165,512,608,316,{"body":[0,0,165,316,0,0,82.5,301],"armL":[167,0,58,257,0,74,34.8,99],"armR":[227,0,39,257,126,74,143.0,99],"thL":[268,0,83,139,0,275,51.2,290],"thR":[353,0,83,139,82,275,113.8,290],"shL":[438,0,83,110,0,402,51.2,407],"shR":[523,0,83,110,82,402,113.8,407]}],"b3":[163,512,602,313,{"body":[0,0,163,313,0,0,81.5,298],"armL":[165,0,60,254,0,74,39.4,99],"armR":[227,0,37,254,126,74,139.4,99],"thL":[266,0,85,140,0,272,53.0,287],"thR":[353,0,79,140,84,272,115.5,287],"shL":[434,0,85,112,0,400,53.0,405],"shR":[521,0,79,112,84,400,115.5,405]}],"b4":[161,512,597,319,{"body":[0,0,161,319,0,0,80.5,304],"armL":[163,0,59,260,0,74,38.0,99],"armR":[224,0,39,260,122,74,135.4,99],"thL":[265,0,82,137,0,278,50.8,293],"thR":[349,0,80,137,81,278,112.2,293],"shL":[431,0,82,109,0,403,50.8,408],"shR":[515,0,80,109,81,403,112.2,408]}],"b5":[190,512,708,312,{"body":[0,0,190,312,0,0,95.0,297],"armL":[192,0,71,253,0,74,43.2,99],"armR":[265,0,51,253,139,74,156.4,99],"thL":[318,0,96,141,0,271,60.8,286],"thR":[416,0,95,141,95,271,130.8,286],"shL":[513,0,96,112,0,400,60.8,405],"shR":[611,0,95,112,95,400,130.8,405]}],"b6":[183,512,681,344,{"body":[0,0,183,344,0,0,91.5,329],"armL":[185,0,73,285,0,74,52.3,99],"armR":[260,0,43,285,140,74,150.5,99],"thL":[305,0,91,125,0,303,59.5,318],"thR":[398,0,93,125,90,303,121.0,318],"shL":[493,0,91,96,0,416,59.5,421],"shR":[586,0,93,96,90,416,121.0,421]}],"b7":[172,512,639,271,{"body":[0,0,172,271,0,0,86.0,256],"armL":[174,0,65,212,0,74,52.6,99],"armR":[241,0,42,212,130,74,144.2,99],"thL":[285,0,87,160,0,230,61.5,245],"thR":[374,0,86,160,86,230,118.5,245],"shL":[462,0,87,134,0,378,61.5,383],"shR":[551,0,86,134,86,378,118.5,383]}],"b8":[202,512,755,318,{"body":[0,0,202,318,0,0,101.0,303],"armL":[204,0,91,259,0,74,70.3,99],"armR":[297,0,42,259,160,74,174.2,99],"thL":[341,0,116,138,0,277,80.0,292],"thR":[459,0,87,138,115,277,150.0,292],"shL":[548,0,116,109,0,403,80.0,408],"shR":[666,0,87,109,115,403,150.0,408]}],"b9":[186,512,698,306,{"body":[0,0,186,306,0,0,93.0,291],"armL":[188,0,85,247,0,74,66.2,99],"armR":[275,0,39,247,147,74,160.4,99],"thL":[316,0,109,144,0,265,77.8,280],"thR":[427,0,78,144,108,265,139.8,280],"shL":[507,0,109,115,0,397,77.8,402],"shR":[618,0,78,115,108,397,139.8,402]}],"b10":[216,512,806,322,{"body":[0,0,216,322,0,0,108.0,307],"armL":[218,0,94,263,0,74,71.5,99],"armR":[314,0,48,263,168,74,183.6,99],"thL":[364,0,125,136,0,281,89.2,296],"thR":[491,0,92,136,124,281,160.2,296],"shL":[585,0,125,107,0,405,89.2,410],"shR":[712,0,92,107,124,405,160.2,410]}]}, PUP = { on: false, list: [] }, PTL = new T3.TextureLoader(), PSHG = new T3.CircleGeometry(.42, 18);
+  const PSHM = new T3.MeshBasicMaterial({ color: 0x0a1a0a, transparent: true, opacity: .32, depthWrite: false });
+  function mkPup(p, key) {
+    const M = PUPM[key]; if (!M) return null; const [W, H, AW, AH, parts] = M, k = 1.86 / H;
+    const tx = PTL.load(`fb/${key}.webp`, () => { pu.ready = true }); tx.encoding = T3.sRGBEncoding; tx.anisotropy = 4;
+    const mat = new T3.MeshBasicMaterial({ map: tx, transparent: true, alphaTest: .35, side: T3.DoubleSide });
+    const root = new T3.Group(), flip = new T3.Group(), lean = new T3.Group(); root.add(flip); flip.add(lean);
+    // a part: a quad cut from the atlas, hung from its pivot
+    const piece = (n, z) => { const [ax, ay, aw, ah, ox, oy, px, py] = parts[n], g = new T3.PlaneGeometry(aw * k, ah * k), uv = g.attributes.uv;
+      for (let i = 0; i < uv.count; i++) { const u = uv.getX(i), v = uv.getY(i); uv.setXY(i, (ax + u * aw) / AW, 1 - (ay + (1 - v) * ah) / AH) }
+      const m = new T3.Mesh(g, mat); m.position.set((ox + aw / 2 - px) * k, -(oy + ah / 2 - py) * k, 0); const pv = new T3.Group(); pv.position.set((px - W / 2) * k, (H - py) * k, z); pv.add(m); pv.userData.p = [px, py]; return pv };
+    const rel = (child, parent) => { const [cx, cy] = child.userData.p, [qx, qy] = parent.userData.p; child.position.set((cx - qx) * k, -(cy - qy) * k, child.position.z - parent.position.z) };
+    // the near arm and leg in front of the body, the far ones behind (from the photo: the image-right side is the player's left)
+    const body = piece('body', 0), aF = piece('armL', .02), aB = piece('armR', -.02), tF = piece('thL', .015), tB = piece('thR', -.015), sF = piece('shL', .015), sB = piece('shR', -.015);
+    rel(sF, tF); rel(sB, tB); tF.add(sF); tB.add(sB);
+    rel(aF, body); rel(aB, body); body.add(aF); body.add(aB);
+    lean.add(body); lean.add(tF); lean.add(tB);
+    const sh = new T3.Mesh(PSHG, PSHM); sh.rotation.x = -Math.PI / 2; sh.scale.set(1, .55, 1); sh.position.y = .02;
+    scene.add(root); scene.add(sh);
+    const pu = { p, root, flip, lean, body, aF, aB, tF, tB, sF, sB, sh, mat, ready: false, side: 1 }; return pu;
+  }
+  function pupSync() {
+    if (!PUP.on) { PUP.on = true; P.forEach(p => { if ((p.t === 'r' || p.t === 'b') && p.role !== 'gk' && p.role !== 'ref' && p.i >= 1 && p.i <= 10) { const u = mkPup(p, p.t + p.i); if (u) PUP.list.push(u) } }) }
+    const cr = cam.matrixWorld.elements;   // the camera's right vector is (cr[0], cr[2])
+    for (const u of PUP.list) {
+      const p = u.p, m = p.m; if (!u.ready) continue; if (m.root.visible) m.root.visible = false;
+      u.root.visible = true; u.root.position.copy(m.root.position); u.root.rotation.y = Math.atan2(cam.position.x - p.x, cam.position.z - p.z);
+      u.sh.position.set(p.x, .02, p.z);
+      // which way he faces on screen: mirror the puppet (with a little hysteresis so it doesn't flicker)
+      const fx = Math.sin(p.face), fz = Math.cos(p.face), d = fx * cr[0] + fz * cr[2]; if (d > .15) u.side = 1; else if (d < -.15) u.side = -1; u.flip.scale.x = u.side;
+      // the skeleton's angles, turned into the cut-out's swings
+      const L = m.L, R = m.R, swF = -(R.hip.rotation.x), swB = -(L.hip.rotation.x);
+      u.tF.rotation.z = swF; u.tB.rotation.z = swB; u.sF.rotation.z = -R.kn.rotation.x; u.sB.rotation.z = -L.kn.rotation.x;
+      const up = (a) => Math.abs(a.s.rotation.z) > .5 ? Math.abs(a.s.rotation.z) - .14 : 0;   // arms up only when celebrating
+      u.aF.rotation.z = -m.AR.s.rotation.x * .55 + up(m.AR) * 1.05; u.aB.rotation.z = -m.AL.s.rotation.x * .55 - up(m.AL) * 1.05;
+      const ln = m.root.rotation.x, bank = m.root.rotation.z || 0; u.lean.rotation.z = -ln * (ln > .6 ? 1 : .8); u.root.rotation.z = 0; u.lean.position.y = 0;
+      u.body.rotation.z = (m.up ? -m.up.rotation.y * .25 : 0);
+      if (ln > .6) { u.lean.position.y = -Math.min(.25, (ln - .6) * .3) }
+    }
+  }
   const FORM = [['gk', .015, 0], ['df', .2, -22], ['df', .18, -8], ['df', .18, 8], ['df', .2, 22], ['md', .44, -21], ['md', .42, -7], ['md', .42, 7], ['md', .44, 21], ['fw', .66, -7], ['fw', .66, 7]];
   const P = [];
   ['r', 'b'].forEach(t => FORM.forEach(([role, u, z], i) => { const dir = t === 'r' ? 1 : -1, hx = -dir * X + dir * u * 105; const m = makePlayer(t, role === 'gk', i); const p = { t, role, dir, hx, hz: z * (t === 'r' ? 1 : -1), x: hx, z: z, vx: 0, vz: 0, m, face: dir > 0 ? Math.PI / 2 : -Math.PI / 2, i, ph: Math.random() * 6 }; P.push(p) }));
@@ -6147,6 +6188,7 @@ function footEngine(host, sq, opt = {}) {
       if (p.champ) { m.AL.s.rotation.set(-2.9, 0, .25); m.AR.s.rotation.set(-2.9, 0, -.25); m.AL.el.rotation.x = m.AR.el.rotation.x = 0; y = Math.abs(Math.sin(t * 4)) * .25; lean = 0; p.face = 0 }
       m.root.position.set(p.x, y, p.z); m.root.rotation.y = p.face; m.root.rotation.x = lean; if (!(p.role === 'gk' && p.dive) && G.phase === 'play') m.root.rotation.z = p.bank || 0; if (p.down && t - p.down < 3) { m.root.rotation.x = Math.min(1.4, (t - p.down) * 5); m.root.position.y = .12 } else if (p.down) p.down = 0;
     }
+    try { pupSync() } catch (e) {}
     ball.position.set(B.x, B.y, B.z); const bs = B.owner ? Math.hypot(B.owner.vx, B.owner.vz) : B.fl ? 18 : 0; ball.rotation.x += bs * dt / .22 * .6; ball.rotation.z += bs * dt * .3;
     // crowd
     const loud = G.phase === 'goal' || G.phase === 'end' ? 1 : G.phase === 'shot' ? .5 : .12;
@@ -11143,7 +11185,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = 'c9a6dba596';
+const BUILD = 'ad87a91563';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
