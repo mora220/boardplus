@@ -5962,9 +5962,9 @@ function footEngine(host, sq, opt = {}) {
     if (G.refSig && t - G.refSig < 2.4) { m.AR.s.rotation.set(-1.45, 0, -.1); m.AR.el.rotation.x = 0; p.face = Math.atan2(-p.x, -p.z) }
   }
   function penVar(p) {                                                       // the attacker goes down in the box: VAR check
-    G.phase = 'var'; G.ts = 1; G.var = { t: p.t, tz: 0, step: 'go', st: now(), pen: true, p }; B.owner = null; B.fl = null; B.x = p.x + p.dir * .8; B.z = p.z; B.y = .22; p.down = now();
-    FX.whistle(.5); roar(.13, 3); footCom(`🖥️ مراجعة لعبة سابقة لـ${TEAMS[p.t].n}`);
-    const d = document.createElement('div'); d.className = 'fb-var'; d.innerHTML = `🖥️ مراجعة لعبة سابقة لـ${TEAMS[p.t].n}`; host.appendChild(d); G.var.el = d;
+    G.phase = 'var'; G.ts = 1; G.var = { t: p.t, tz: 0, step: 'sign', st: now(), pen: true, p }; B.owner = null; B.fl = null; B.x = p.x + p.dir * .8; B.z = p.z; B.y = .22; p.down = now();
+    FX.whistle(.7); roar(.16, 3); footCom(`ضربة جزاء لـ${TEAMS[p.t].n}! ⚽`);
+    const d = document.createElement('div'); d.className = 'fb-var'; d.innerHTML = `⚽ ضربة جزاء لـ${TEAMS[p.t].n}`; host.appendChild(d); G.var.el = d;
   }
   function penStep(t) {                                                      // set up, run up, kick
     const pn = G.pen; if (!pn) return; const gx = oppGoalX(pn.t), d = Math.sign(gx), spot = gx - d * 11;
@@ -6013,7 +6013,7 @@ function footEngine(host, sq, opt = {}) {
   function resize() { const w = host.clientWidth || 800, h = host.clientHeight || 450; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix() }
   const ro = new ResizeObserver(resize); ro.observe(host); resize();
   function banner(t, big, small) { const fx = host.querySelector('#tgFx') || host; const d = document.createElement('div'); d.className = 'fb-ban'; d.style.setProperty('--c', TEAMS[t] ? TEAMS[t].c : '#6c4ce6'); d.innerHTML = `<b>${big}</b>${small ? `<small>${esc(small)}</small>` : ''}`; host.appendChild(d); setTimeout(() => d.remove(), 3300) }
-  function scoreBug(pop) { const s = host.querySelector('#fbSc'); if (s) { const sh = t => (G.varQ && G.varQ[t] > 0) || (G.var && G.var.t === t) || (G.pen && G.pen.t === t) ? G.shown[t] : Math.max(G.shown[t], G.want[t]); s.innerHTML = `<b>${sh('r')}</b><i>-</i><b>${sh('b')}</b>`; if (pop) { s.classList.remove('pop'); void s.offsetWidth; s.classList.add('pop') } } }
+  function scoreBug(pop) { const s = host.querySelector('#fbSc'); if (s) { const sh = t => G.shown[t]; s.innerHTML = `<b>${sh('r')}</b><i>-</i><b>${sh('b')}</b>`; if (pop) { s.classList.remove('pop'); void s.offsetWidth; s.classList.add('pop') } } }
   // decisions of the player on the ball
   function decide(p) {
     const gx = oppGoalX(p.t), dist = Math.abs(gx - p.x), mine = G.want[p.t] > G.shown[p.t];
@@ -6144,7 +6144,10 @@ function footEngine(host, sq, opt = {}) {
       G.last[t] = name; G.push[t] = 2; setTimeout(() => G.push[t] = Math.max(0, G.push[t] - 1), 2500); setTimeout(() => G.push[t] = 0, 5000);
       if (G.phase === 'play' && (!B.owner || B.owner.t !== t) && !B.fl) { const p = near(t, B.x, B.z); if (p && Math.hypot(p.x - B.x, p.z - B.z) < 14) { giveTo(p); G.next = now() + .9; footCom(`${name} يفتك الكرة لـ${TEAMS[t].n}!`) } else footCom(`${TEAMS[t].n} يضغط بقوة…`) } },
     lose() { if (ME && B.owner === ME && G.phase === 'play') { const p = near(ME.t === 'r' ? 'b' : 'r', ME.x, ME.z); if (p) { B.owner = p; G.next = now() + 1; sfxKick() } } },
-    setGoals(gl) { setTimeout(() => scoreBug(false), 0); ['r', 'b'].forEach(t => { const tie = (gl.tie || {})[t] || []; if (gl[t] > G.want[t] && tie.includes(gl[t] - 1)) { G.varQ = G.varQ || { r: 0, b: 0 }; G.varQ[t] = 1 } }); ['r', 'b'].forEach(t => { if (gl[t] > G.want[t]) { G.want[t] = gl[t]; G.scorer[t] = (gl.nm && gl.nm[t]) || G.last[t]; if (ME && ME.t === t && (gl.me ? gl.me[t] : now() - meT < 6) && G.phase === 'play') { if (B.owner !== ME) { B.fl = null; giveTo(ME) } G.next = now() + .5 } else if (G.phase === 'play' && (!B.owner || B.owner.t !== t)) { const p = P.filter(q => q.t === t && q.role === 'fw').sort((a, b) => Math.abs(oppGoalX(t) - a.x) - Math.abs(oppGoalX(t) - b.x))[0]; if (p) { B.fl = null; giveTo(p); G.next = now() + .8 } } } }) },
+    setGoals(gl) { setTimeout(() => scoreBug(false), 0);
+      // count a backlog straight away (all but the newest goal), so the score matches every other screen
+      ['r', 'b'].forEach(t => { const tie = (gl.tie || {})[t] || [], busy = (G.var && G.var.t === t) || (G.pen && G.pen.t === t); let n = 0; while (!busy && gl[t] - G.shown[t] > 1 && !tie.includes(G.shown[t]) && G.phase !== 'end') { G.shown[t]++; n++ } if (n) { if (G.want[t] < G.shown[t]) G.want[t] = G.shown[t]; footCom(`⚽ هدف لـ${TEAMS[t].n} — النتيجة ${G.shown.r} - ${G.shown.b}`); setTimeout(() => scoreBug(true), 0) } });
+ ['r', 'b'].forEach(t => { const tie = (gl.tie || {})[t] || []; if (gl[t] > G.want[t] && tie.includes(gl[t] - 1)) { G.varQ = G.varQ || { r: 0, b: 0 }; G.varQ[t] = 1 } }); ['r', 'b'].forEach(t => { if (gl[t] > G.want[t]) { G.want[t] = gl[t]; G.scorer[t] = (gl.nm && gl.nm[t]) || G.last[t]; if (ME && ME.t === t && (gl.me ? gl.me[t] : now() - meT < 6) && G.phase === 'play') { if (B.owner !== ME) { B.fl = null; giveTo(ME) } G.next = now() + .5 } else if (G.phase === 'play' && (!B.owner || B.owner.t !== t)) { const p = P.filter(q => q.t === t && q.role === 'fw').sort((a, b) => Math.abs(oppGoalX(t) - a.x) - Math.abs(oppGoalX(t) - b.x))[0]; if (p) { B.fl = null; giveTo(p); G.next = now() + .8 } } } }) },
     clock(m) { G.minute = m; const c = host.querySelector('#fbCk'); if (c) c.textContent = m + "'" },
     motm(name, t) {                                                            // the award ceremony in the stadium
       if (G.motm) return; G.motm = true;
@@ -6222,7 +6225,7 @@ function footGoalPop(sq, g, tm) {
 }
 function footHello(sq) {
   const tm = (sq.team || {})[S.sid];
-  return `<div class="tghi"><h1>⚽ مباراة كرة قدم!</h1>${tm ? `<div class="tm ${tm}">أنت تلعب مع ${TEAMS[tm].n} ${TEAMS[tm].e}</div><p>كل إجابة صحيحة = هجمة لفريقك ⚽ وكل ١٠ إجابات متتالية من كل فريق: الأعلى في الإجابات الصح يسجّل هدف، ولو متساويين: أول مرة للأسرع وبعدها بالتناوب ⚽<br>وكل فريق له مراجعة فار 🖥️ واحدة في وقت مفاجئ!</p>` : '<div class="tm x">⏳ المعلم يوزّعك على فريق…</div>'}</div>`;
+  return `<div class="tghi"><h1>⚽ مباراة كرة قدم!</h1>${tm ? `<div class="tm ${tm}">أنت تلعب مع ${TEAMS[tm].n} ${TEAMS[tm].e}</div><p>كل إجابة صحيحة = هجمة لفريقك ⚽ وكل ١٠ إجابات متتالية من كل فريق: الأعلى في الإجابات الصح يسجّل هدف، ولو متساويين: أول مرة للأسرع وبعدها بالتناوب ⚽<br>وكل فريق له ضربة جزاء ⚽ واحدة في وقت مفاجئ!</p>` : '<div class="tm x">⏳ المعلم يوزّعك على فريق…</div>'}</div>`;
 }
 function footResult(sq) {
   const tm = (sq.team || {})[S.sid], w = sq.win; if (!w) return ''; const g = footGoals(sq, tugState(sq, RACE.a));
@@ -10679,7 +10682,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = 'dd9eb22fe4';
+const BUILD = 'c8069a1b0a';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
