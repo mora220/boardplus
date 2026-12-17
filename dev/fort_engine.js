@@ -106,7 +106,7 @@ function ftEngine(host, sq, opt = {}) {
   const loop = (n, v) => { if (!A) return; const g = A.createGain(); g.gain.value = 0; g.connect(sndOut(A)); const o = { g, s: null, want: v }; sndLoad(n).then(b => { if (!b || !alive) return; const s = A.createBufferSource(); s.buffer = b; s.loop = true; s.connect(g); s.start(); o.s = s; g.gain.setTargetAtTime(o.want, A.currentTime, .8) }).catch(() => {}); loops[n] = o };
   const lset = (n, v, tc = .5) => { const o = loops[n]; if (!o || !A) return; o.want = v; if (o.s) o.g.gain.setTargetAtTime(v, A.currentTime, tc) };
   const play = (n, v = 1, o) => { try { return sndPlay(n, v * VL, o) } catch (e) { return null } };
-  ['ft_shot', 'ft_zap', 'ft_splat', 'ft_pop', 'ft_win'].forEach(n => { try { sndLoad(n) } catch (e) {} });
+  ['ft_shot', 'ft_zap', 'ft_splat', 'ft_pop', 'ft_win', 'ft_laugh1', 'ft_laugh2', 'ft_laugh3'].forEach(n => { try { sndLoad(n) } catch (e) {} });
   loop('ft_music', .22 * VL); loop('ft_wind', .08 * VL);
 
   /* ---------- game state ---------- */
@@ -131,7 +131,7 @@ function ftEngine(host, sq, opt = {}) {
   function hit(tg, team) {
     if (!tg || !(tg.state === 'walk' || tg.state === 'aim')) return;
     // he stays in the game, but part of him is now in the other team's colour (more hits, more paint)
-    spray(tg.x, 1.2, tg.z, paintM[team], lite ? 10 : 22, 2.6, 3); decal(tg.x, tg.z, team); play('ft_splat', .8, { rate: rnd(.9, 1.1) }); G.shake = .5;
+    spray(tg.x, 1.2, tg.z, paintM[team], lite ? 10 : 22, 2.6, 3); decal(tg.x, tg.z, team); play('ft_splat', .8, { rate: rnd(.9, 1.1) }); G.shake = .5; { const lt = performance.now(); if (!G.lLaugh || lt - G.lLaugh > 1800) { G.lLaugh = lt; setTimeout(() => play('ft_laugh' + (1 + Math.floor(Math.random() * 3)), .85, { rate: rnd(.95, 1.08) }), 260) } }
     tg.flinch = tNow; tg.x += Math.sin(tg.face) * -.5; tg.z += Math.cos(tg.face) * -.5;
     const m = tg.m, spots = [[m.ch, 0, .2, .13], [m.ch, .1, .05, .14], [m.ch, -.1, .3, .12], [m.arms[0].s0, 0, -.15, .06], [m.arms[1].s0, 0, -.15, .06], [m.arms[0].el, 0, -.12, .05], [m.legs[0].th, 0, -.18, .07], [m.legs[1].th, 0, -.18, .07], [m.legs[0].kn, 0, -.18, .06], [m.legs[1].kn, 0, -.15, .06], [m.head, .04, .05, .1]];
     tg.pn = tg.pn || 0; const n = lite ? 2 : 3;

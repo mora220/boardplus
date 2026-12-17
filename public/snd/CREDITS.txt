@@ -30,3 +30,6 @@ Island battle sounds (ft_*.mp3) — cut from Freesound recordings released under
   ft_shot   #372589 "Nerf Shots.wav" · ft_zap #843979 "laser blaster pistol" · ft_splat #460876 "splat11.wav"
   ft_pop    #612072 "Whoosh-Pop?.aiff" · ft_wind #871969 "Generative Wind Gusts Loop"
   ft_music  #331869 "Intense Battle Loop.wav" · ft_win #607407 "Fanfare 3 - Rpg"
+ft_laugh1.mp3 — "Mocking Laughter" freesound.org/s/382906 — CC0
+ft_laugh2.mp3 — "Condescending MOcking Laugh" freesound.org/s/697899 — CC0
+ft_laugh3.mp3 — "Mocking Laughter" freesound.org/s/842291 — CC0
