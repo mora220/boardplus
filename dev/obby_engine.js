@@ -235,9 +235,13 @@ function obbyEngine(host, sq, opt = {}) {
   /* ---------- name tags (only names the page gives: yourself, or the top five on the teacher's screen) ---------- */
   const tagBox = opt.tags || null;
   function tags() {
-    if (!tagBox) return; const w = host.clientWidth, h = host.clientHeight, v = new T3.Vector3(); let html = '';
+    if (!tagBox) return; const w = host.clientWidth, h = host.clientHeight, v = new T3.Vector3(), L = []; let html = '';
     for (const a of P.values()) { if (!a.name && !a.me) continue; v.copy(a.m.root.position); v.y += 2.35; v.project(cam); if (v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) continue;
-      const x = (v.x * .5 + .5) * w, y = (-v.y * .5 + .5) * h; html += `<span class="ob-tag${a.me ? ' me' : ''}" style="transform:translate(${x.toFixed(0)}px,${y.toFixed(0)}px) translate(-50%,-100%)"><i style="background:${a.col}"></i>${a.rank ? `<b>${a.rank}</b>` : ''}${esc(a.me ? 'أنت' : a.name)}</span>` }
+      L.push({ a, x: (v.x * .5 + .5) * w, y: (-v.y * .5 + .5) * h }) }
+    // keep tags of players standing close together from covering each other: the better rank keeps its place, the others move up
+    L.sort((p, q) => (p.a.rank || 99) - (q.a.rank || 99)); const put = [];
+    for (const t of L) { for (let k = 0; k < 6 && put.some(o => Math.abs(o.x - t.x) < 92 && Math.abs(o.y - t.y) < 25); k++) t.y -= 25; put.push(t);
+      html += `<span class="ob-tag${t.a.me ? ' me' : ''}" style="transform:translate(${t.x.toFixed(0)}px,${t.y.toFixed(0)}px) translate(-50%,-100%)"><i style="background:${t.a.col}"></i>${t.a.rank ? `<b>${t.a.rank}</b>` : ''}${esc(t.a.me ? 'أنت' : t.a.name)}</span>` }
     if (tagBox._h !== html) { tagBox._h = html; tagBox.innerHTML = html }
   }
 

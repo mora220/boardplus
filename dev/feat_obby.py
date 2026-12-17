@@ -172,6 +172,9 @@ def apply(s, rep):
     s = rep(s, ": RACE.sq && RACE.sq.vis === 'swim' ? (v.p > 1 ? '⚡ انطلاقة قوية!' : '🏊 صح! تتقدّم') :", ": RACE.sq && RACE.sq.vis === 'swim' ? (v.p > 1 ? '⚡ انطلاقة قوية!' : '🏊 صح! تتقدّم') : RACE.sq && RACE.sq.vis === 'obby' ? (v.p > 1 ? '🚀 قفزة خارقة!' : '🧗 قفزة ناجحة!') :")
     s = rep(s, ": RACE.sq && RACE.sq.vis === 'swim' ? '💦 ابتلعت الماء!' :", ": RACE.sq && RACE.sq.vis === 'swim' ? '💦 ابتلعت الماء!' : RACE.sq && RACE.sq.vis === 'obby' ? '💨 وقعت! ترجع لنفس العلم' :")
     s = rep(s, "el.appendChild(d); RACE.fb = true; FX.react(v, el);", "el.appendChild(d); RACE.fb = true; FX.react(v, el); obAnswer(v);")
+    s = rep(s, "key === 'end' ? `<h1>${medal(me)}</h1>", "key === 'end' ? `<h1>${me < 3 || sq.vis !== 'obby' ? medal(me) : '🏅'}</h1>")
+    # rank 4+ would read «5 5 من 9» (medal() falls back to the number), so the jump game shows a medal there
+    s = rep(s, '<span class="pill2">${medal(me)} ${me + 1} من ${tot.length}</span>', '<span class="pill2">${me < 3 || sq.vis !== \'obby\' ? medal(me) : \'🏅\'} ${me + 1} من ${tot.length}</span>')
     # demo mode grades too
     s = rep(s, "  const write = ops => { apply(ops); if (bc) bc.postMessage({ ops }); return Promise.resolve() };", LOCAL)
     return s
