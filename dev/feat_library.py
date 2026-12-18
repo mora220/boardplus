@@ -63,7 +63,8 @@ async function libLoad() {
   const r = await fetch('/lib/lessons.json', { cache: 'no-cache' }); if (!r.ok) throw new Error('lib ' + r.status);
   LIB.data = await r.json(); return LIB.data;
 }
-const libSub = id => ((LIB.data && LIB.data.subjects) || []).find(s => s.id === id) || { n: '', e: '📚', c: '#7c5cff' };
+const libSub = id => [...((LIB.data && LIB.data.cats) || []), ...((LIB.data && LIB.data.subjects) || [])].find(s => s.id === id) || { n: '', e: '📚', c: '#7c5cff' };
+const libTag = l => [libSub(l.s).n, l.g].filter(Boolean).join(' · ');
 const libAr = l => l.lang !== 'en';
 const libN = (l, t) => libAr(l) ? String(t).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[d]) : String(t);
 const libPagesOf = l => (l.goals ? [{ k: 'cover' }] : []).concat(l.pages || []);
@@ -90,8 +91,8 @@ function libDraw(l, pg) {
     rrect(x, 40, 26, 1520, 112, 34); x.fillStyle = light(.86); x.fill();
     const bx = R(1494, 106); x.beginPath(); x.arc(bx, 82, 44, 0, 7); x.fillStyle = C; x.fill();
     x.font = LIBEMO(46); x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'ltr'; x.fillText(l.e, bx, 85);
-    libText(x, N(pg.h || l.t), R(1420, 180), 84, 54, { F: LIBF.d, align: R('right', 'left'), rtl, maxW: 1010 });
-    libText(x, N(`${S.n} · ${l.g}`), R(80, 1520), 84, 24, { align: R('left', 'right'), rtl, col: dark, maxW: 330 });
+    libText(x, N(pg.h || l.t), R(1420, 180), 84, 54, { F: LIBF.d, align: R('right', 'left'), rtl, maxW: l.g ? 1010 : 1240 });
+    if (l.g) libText(x, N(libTag(l)), R(80, 1520), 84, 24, { align: R('left', 'right'), rtl, col: dark, maxW: 330 });
   }
   const K = pg.k;
   if (K === 'cover') {
@@ -101,7 +102,7 @@ function libDraw(l, pg) {
     x.beginPath(); x.arc(800, 190, 92, 0, 7); x.fillStyle = '#fff'; x.fill(); x.lineWidth = 6; x.strokeStyle = light(.5); x.stroke();
     x.font = LIBEMO(104); x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'ltr'; x.fillText(l.e, 800, 196);
     libText(x, N(l.t), 800, 330, 74, { F: LIBF.d, rtl, maxW: 1160 });
-    libText(x, N(`${S.n} · ${l.g}`), 800, 410, 34, { rtl, col: dark, maxW: 1100 });
+    if (l.g) libText(x, N(libTag(l)), 800, 410, 34, { rtl, col: dark, maxW: 1100 });
     libText(x, rtl ? '🎯 أهداف الدرس' : '🎯 Lesson goals', R(1340, 260), 500, 40, { F: LIBF.d, rtl, col: dark, align: R('right', 'left') });
     (l.goals || []).slice(0, 4).forEach((g, i) => {
       const y = 585 + i * 82, bx = R(1325, 275); x.beginPath(); x.arc(bx, y, 23, 0, 7); x.fillStyle = C; x.fill();
@@ -161,7 +162,7 @@ function libDraw(l, pg) {
     const items = (pg.items || []).map(N), n = pg.n || items.length || 6, cx = 800, cy = 580;
     const P = [...Array(n)].map((_, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / n; return [cx + 560 * Math.cos(a), cy + 292 * Math.sin(a)] });
     x.strokeStyle = light(.4); x.lineWidth = 7; x.lineCap = 'round'; P.forEach(([px, py]) => { x.beginPath(); x.moveTo(cx, cy); x.lineTo(px, py); x.stroke() });
-    P.forEach(([px, py], i) => { rrect(x, px - 160, py - 56, 320, 112, 30); x.fillStyle = '#fff'; x.fill(); x.lineWidth = 5; x.strokeStyle = C; x.stroke(); if (items[i]) libCell(x, items[i], px, py, 290, 96, 38, rtl, LIBINK, LIBF.d, 800) });
+    const bw = n > 6 ? 290 : 320; P.forEach(([px, py], i) => { rrect(x, px - bw / 2, py - 56, bw, 112, 30); x.fillStyle = '#fff'; x.fill(); x.lineWidth = 5; x.strokeStyle = C; x.stroke(); if (items[i]) libCell(x, items[i], px, py, bw - 30, 96, 38, rtl, LIBINK, LIBF.d, 800) });
     x.beginPath(); x.ellipse(cx, cy, 245, 112, 0, 0, 7); x.fillStyle = C; x.fill(); x.lineWidth = 6; x.strokeStyle = libMix(C, LIBINK, .2); x.stroke();
     libCell(x, N(pg.c || ''), cx, cy, 400, 180, 46, rtl, '#fff', LIBF.d, 800);
   } else if (K === 'exit') {
@@ -174,6 +175,41 @@ function libDraw(l, pg) {
       libCell(x, N(m[2]), px + w / 2, 372, w - 50, 96, 36, rtl, libMix(col, LIBINK, .45), LIBF.d, 800);
       for (let y = 480; y < 930; y += 90) libDash(x, px + 34, px + w - 34, y, libMix(col, '#ffffff', .5));
     });
+  } else if (K === 'boxes') {   // boxes with a heading each and lines to write on; c puts a word in the middle (Frayer model)
+    const items = (pg.items || []).map(N), n = Math.max(1, items.length), cols = n === 4 ? 2 : Math.min(3, n), rows = Math.ceil(n / cols), gx = 26, gy = 26, X0 = 60, X1 = 1540, Y0 = 172, Y1 = 962;
+    const cw = (X1 - X0 - gx * (cols - 1)) / cols, ch = (Y1 - Y0 - gy * (rows - 1)) / rows, pal = [C, '#f97316', '#16a34a', '#0ea5e9', '#e0457b', '#d97706'];
+    items.forEach((s, i) => {
+      const cI = i % cols, rI = i / cols | 0, px = rtl ? X1 - (cI + 1) * cw - cI * gx : X0 + cI * (cw + gx), py = Y0 + rI * (ch + gy), col = pal[i % pal.length], hh = 84;
+      rrect(x, px, py, cw, ch, 28); x.fillStyle = libMix(col, '#ffffff', .92); x.fill();
+      x.save(); rrect(x, px, py, cw, ch, 28); x.clip(); x.fillStyle = col; x.fillRect(px, py, cw, hh); x.restore();
+      rrect(x, px, py, cw, ch, 28); x.lineWidth = 4; x.strokeStyle = libMix(col, '#ffffff', .45); x.stroke();
+      libCell(x, s, px + cw / 2, py + hh / 2, cw - 40, hh - 12, 38, rtl, '#fff', LIBF.d, 800);
+      for (let y = py + hh + 70; y < py + ch - 24; y += 76) libDash(x, px + 34, px + cw - 34, y, libMix(col, '#ffffff', .45));
+    });
+    if (pg.c) { const cx = 800, cy = Y0 + (Y1 - Y0) / 2; x.beginPath(); x.ellipse(cx, cy, 230, 104, 0, 0, 7); x.fillStyle = '#fff'; x.fill(); x.lineWidth = 8; x.strokeStyle = C; x.stroke(); libCell(x, N(pg.c), cx, cy, 340, 140, 44, rtl, dark, LIBF.d, 800) }
+  } else if (K === 'flow') {    // steps in reading order joined by arrows: sequence of events, cause and effect
+    const items = (pg.items || []).map(N), n = Math.max(1, items.length), ag = 70, X0 = 60, X1 = 1540, Y0 = 200, Y1 = 940, cw = (X1 - X0 - ag * (n - 1)) / n, pal = [C, '#f97316', '#16a34a', '#0ea5e9', '#e0457b'];
+    items.forEach((s, i) => {
+      const px = rtl ? X1 - (i + 1) * cw - i * ag : X0 + i * (cw + ag), col = pal[i % pal.length], hh = 96;
+      rrect(x, px, Y0, cw, Y1 - Y0, 30); x.fillStyle = '#fff'; x.fill(); x.lineWidth = 5; x.strokeStyle = col; x.stroke();
+      x.save(); rrect(x, px, Y0, cw, Y1 - Y0, 30); x.clip(); x.fillStyle = libMix(col, '#ffffff', .82); x.fillRect(px, Y0, cw, hh); x.restore();
+      libCell(x, s, px + cw / 2, Y0 + hh / 2, cw - 40, hh - 14, 40, rtl, libMix(col, LIBINK, .4), LIBF.d, 800);
+      for (let y = Y0 + hh + 80; y < Y1 - 30; y += 80) libDash(x, px + 30, px + cw - 30, y, libMix(col, '#ffffff', .5));
+      if (i < n - 1) { const ax = rtl ? px - ag / 2 : px + cw + ag / 2, d = rtl ? -1 : 1; x.fillStyle = libMix(C, '#ffffff', .25); x.beginPath(); x.moveTo(ax + d * 26, 570); x.lineTo(ax - d * 20, 530); x.lineTo(ax - d * 20, 610); x.closePath(); x.fill() }
+    });
+  } else if (K === 'tree') {    // the main idea on top and its details under it
+    const items = (pg.items || []).map(N), n = Math.max(1, items.length || pg.n || 3), gx = 30, X0 = 60, X1 = 1540, cw = (X1 - X0 - gx * (n - 1)) / n, ty = 180, th = 150, cy0 = 470, cy1 = 962;
+    rrect(x, 440, ty, 720, th, 36); x.fillStyle = C; x.fill(); libCell(x, N(pg.c || ''), 800, ty + th / 2, 640, th - 30, 48, rtl, '#fff', LIBF.d, 800);
+    x.strokeStyle = light(.35); x.lineWidth = 7; x.lineCap = 'round'; const my = (ty + th + cy0) / 2;
+    x.beginPath(); x.moveTo(800, ty + th); x.lineTo(800, my);
+    for (let i = 0; i < n; i++) { const cx = rtl ? X1 - i * (cw + gx) - cw / 2 : X0 + i * (cw + gx) + cw / 2; x.moveTo(cx, my); x.lineTo(cx, cy0) }
+    const ends = [X0 + cw / 2, X1 - cw / 2]; x.moveTo(ends[0], my); x.lineTo(ends[1], my); x.stroke();
+    for (let i = 0; i < n; i++) {
+      const px = rtl ? X1 - (i + 1) * cw - i * gx : X0 + i * (cw + gx), hh = items[i] ? 84 : 0;
+      rrect(x, px, cy0, cw, cy1 - cy0, 28); x.fillStyle = '#fff'; x.fill(); x.lineWidth = 5; x.strokeStyle = C; x.stroke();
+      if (hh) { x.save(); rrect(x, px, cy0, cw, cy1 - cy0, 28); x.clip(); x.fillStyle = light(.85); x.fillRect(px, cy0, cw, hh); x.restore(); libCell(x, items[i], px + cw / 2, cy0 + hh / 2, cw - 40, hh - 12, 36, rtl, dark, LIBF.d, 800) }
+      for (let y = cy0 + hh + 74; y < cy1 - 24; y += 76) libDash(x, px + 30, px + cw - 30, y, light(.5));
+    }
   } else if (K === 'numline') {
     const from = +pg.from || 0, to = +pg.to || 10, step = +pg.step || 1, cnt = Math.round((to - from) / step), X0 = 130, X1 = 1470, dx = (X1 - X0) / cnt;
     const fmt = v => { let s = String(Math.round(v * 1e6) / 1e6); if (rtl) s = s.replace('.', '٫'); return N(s) };
@@ -258,23 +294,32 @@ async function libStart(l, withQs) {
 }
 function libOpen() {
   ls.set('bp_lib_seen', '1'); const nb = $('#tLib'); nb && nb.classList.remove('isnew');
-  modal(`<div class="libhd"><h3>📚 ${EN ? 'Lesson library' : 'مكتبة الدروس'}</h3><div class="grow"></div><input class="libsrch" type="search" placeholder="${EN ? 'Search lessons…' : 'ابحث عن درس…'}" aria-label="${EN ? 'Search' : 'بحث'}"><button class="btn" id="libMine" type="button">💾 ${EN ? 'My lessons' : 'دروسي المحفوظة'}</button>
-      <div class="sub">${EN ? 'Pick a lesson: its pages open on your board and its questions go to Quiz. You can write over them and change anything.' : 'اختر درسًا: صفحاته تفتح على سبورتك وأسئلته تجهز في الكويز. تقدر تكتب عليها وتعدّل زي ما تحب.'}</div></div>
+  modal(`<div class="libhd"><h3>📚 ${EN ? 'Lesson library' : 'مكتبة الدروس'}</h3><div class="grow"></div><input class="libsrch" type="search" placeholder="${EN ? 'Search…' : 'ابحث عن قالب أو درس…'}" aria-label="${EN ? 'Search' : 'بحث'}"><button class="btn" id="libMine" type="button">💾 ${EN ? 'My lessons' : 'دروسي المحفوظة'}</button>
+      <div class="sub">${EN ? 'Mind maps and templates for any subject, and every lesson you save or make with AI shows here as soon as it is ready.' : 'خرائط ذهنية وقوالب لأي مادة، وكل درس تحفظه أو تجهّزه بالذكاء الاصطناعي بيظهر هنا أول بأول.'}</div></div>
     <div class="libchips" role="tablist"></div><div class="libgrid"><div class="libempty">${EN ? 'Loading…' : 'جاري التحميل…'}</div></div>
     <div class="libact"><button class="btn" data-close>${EN ? 'Close' : 'إغلاق'}</button></div>`, async (v, close) => {
     const dlg = v.querySelector('.dlg'); dlg.classList.add('libdlg');
     v.querySelector('#libMine').onclick = () => { close(); lsMenu() };
     let D; try { D = await libLoad() } catch (e) { console.error(e); v.querySelector('.libgrid').innerHTML = `<div class="libempty">${EN ? 'Could not load the library. Check the internet.' : 'تعذر تحميل المكتبة. تأكد من الإنترنت وافتحها مرة ثانية.'}</div>`; return }
     const chips = v.querySelector('.libchips'), grid = v.querySelector('.libgrid'), srch = v.querySelector('.libsrch');
-    const subs = [{ id: 'all', n: EN ? 'All' : 'الكل', e: '✨' }, ...D.subjects];
-    const meta = l => { const np = libPagesOf(l).length, nq = (l.qs || []).length; return EN ? `${np} page${np > 1 ? 's' : ''}${nq ? ` · ${nq} questions` : ''}` : `${arDigits(np)} ${np === 1 ? 'صفحة' : np === 2 ? 'صفحتان' : 'صفحات'}${nq ? ` · ${arDigits(nq)} أسئلة` : ''}` };
+    const MINE = { id: 'mine', n: EN ? 'My lessons' : 'دروسي', e: '💾', c: '#0d9488' }, subs = [{ id: 'all', n: EN ? 'All' : 'الكل', e: '✨' }, MINE, ...(D.cats || [])];
+    if (!subs.some(c => c.id === LIB.sub)) LIB.sub = 'all';
+    let mine = [];   // the teacher's own lessons (saved from a class or made with AI), newest first
+    try { const all = ME.uid ? (await DB.get(lsKey()).catch(() => null)) || {} : {}; mine = Object.entries(all).filter(([, m]) => m && m.n).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)) } catch (e) { console.error(e) }
+    const day = t => { try { return new Date(t).toLocaleDateString(EN ? 'en-GB' : 'ar-EG-u-ca-gregory-nu-arab', { day: 'numeric', month: 'long' }) } catch (e) { return '' } };
+    const mineCard = ([id, m]) => { const nq = m.ai && m.ai.qs ? m.ai.qs.length : 0, np = m.c || 0;
+      return `<button class="libcard" data-m="${id}" type="button"><div class="cv" style="background:${libMix(MINE.c, '#ffffff', .84)}"><span class="tg" style="background:${MINE.c}">${EN ? 'Mine' : 'دروسي'}</span>${m.ai ? '✨' : '💾'}</div><div class="bd"><b>${esc(m.n)}</b><small>${m.ai ? (EN ? 'Made with AI' : 'جهّزته بالذكاء الاصطناعي') : (EN ? 'Saved from a class' : 'حفظته من حصة')}${m.at ? ` · ${day(m.at)}` : ''}</small><span class="mt">${EN ? `${np} page${np > 1 ? 's' : ''}${nq ? ` · ${nq} questions` : ''}` : `${np === 1 ? 'صفحة واحدة' : np === 2 ? 'صفحتان' : `${arDigits(np)} صفحات`}${nq ? ` · ${arDigits(nq)} أسئلة` : ''}`}</span></div></button>` };
+    const meta = l => { const np = libPagesOf(l).length, nq = (l.qs || []).length; return EN ? `${np} page${np > 1 ? 's' : ''}${nq ? ` · ${nq} questions` : ''}` : `${np === 1 ? 'صفحة واحدة' : np === 2 ? 'صفحتان' : `${arDigits(np)} صفحات`}${nq ? ` · ${arDigits(nq)} أسئلة` : ''}` };
     const norm = s => String(s || '').toLowerCase().replace(/[ًٌٍَُِّْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
     const paint = () => {
       chips.innerHTML = subs.map(s => `<button class="libchip${LIB.sub === s.id ? ' on' : ''}" data-s="${s.id}" role="tab" aria-selected="${LIB.sub === s.id}">${s.e} ${esc(s.n)}</button>`).join('');
-      const q = norm(LIB.q.trim()), list = D.lessons.filter(l => (LIB.sub === 'all' || l.s === LIB.sub) && (!q || norm([l.t, l.d, l.g, libSub(l.s).n].join(' ')).includes(q)));
-      grid.innerHTML = list.length ? list.map(l => { const S = libSub(l.s); return `<button class="libcard" data-l="${l.id}" type="button"${libAr(l) ? '' : ' dir="ltr"'}><div class="cv" style="background:${libMix(S.c, '#ffffff', .84)}"><span class="tg" style="background:${S.c}">${esc(S.n)}</span>${l.e}</div><div class="bd"><b>${esc(libN(l, l.t))}</b><small>${esc(libN(l, l.g))}</small><small>${esc(libN(l, l.d))}</small><span class="mt">${meta(l)}</span></div></button>` }).join('')
-        : `<div class="libempty">${EN ? 'No lessons match your search.' : 'مفيش دروس بالاسم ده. جرّب كلمة تانية.'}</div>`;
+      const q = norm(LIB.q.trim()), list = LIB.sub === 'mine' ? [] : D.lessons.filter(l => (LIB.sub === 'all' || l.s === LIB.sub) && (!q || norm([l.t, l.d, l.g, libSub(l.s).n].join(' ')).includes(q)));
+      const my = LIB.sub === 'all' || LIB.sub === 'mine' ? mine.filter(([, m]) => !q || norm(m.n).includes(q)) : [];
+      const none = LIB.sub === 'mine' && !q ? `<div class="libempty">${!ME.uid ? (EN ? 'Sign in to see your lessons here.' : 'سجّل الدخول عشان تظهر دروسك هنا.') : (EN ? 'No lessons yet. Save the pages of a class, or make a lesson with AI, and it shows here.' : 'لسه مفيش دروس. احفظ صفحات حصة أو جهّز درس بالذكاء الاصطناعي، وهيظهر هنا على طول.')}</div>` : `<div class="libempty">${EN ? 'Nothing matches your search.' : 'مفيش حاجة بالاسم ده. جرّب كلمة تانية.'}</div>`;
+      grid.innerHTML = my.length + list.length ? my.map(mineCard).join('') + list.map(l => { const S = libSub(l.s); return `<button class="libcard" data-l="${l.id}" type="button"${libAr(l) ? '' : ' dir="ltr"'}><div class="cv" style="background:${libMix(S.c, '#ffffff', .84)}"><span class="tg" style="background:${S.c}">${esc(S.n)}</span>${l.e}</div><div class="bd"><b>${esc(libN(l, l.t))}</b>${l.g ? `<small>${esc(libN(l, l.g))}</small>` : ''}<small>${esc(libN(l, l.d))}</small><span class="mt">${meta(l)}</span></div></button>` }).join('')
+        : none;
       grid.querySelectorAll('[data-l]').forEach(b => b.onclick = () => detail(D.lessons.find(l => l.id === b.dataset.l)));
+      grid.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { const m = mine.find(([id]) => id === b.dataset.m); close(); m && lsOpen(m[0], m[1]) });
     };
     chips.onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; LIB.sub = b.dataset.s; paint() };
     srch.value = LIB.q; srch.oninput = () => { LIB.q = srch.value; paint() };
@@ -282,7 +327,7 @@ function libOpen() {
       const S = libSub(l.s), N = t => libN(l, t), pgs = libPagesOf(l), blank = lsBlank(), hasQ = (l.qs || []).length;
       const ansOf = q => q.tf != null ? (q.tf ? (libAr(l) ? 'صح' : 'True') : (libAr(l) ? 'خطأ' : 'False')) : N(q.o[q.a || 0]);
       dlg.innerHTML = `<div class="libhd"><button class="btn" id="libBack" type="button">‹ ${EN ? 'Library' : 'المكتبة'}</button><div class="grow"></div><button class="btn icon" data-close title="${EN ? 'Close' : 'إغلاق'}" aria-label="${EN ? 'Close' : 'إغلاق'}">✕</button></div>
-        <div class="libdet"><div class="ttl"${libAr(l) ? '' : ' dir="ltr"'}><span class="em" style="background:${libMix(S.c, '#ffffff', .84)}">${l.e}</span><div><b>${esc(N(l.t))}</b><small>${esc(S.n)} · ${esc(N(l.g))}</small></div></div>
+        <div class="libdet"><div class="ttl"${libAr(l) ? '' : ' dir="ltr"'}><span class="em" style="background:${libMix(S.c, '#ffffff', .84)}">${l.e}</span><div><b>${esc(N(l.t))}</b><small>${esc(N(libTag(l)))}</small></div></div>
         <p${libAr(l) ? '' : ' dir="ltr"'}>${esc(N(l.d))}</p>
         <h4>${EN ? 'Board pages' : 'صفحات السبورة'}</h4><div class="libthumbs">${pgs.map((p, i) => `<figure><div class="im ${p.bg === 'grid' ? 'grid' : p.bg === 'lines' ? 'lines' : ''}">…</div><figcaption>${EN ? 'Page' : 'صفحة'} ${arDigits(i + 1)}</figcaption></figure>`).join('')}</div>
         ${hasQ ? `<h4>${EN ? 'Quiz questions' : 'أسئلة الكويز'}</h4><ol class="libqs"${libAr(l) ? '' : ' dir="ltr"'}>${l.qs.map(q => `<li>${esc(N(q.q))}<small>✓ ${esc(ansOf(q))}</small></li>`).join('')}</ol>
