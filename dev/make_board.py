@@ -584,6 +584,9 @@ import feat_library         # lesson library («مكتبة الدروس»): publ
 s = feat_library.apply(s, _r1)
 import feat_aiprep          # AI lesson prep: book page / PDF pages / lesson title → pages + quiz in «دروسي»
 s = feat_aiprep.apply(s, _r1)
+import feat_obby            # jump adventure (مغامرة القفز): the self-paced quiz as a 3D sky-islands platform game
+s = feat_obby.apply(s, _r1)
+
 import feat_design          # design system layer (DESIGN.md): CSS only, always last
 s = feat_design.apply(s, _r1)
 
