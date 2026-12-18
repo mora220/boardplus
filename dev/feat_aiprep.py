@@ -150,6 +150,36 @@ async function apSave(l, book) {      // the drawn pages (and the book pages if 
   const meta = { n: libN(l, l.t).slice(0, 40), c: pages.length, at: DB.now(), ai: l };
   await DB.set(`${lsKey()}/${id}`, meta); return { id, meta, pages };
 }
+function apPickFiles(accept, multi, fn) {   // iPhone/iPad Safari drops the change event of a file input that is not in the page, so it stays in the page until a file comes
+  document.querySelectorAll('input.appick').forEach(x => x.remove());
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = accept; inp.multiple = !!multi; inp.className = 'appick'; inp.tabIndex = -1; inp.setAttribute('aria-hidden', 'true');
+  inp.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none';
+  let got = false;
+  const take = () => { if (got) return; const fs = [...(inp.files || [])]; if (!fs.length) return; got = true; inp.remove(); fn(fs) };
+  inp.addEventListener('change', take); inp.addEventListener('input', take); inp.addEventListener('cancel', () => inp.remove());
+  document.body.appendChild(inp); inp.click();
+}
+const apKind = f => {          // by type, and by name when the phone sends no type (files from iCloud, HEIC photos)
+  const n = String((f && f.name) || '').toLowerCase(), t = String((f && f.type) || '').toLowerCase();
+  if (t === 'application/pdf' || /\.pdf$/.test(n)) return 'pdf';
+  if (/^image\//.test(t) || /\.(jpe?g|png|gif|webp|heic|heif|bmp|tiff?)$/.test(n)) return 'img';
+  if (/\.(docx?|pptx?|ppsx?|xlsx?|pages|key|numbers)$/.test(n) || /msword|officedocument|powerpoint|excel|spreadsheet|presentation/.test(t)) return 'office';
+  return '';
+};
+const apNoKind = f => apKind(f) === 'office' ? 'ملفات Word وPowerPoint مش مدعومة هنا. احفظ الملف بصيغة PDF واختاره، أو صوّر صفحة الكتاب.'
+  : 'نوع الملف ده مش مدعوم. اختار صورة لصفحة الكتاب أو ملف PDF.';
+const apReadBuf = f => f.arrayBuffer ? f.arrayBuffer() : new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsArrayBuffer(f) });
+async function apImgFile(f) {   // a photo → JPEG (object URL first: it reads HEIC on iPhone and files with no type)
+  let u = '';
+  try {
+    u = URL.createObjectURL(f); const im = await loadImg(u);
+    if (im && im.width) {
+      const r = Math.min(1, 1600 / im.width, 1600 / im.height), c = document.createElement('canvas'); c.width = Math.round(im.width * r); c.height = Math.round(im.height * r);
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .85);
+    }
+  } catch (e) { console.error(e) } finally { if (u) URL.revokeObjectURL(u) }
+  return fileToJpeg(f, 1600, 1600);
+}
 function aiPrepOpen() {
   if (!ME.uid) return toast('سجّل الدخول أولاً', true);
   if (QZ.run) return toast('فيه كويز شغال الآن. أنهه أولًا', true);
@@ -206,31 +236,49 @@ function aiPrepOpen() {
     $v('#apMode').onclick = e => { const b = e.target.closest('button'); if (!b) return; mode = b.dataset.m; ls.set('rb_ai_mode2', mode); paint() };
     const thumbs = () => { $v('#apShots').innerHTML = shots.map((s, i) => `<figure><img src="${s}" alt="صفحة ${i + 1}"><button type="button" data-x="${i}" aria-label="حذف">✕</button></figure>`).join('') };
     $v('#apShots').onclick = e => { const b = e.target.closest('[data-x]'); if (b) { shots.splice(+b.dataset.x, 1); thumbs() } };
+    const say = m => { err.textContent = m; toast(m, true) };
     const addShot = async f => {
-      if (!f || !/^image\//.test(f.type)) return; if (src !== 'img') { src = 'img'; ls.set('rb_ap_src', src); paint() }
-      if (shots.length >= 4) return toast('أقصى حاجة ٤ صور', true);
-      try { shots.push(await fileToJpeg(f, 1600, 1600)); thumbs() } catch (e) { toast('تعذر قراءة الصورة', true) }
+      if (!f) return; const k = apKind(f);
+      if (k === 'pdf') return openPdf(f);
+      if (k !== 'img') return say(apNoKind(f));
+      if (src !== 'img') { src = 'img'; ls.set('rb_ap_src', src); paint() }
+      if (shots.length >= 4) return say('أقصى حاجة ٤ صور في الدرس الواحد.');
+      err.textContent = '';
+      try { shots.push(await apImgFile(f)); thumbs() }
+      catch (e) { console.error(e); say(/hei[cf]/i.test(f.type + f.name) ? 'المتصفح ما قدرش يقرأ صورة HEIC. خد لقطة شاشة للصفحة أو غيّر صيغة الكاميرا إلى JPG وجرّب تاني.' : 'تعذر قراءة الصورة. جرّب صورة تانية.') }
+    };
+    const openPdf = async f => {
+      if (src !== 'pdf') { src = 'pdf'; ls.set('rb_ap_src', src); paint() }
+      err.textContent = ''; pdf = null; $v('#apRange').hidden = true;
+      if (f.size > 80 * 1048576) { $v('#apFile').textContent = ''; return say('ملف الـ PDF كبير جدًا (أكتر من ٨٠ ميجا). اختار ملف أصغر أو الصفحات المطلوبة بس.') }
+      $v('#apFile').textContent = `جاري فتح ${f.name || 'الملف'}…`;
+      let lib;
+      try { lib = await loadPdfJs() } catch (e) { console.error(e); $v('#apFile').textContent = ''; return say('تعذر تحميل قارئ ملفات PDF. تأكد من الإنترنت وجرّب تاني.') }
+      try {
+        pdf = await lib.getDocument({ data: new Uint8Array(await apReadBuf(f)) }).promise;
+        $v('#apFile').textContent = `${f.name || 'ملف PDF'}: ${apPw(pdf.numPages)}`; $v('#apRange').hidden = false;
+        $v('#apFrom').max = $v('#apTo').max = pdf.numPages; $v('#apFrom').value = 1; $v('#apTo').value = Math.min(pdf.numPages, 2);
+      } catch (e) {
+        console.error(e); pdf = null; $v('#apFile').textContent = '';
+        say(e && e.name === 'PasswordException' ? 'ملف الـ PDF ده محمي بكلمة سر. افتح الحماية أو اختار ملف تاني.' : 'تعذر فتح ملف الـ PDF. ممكن يكون تالف أو مش PDF. جرّب ملف تاني.');
+      }
+    };
+    const takeFiles = async fs => {
+      const pd = fs.find(f => apKind(f) === 'pdf'), im = fs.filter(f => apKind(f) === 'img');
+      if (pd && !im.length) return openPdf(pd);
+      if (!im.length) return say(apNoKind(fs[0]));
+      for (const f of im) await addShot(f);
     };
     QZ.aiSet = addShot;
     new MutationObserver((m, o) => { if (!v.isConnected) { o.disconnect(); QZ.aiOpen = false; QZ.aiSet = null } }).observe(document.body, { childList: true });
-    drop.onclick = () => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true; inp.onchange = async () => { for (const f of inp.files) await addShot(f) }; inp.click() };
+    drop.onclick = () => apPickFiles('image/*', true, takeFiles);
+    drop.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); drop.click() } };
     const bb = $v('#apBoard'); if (bb) bb.onclick = () => {
       const im = T.bg.img, r = Math.min(1, 1600 / im.width, 1600 / im.height), c = document.createElement('canvas');
       c.width = Math.round(im.width * r); c.height = Math.round(im.height * r); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
       if (shots.length < 4) { shots.push(c.toDataURL('image/jpeg', .85)); thumbs() }
     };
-    $v('#apPick').onclick = () => {
-      const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'application/pdf,.pdf';
-      inp.onchange = async () => {
-        const f = inp.files[0]; if (!f) return; $v('#apFile').textContent = 'جاري فتح الملف…';
-        try {
-          const lib = await loadPdfJs(); pdf = await lib.getDocument({ data: await f.arrayBuffer() }).promise;
-          $v('#apFile').textContent = `${f.name}: ${apPw(pdf.numPages)}`; $v('#apRange').hidden = false;
-          $v('#apFrom').max = $v('#apTo').max = pdf.numPages; $v('#apFrom').value = 1; $v('#apTo').value = Math.min(pdf.numPages, 2);
-        } catch (e) { console.error(e); pdf = null; $v('#apFile').textContent = ''; toast('تعذر فتح ملف الـ PDF', true) }
-      };
-      inp.click();
-    };
+    $v('#apPick').onclick = () => apPickFiles('application/pdf,.pdf', false, takeFiles);
     const opts = () => ({
       src, np: +$v('#apNp').value || 4, nq: +$v('#apNq').value || 0, level: $v('#apLevel').value.trim(),
       subj: $v('#apSubj').value.trim(), lesson: $v('#apLesson').value.trim(), notes: $v('#apNotes').value.trim(),

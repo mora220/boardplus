@@ -350,9 +350,7 @@ def apply(s, rep):
     s = rep(s, ".sc .rn{border:0;", CSS.strip().replace('\n', '') + "\n.sc .rn{border:0;")
     s = rep(s, "/* ======================= show to students: audio, video, links, PowerPoint ======================= */",
             JS + "\n/* ======================= show to students: audio, video, links, PowerPoint ======================= */")
-    s = rep(s, '<button class="btn" id="tQuiz" title="كويز سريع">', BTN + '<button class="btn" id="tQuiz" title="كويز سريع">')
-    s = rep(s, "$('#tQuiz').onclick = openBuilder;",
-            "$('#tQuiz').onclick = openBuilder; $('#tLib').onclick = libOpen; $('#tLib').classList.toggle('isnew', !ls.get('bp_lib_seen'));")
+    # no button in the top bar: the library opens from «دروسي الجاهزة» (pages menu at the bottom of the board)
     # «دروسي الجاهزة» gets a way back to the library
     s = rep(s, '<div class="row"><button class="btn pri" id="lsNew">💾 احفظ صفحات الحصة كدرس</button>',
             '<div class="row"><button class="btn" id="lsLib">📚 مكتبة الدروس</button><button class="btn pri" id="lsNew">💾 احفظ صفحات الحصة كدرس</button>')
