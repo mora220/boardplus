@@ -500,6 +500,8 @@ import feat_ardigits
 s = feat_ardigits.apply(s, _r1)
 import feat_showctl
 s = feat_showctl.apply(s, _r1)
+import feat_pdfzoom
+s = feat_pdfzoom.apply(s, _r1)
 import feat_screenrec
 s = feat_screenrec.apply(s, _r1)
 import feat_autoupd
