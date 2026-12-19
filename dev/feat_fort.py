@@ -114,8 +114,8 @@ def apply(s, rep):
     s = rep(s, "/* ======================= STUDENT ======================= */", (JS + ENGINE).strip() + "\n\n/* ======================= STUDENT ======================= */")
     s = rep(s, '🏊 <span>سباق سباحة</span></button>\n',
             '🏊 <span>سباق سباحة</span></button>\n    <button class="btn" id="qFort" hidden title="تحدي الجزيرة (للمدير فقط): فريقان يتسابقان على جزيرة، كل إجابة صحيحة = كرة ألوان تلوّن لاعب من الفريق الآخر">🏝️ <span>تحدي الجزيرة</span></button>\n')
-    s = rep(s, "  $('#qSwim').onclick = () => { if (ME.admin) startRace(null, 'swim') };",
-            "  $('#qSwim').onclick = () => { if (ME.admin) startRace(null, 'swim') };\n  $('#qFort').onclick = () => { if (ME.admin) startRace(null, 'fort') };\n  setInterval(() => { const b = $('#qFort'); if (b) b.hidden = !(ME && ME.admin) }, 1500);")
+    s = rep(s, "  $('#qSwim').onclick = () => startRace(null, 'swim');",
+            "  $('#qSwim').onclick = () => startRace(null, 'swim');\n  $('#qFort').onclick = () => { if (ME.admin) startRace(null, 'fort') };\n  setInterval(() => { const b = $('#qFort'); if (b) b.hidden = !(ME && ME.admin) }, 1500);")
     s = rep(s, "mode: mode === 'foot' || mode === 'bask' ? 'tug'", "mode: mode === 'foot' || mode === 'bask' || mode === 'fort' ? 'tug'")
     s = rep(s, "mode === 'bask' ? 'bask' : null, team: mode === 'tug' || mode === 'foot' || mode === 'bask' ? tugSplit() : null",
             "mode === 'bask' ? 'bask' : mode === 'fort' ? 'fort' : null, team: mode === 'tug' || mode === 'foot' || mode === 'bask' || mode === 'fort' ? tugSplit() : null")

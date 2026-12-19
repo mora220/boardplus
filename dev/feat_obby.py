@@ -59,6 +59,11 @@ function obList(sq, meSid, top) {
 function obStop() { if (OB.g) { try { OB.g.stop() } catch (e) {} OB.g = null } OB.id = null }
 function obStopS() { if (OB.s) { try { OB.s.stop() } catch (e) {} } OB.s = null; OB.sid = null; OB.sseen = null; OB.sparty = null }
 function obEvents(key, onEv) { const seen = OB[key], now = new Set(); OB[key] = now; for (const [sid, m] of Object.entries(RACE.a || {})) for (const [j, v] of Object.entries(m || {})) if (/^\d+$/.test(j) && v) { const k = sid + ':' + j; now.add(k); if (seen && !seen.has(k)) onEv(sid, +j, v, k) } }
+// game sounds go through the board's own audio (audio() is opened on the first tap, so iPhone/iPad let it play,
+// and it follows the 🔊 volume button); iOS also plays it with the silent switch on while the game is open
+function obAudio() { try { const s = navigator.audioSession; if (s && s.type !== 'playback') s.type = 'playback' } catch (e) {} return audio() }
+const OBSND = { hop: [[520, 0, .07, .09, 'triangle'], [780, .06, .09, .08, 'triangle']], big: [[300, 0, .08, .07, 'sawtooth'], [500, .06, .08, .07, 'sawtooth'], [800, .12, .08, .07, 'sawtooth'], [1200, .18, .2, .07, 'sawtooth']], flag: [[988, 0, .08, .12], [1319, .07, .24, .12]], fall: [[620, 0, .14, .1, 'triangle'], [420, .12, .16, .1, 'triangle'], [250, .25, .3, .1, 'triangle']], fin: [[523, 0, .14, .13], [659, .13, .14, .13], [784, .26, .14, .13], [1047, .39, .45, .13]] };
+function obSnd(k) { if (!obAudio()) return; try { for (const [f, t, d, v, ty] of OBSND[k] || []) SFX.tone(f, t, d, v, ty || 'sine') } catch (e) {} }
 function obCom(t) { const c = $('#obCom'); if (c) c.textContent = t }
 function obBuild(el, sq) {
   obStop(); if (FB.g) footStop(); if (CR.g) carStop(); swStop(); el.classList.add('tugon', 'fbon', 'caron'); el.dataset.tug = sq.id; OB.id = sq.id; OB.seen = null; OB.lead = null; OB.party = null;
@@ -67,7 +72,7 @@ function obBuild(el, sq) {
     <div class="cr-tower" id="obTower"></div><div class="fb-side" id="obAct"></div><div class="fb-com" id="obCom">الكل على جزيرة البداية… اضغطوا «ابدأ» وانطلقوا!</div></div><div class="an" id="obAn"></div>`;
   loadThree().then(() => {
     if (OB.id !== sq.id || !el.querySelector('#obS')) return;
-    try { OB.g = obbyEngine(el.querySelector('#obS'), sq, { tags: el.querySelector('#obTags'), onFinish: () => { const t = Date.now(); if (t - OB.ws > 1500) { OB.ws = t; gmSnd('coin') } } }); el.querySelector('.fb-load').remove(); drawRaceT() }
+    try { OB.g = obbyEngine(el.querySelector('#obS'), sq, { tags: el.querySelector('#obTags'), onFinish: () => { const t = Date.now(); if (t - (OB.ws || 0) > 1500) { OB.ws = t; obSnd('fin') } } }); el.querySelector('.fb-load').remove(); drawRaceT() }
     catch (e) { console.error(e); el.querySelector('.fb-load').textContent = 'تعذّر تشغيل المغامرة ثلاثية الأبعاد على هذا الجهاز' + (/dbg/.test(location.search) ? ' — ' + (e && e.message) : '') }
   }).catch(() => { const l = el.querySelector('.fb-load'); if (l) l.textContent = 'تعذّر تحميل المغامرة — تحقق من الإنترنت' });
 }
@@ -76,7 +81,7 @@ function drawObbyT(el) {
   const end = sq.st === 'end', n = sq.n || 0, names = sid => { const s = T.st.get(sid); return s ? s.info.name : '—' };
   const tot = raceTotals(RACE.a).filter(x => x.go && !(sq.out || {})[x.sid]), top = obTop5(tot);
   // only right answers move someone on this screen; a wrong answer shows nothing here
-  obEvents('seen', (sid, j, v, k) => { if (end || !v.ok || !OB.g) return; OB.g.go(sid, v.p > 1 ? 'super' : 'ok', obOk(sq, sid), k) });
+  obEvents('seen', (sid, j, v, k) => { if (end || !v.ok || !OB.g) return; OB.g.go(sid, v.p > 1 ? 'super' : 'ok', obOk(sq, sid), k); const t = Date.now(); if (t - (OB.ts || 0) > 350) { OB.ts = t; obSnd(v.p > 1 ? 'big' : 'hop'); if (v.p > 1 && t - (OB.tc || 0) > 2500) { OB.tc = t; try { FX.cheer(.9, .18) } catch (e) {} } } });
   if (OB.g) OB.g.sync(obList(sq, null, top));
   const fin = tot.filter(x => x.n >= n && n > 0).length, lead = Object.keys(top).find(s => top[s] === 1 && Object.values(top).filter(p => p === 1).length === 1);
   if (!end) { const now = Date.now(); if (lead && lead !== OB.lead && OB.lead !== null) { OB.said = now; obCom(`🔥 ${names(lead)} في الصدارة!`) } else if (now - (OB.said || 0) > 5000) obCom(tot.length ? `👥 بدأ ${tot.length} · 🏁 وصل النهاية ${fin}` : 'الكل على جزيرة البداية… اضغطوا «ابدأ» وانطلقوا!'); OB.lead = lead || '' }
@@ -89,7 +94,7 @@ function drawObbyT(el) {
   { const x = el.querySelector('#obExit'); if (x) x.onclick = () => { footFull(el, false); closeRace() } }
   const c = el.querySelector('#rcEnd'); if (c) c.onclick = endRace;
   const h = el.querySelector('#rcHide'); if (h) h.onclick = () => { RACE.open = false; el.hidden = true; drawRaceFab() };
-  if (end && !el.querySelector('.tg-win') && OB.party !== sq.id) { OB.party = sq.id; OB.g && OB.g.party(); obCom('🏆 احتفال خط النهاية!'); setTimeout(() => {
+  if (end && !el.querySelector('.tg-win') && OB.party !== sq.id) { OB.party = sq.id; OB.g && OB.g.party(); try { FX.fanfare(); FX.cheer(1.8, .3) } catch (e) {} obCom('🏆 احتفال خط النهاية!'); setTimeout(() => {
     if (RACE.sq !== sq || el.querySelector('.tg-win') || !el.querySelector('#obS')) return;
     const ov = document.createElement('div'); ov.className = 'tg-win'; const w = t5.filter(x => x.pl === 1);
     ov.innerHTML = `<div class="cup">🏆</div><h1>${w.length ? `${w.map(x => esc(names(x.sid))).join(' و')} بطل المغامرة! 🧗` : 'انتهت المغامرة'}</h1>
@@ -107,7 +112,7 @@ function obMount(el, sq) {
   const slot = el.querySelector('.obslot'); if (!slot) return;
   if (!OB.sh) { OB.sh = document.createElement('div'); OB.sh.className = 'fbstu crstu'; OB.sh.innerHTML = '<div class="ob-tags"></div><div class="ob-hud"><span class="p" id="obMeP"></span><span id="obMeQ"></span></div>' }
   slot.appendChild(OB.sh);
-  if (OB.sid !== sq.id) { obStopS(); OB.sid = sq.id; loadThree().then(() => { if (OB.sid !== sq.id || OB.s) return; try { OB.s = obbyEngine(OB.sh, sq, { lite: true, tags: OB.sh.querySelector('.ob-tags'), onHop: k => { if (k === 'big') gmSnd('boost'); else if (k === 'hop') gmSnd('tap') }, onFlag: (i, f) => gmSnd(f ? 'win' : 'coin') }); obStuSync(sq) } catch (e) { console.error(e) } }).catch(() => {}) }
+  if (OB.sid !== sq.id) { obStopS(); OB.sid = sq.id; loadThree().then(() => { if (OB.sid !== sq.id || OB.s) return; try { OB.s = obbyEngine(OB.sh, sq, { lite: true, tags: OB.sh.querySelector('.ob-tags'), onHop: k => { if (k !== 'run') obSnd(k === 'big' ? 'big' : 'hop') }, onFlag: (i, f) => obSnd(f ? 'fin' : 'flag') }); obStuSync(sq) } catch (e) { console.error(e) } }).catch(() => {}) }
   obStuSync(sq);
 }
 function obStuSync(sq) {
@@ -119,7 +124,7 @@ function obStuSync(sq) {
   OB.s.sync(obList(sq, S.sid, null)); if (sq.st === 'end' && !OB.sparty) { OB.sparty = sq.id; OB.s.party() }
 }
 // the moment his own answer is marked: jump (or fall) at once, under the feedback banner
-function obAnswer(v) { const sq = RACE.sq; if (!sq || sq.vis !== 'obby' || !OB.s || RACE.li == null) return; OB.s.go(S.sid, v.ok ? (v.p > 1 ? 'super' : 'ok') : 'fall', obOk(sq, S.sid), S.sid + ':' + RACE.li) }
+function obAnswer(v) { const sq = RACE.sq; if (!sq || sq.vis !== 'obby' || !OB.s || RACE.li == null) return; if (!v.ok) setTimeout(() => obSnd('fall'), 350); OB.s.go(S.sid, v.ok ? (v.p > 1 ? 'super' : 'ok') : 'fall', obOk(sq, S.sid), S.sid + ':' + RACE.li) }
 function obTop(sq) { obStuSync(sq); return '<span class="grow"></span>' }
 function obHello() { return `<div class="crhi"><div class="car">🧗</div><h1>مغامرة القفز!</h1><ul><li>🚀 اضغط «ابدأ» وانطلق على جزر السحاب</li><li>✅ كل إجابة صحيحة = تقفز للعلم اللي بعده</li><li>⚡ الإجابة الصحيحة السريعة = قفزة خارقة ونقاط أكثر</li><li>💨 الإجابة الخطأ = تقع وترجع لنفس العلم (على شاشتك بس)</li><li>🏆 الترتيب بالنقاط، والشاشة الكبيرة تعرض الخمسة الأوائل فقط</li></ul></div>` }
 """
