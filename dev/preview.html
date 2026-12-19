@@ -1372,6 +1372,7 @@ html[data-pal]:not([data-pal="grape"]) .owlt .bb{background:var(--accent)!import
 .showov .pdfv.pz.grab{cursor:grabbing}
 .showov .pz .pzpage{position:absolute;left:0;top:0;background:#fff;box-shadow:0 12px 30px -10px rgba(0,0,0,.6);transform-origin:0 0;will-change:transform}
 .showov canvas.vink{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:2}
+.showov textarea.shtx{position:absolute;z-index:5;background:rgba(255,255,255,.85);border:1.5px dashed #2f5bd3;border-radius:4px;padding:0 4px;margin:0;line-height:1.3;resize:none;outline:none;min-width:60px;overflow:hidden;white-space:pre;font:600 16px "IBM Plex Sans Arabic","Readex Pro",sans-serif}
 .showov .vpad{position:absolute;z-index:3;touch-action:none;cursor:crosshair;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .showov .pz canvas.pzink{position:absolute;left:0;top:0;width:100%;height:100%;max-width:none;max-height:none;box-shadow:none;background:transparent;pointer-events:none;z-index:2}
 .showov .pdfv.pz.inkon{cursor:crosshair}
@@ -3622,13 +3623,13 @@ function initTeacherUI() {
     colors: ['#15213a', '#2f5bd3', '#e0242f', '#1f9d55', '#e07b16', '#7b3fc4'],
     lead: [{ icon: 'undo', label: 'تراجع (Ctrl+Z)', onClick: () => tBoard.undo() }, { icon: 'redo', label: 'إعادة (Ctrl+Y)', onClick: () => tBoard.redo() }],
     extras: [
-      { icon: 'move', label: 'تحريك: الصورة والكتابة والنصوص', onClick: () => imgEdit(!IE.on) },
+      { icon: 'move', label: 'تحريك: الصورة والكتابة والنصوص', onClick: () => (window.__showHand && window.__showHand()) || imgEdit(!IE.on) },
       { icon: 'bg', label: 'خلفية السبورة', onClick: pickBg },
       { icon: 'att', label: 'كشف الحضور والمشاركة', color: '#1f9d55', onClick: openAttendance },
       { icon: 'dict', label: 'تحدّث: حوّل كلامك لكتابة على السبورة', color: '#16a34a', onClick: () => boardDictate(tBoard, tTool, '#tTools [data-i="dict"]') },
       { icon: 'show', label: 'عرض للطلاب: صورة سؤال، صوت، فيديو، رابط، باوربوينت', color: '#0e9f6e', onClick: openShow },
       { icon: 'full', label: 'ملء الشاشة', onClick: () => toggleFull() },
-      { icon: 'trash', label: 'مسح سبورتي', color: 'var(--red)', onClick: () => clearMyBoard(base()) }
+      { icon: 'trash', label: 'مسح سبورتي', color: 'var(--red)', onClick: async () => { const k = window.__showInk; if (k && k.alive() && k.map.size) return k.clear(); clearMyBoard(base()) } }
     ]
   });
   { const sp = document.createElement('span'); sp.className = 'sep'; $('#tTools').append(sp, $('#tPager')) }
@@ -7997,37 +7998,80 @@ function loadPdfJs() {
 }
 /* ======================= writing on what the teacher shows (PDF, video) with the board's own tools ======================= */
 const showFileKey = src => { let h = 5381; for (const ch of String(src || '')) h = (h * 33 + ch.charCodeAt(0)) >>> 0; return 'f' + h.toString(36) };
-// cv: the ink canvas; host: the element it covers; xf(): {L, T, dw} = where the content (page / video picture) sits in host, dw its width
+// cv: the ink canvas; host: the element it covers; xf(): {L, T, dw} = where the content (page / video picture) sits in host, dw its width.
+// Tools come from the board toolbar: pen, qalam, highlighter, eraser, smart pen (shapes), handwriting pen (as a pen), text,
+// laser pointer and lasso (select, drag, Delete).
 function makeShowInk(cv, host, isT, key, xf) {
-  const IU = 1600, code = isT ? T.code : S.code, path = n => `sessions/${code}/showInk/${key}/p${n}`;
-  const k = { map: new Map(), page: -1, unsub: null, raf: 0, mine: null, hist: {}, redoS: {}, cur: null };
+  const IU = 1600, code = isT ? T.code : S.code, base = `sessions/${code}/showInk/${key}`, path = n => `${base}/p${n}`;
+  const k = { map: new Map(), page: -1, unsub: null, raf: 0, mine: new Set(), hist: {}, redoS: {}, cur: null, sel: null, txt: null, lz: null, lzT: [] };
   k.alive = () => host.isConnected;
+  const scr = () => { const x = xf(); return x ? x.dw / IU : 0 };          // screen px per page unit
+  const bbox = s => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; const add = (x, y) => { a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y) };
+    if (s.t === 'text') { const n = String(s.s || '').split('\n').length, z = s.z || 40; add(s.x, s.y); add(s.x + (s.wd || z * 4), s.y + n * z * 1.3 + 4) }
+    else { const p = s.p || []; for (let i = 0; i + 1 < p.length; i += 2) add(p[i], p[i + 1]); const r = (s.w || 5) * (s.t === 'er' ? 2.5 : s.t === 'hl' ? 2 : .5); a -= r; b -= r; c += r; d += r }
+    return [a, b, c, d] };
+  const selBox = () => { if (!k.sel) return null; let r = null; k.sel.ids.forEach(id => { const s = k.map.get(id); if (!s) return; const q = bbox(s); r = r ? [Math.min(r[0], q[0]), Math.min(r[1], q[1]), Math.max(r[2], q[2]), Math.max(r[3], q[3])] : q }); return r };
   k.draw = () => {
     k.raf = 0; const r = host.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2), w = Math.max(1, Math.round(r.width * d)), h = Math.max(1, Math.round(r.height * d));
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h }
-    const c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h); const x = xf(); if (!x || !k.map.size) return;
+    const c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h); const x = xf(); if (!x) return;
     c.setTransform(d, 0, 0, d, x.L * d, x.T * d); const sc = x.dw / IU;
     [...k.map.keys()].sort().forEach(id => { try { drawStroke(c, k.map.get(id), sc) } catch (e) {} });
+    const cu = k.cur;
+    if (cu && cu.mode === 'lasso' && cu.poly.length > 2) { c.save(); c.setLineDash([6, 5]); c.strokeStyle = '#2f5bd3'; c.lineWidth = 1.5; c.fillStyle = 'rgba(47,91,211,.08)'; c.beginPath(); cu.poly.forEach(([px, py], i) => i ? c.lineTo(px * sc, py * sc) : c.moveTo(px * sc, py * sc)); c.closePath(); c.fill(); c.stroke(); c.restore() }
+    const sb = selBox(); if (sb) { c.save(); c.setLineDash([6, 5]); c.strokeStyle = '#2f5bd3'; c.lineWidth = 1.5; c.strokeRect(sb[0] * sc - 6, sb[1] * sc - 6, (sb[2] - sb[0]) * sc + 12, (sb[3] - sb[1]) * sc + 12); c.restore() }
+    // laser pointer: a glowing red dot with a short fading trail
+    const now = performance.now(), lz = k.lzT.filter(q => q.p === k.page && now - q.t < 700); k.lzT = lz;
+    if (lz.length) {
+      c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+      for (let i = 1; i < lz.length; i++) { if (lz[i].gap) continue; const al = Math.max(0, 1 - (now - lz[i].t) / 700); c.strokeStyle = `rgba(255,40,40,${al * .85})`; c.lineWidth = 6 * al + 1; c.beginPath(); c.moveTo(lz[i - 1].x * sc, lz[i - 1].y * sc); c.lineTo(lz[i].x * sc, lz[i].y * sc); c.stroke() }
+      const e = lz[lz.length - 1]; if (k.lz && k.lz.on && k.lz.p === k.page) { c.shadowColor = '#ff2a2a'; c.shadowBlur = 14; c.fillStyle = '#ff2a2a'; c.beginPath(); c.arc(e.x * sc, e.y * sc, 7, 0, 7); c.fill() }
+      c.restore(); k.mark();
+    } else if (k.lz && k.lz.on && k.lz.p === k.page) { c.save(); c.shadowColor = '#ff2a2a'; c.shadowBlur = 14; c.fillStyle = '#ff2a2a'; c.beginPath(); c.arc(k.lz.x * sc, k.lz.y * sc, 7, 0, 7); c.fill(); c.restore() }
   };
   k.mark = () => { if (!k.raf) k.raf = requestAnimationFrame(k.draw) };
+  const live = () => { if (k.alive()) return true; if (k.unsub) { k.unsub(); k.unsub = null } if (k.lzUn) { k.lzUn(); k.lzUn = null } return false };
   k.setPage = n => {
-    if (k.page === n || !code) return; if (k.unsub) k.unsub(); k.map.clear(); k.page = n; k.mark();
-    const live = () => { if (k.alive()) return true; if (k.unsub) { k.unsub(); k.unsub = null } return false };
-    const put = (id, v) => { if (!live() || k.page !== n) return; if (id !== k.mine) { if (v && v.t) k.map.set(id, v); else k.map.delete(id) } k.mark() };
+    if (k.page === n || !code) return; if (k.unsub) k.unsub(); k.map.clear(); k.sel = null; k.page = n; k.mark();
+    const put = (id, v) => { if (!live() || k.page !== n) return; if (!k.mine.has(id)) { if (v && v.t) k.map.set(id, v); else k.map.delete(id) } k.mark() };
     k.unsub = DB.onChild(path(n), { add: put, change: put, remove: id => { if (!live() || k.page !== n) return; k.map.delete(id); k.mark() } });
   };
+  if (!isT && code) k.lzUn = DB.onValue(`${base}/laser`, v => { if (!live()) return; k.lz = v; if (v && v.on) k.lzT.push({ x: v.x, y: v.y, p: v.p, t: performance.now(), gap: !!v.s }); k.mark() });
   const toPage = p => { const x = xf(); return [Math.round((p[0] - x.L) / x.dw * IU * 10) / 10, Math.round((p[1] - x.T) / x.dw * IU * 10) / 10] };
+  const save = (id, v, n = k.page) => { k.mine.add(id); if (v) { k.map.set(id, v); DB.set(`${path(n)}/${id}`, v) } else { k.map.delete(id); DB.remove(`${path(n)}/${id}`) } setTimeout(() => k.mine.delete(id), 800) };
+  const record = (n, e) => { (k.hist[n] = k.hist[n] || []).push(e); k.redoS[n] = [] };
+  const tool = () => (typeof tTool !== 'undefined' && tTool && tTool.get) ? tTool.get() : { t: 'pen', c: '#e0242f', w: 6 };
+  const inPoly = (x, y, poly) => { let o = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) o = !o } return o };
+  const sendLaser = (v, force) => { const now = performance.now(); if (!force && now - (k.lzSent || 0) < 50) return; k.lzSent = now; DB.set(`${base}/laser`, v) };
   k.begin = (e, p) => {
     const x = xf(); if (!x || !isT) return;
-    const t = (typeof tTool !== 'undefined' && tTool && tTool.get) ? tTool.get() : { t: 'pen', c: '#e0242f', w: 6 };
-    const ty = ['pen', 'hl', 'er', 'line', 'arrow', 'rect', 'ell', 'cal'].includes(t.t) ? t.t : 'pen', shape = ['line', 'arrow', 'rect', 'ell'].includes(ty), [px, py] = toPage(p);
+    if (k.txt) { k.txt.blur(); return }
+    const t = tool(), [px, py] = toPage(p);
+    if (t.t === 'text') return k.openText(p, px, py, t);
+    if (t.t === 'laser') { k.cur = { mode: 'laser', pid: e.pointerId }; k.lz = { on: true, x: px, y: py, p: k.page }; k.lzT.push({ x: px, y: py, p: k.page, t: performance.now(), gap: true }); sendLaser({ on: true, x: px, y: py, p: k.page, s: 1 }, true); k.mark(); return }
+    if (t.t === 'lasso') {
+      const sb = selBox();
+      if (sb && px >= sb[0] - 8 && px <= sb[2] + 8 && py >= sb[1] - 8 && py <= sb[3] + 8) { const old = new Map(); k.sel.ids.forEach(id => k.map.has(id) && old.set(id, JSON.parse(JSON.stringify(k.map.get(id))))); k.cur = { mode: 'drag', pid: e.pointerId, p0: [px, py], old, last: 0, n: k.page }; return }
+      k.sel = null; k.cur = { mode: 'lasso', pid: e.pointerId, poly: [[px, py]] }; k.mark(); return;
+    }
+    k.sel = null;
+    const ty = ['pen', 'cal', 'hl', 'er', 'line', 'arrow', 'rect', 'ell'].includes(t.t) ? t.t : 'pen', shape = ['line', 'arrow', 'rect', 'ell'].includes(ty);
     // the same thickness on screen as the board pen, at the zoom it is written at
-    const sk = { t: ty, c: t.c || '#e0242f', w: Math.round((t.w || 6) * .55 * IU / x.dw * 100) / 100, p: shape ? [px, py, px, py] : [px, py] }, id = uid();
-    k.cur = { id, s: sk, shape, pid: e.pointerId, pen: e.pointerType === 'pen', last: performance.now(), lp: p, n: k.page };
-    k.mine = id; k.map.set(id, sk); k.mark(); DB.set(`${path(k.page)}/${id}`, sk);
+    const w = t.t === 'hw' ? Math.min(t.w || 6, 6) : (t.w || 6);
+    const sk = { t: ty, c: t.c || '#e0242f', w: Math.round(w * .55 * IU / x.dw * 100) / 100, p: shape ? [px, py, px, py] : [px, py] }, id = uid();
+    k.cur = { mode: 'ink', id, s: sk, shape, smart: t.t === 'smart', pid: e.pointerId, pen: e.pointerType === 'pen', last: performance.now(), lp: p, n: k.page };
+    k.mine.add(id); k.map.set(id, sk); k.mark(); DB.set(`${path(k.page)}/${id}`, sk);
   };
   k.move = (e, pos) => {
-    const c = k.cur; if (!c || e.pointerId !== c.pid || !xf()) return; const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+    const c = k.cur; if (!c || e.pointerId !== c.pid || !xf()) return;
+    if (c.mode === 'laser') { const [x, y] = toPage(pos(e)); k.lz = { on: true, x, y, p: k.page }; k.lzT.push({ x, y, p: k.page, t: performance.now() }); sendLaser({ on: true, x, y, p: k.page }); k.mark(); return }
+    if (c.mode === 'lasso') { c.poly.push(toPage(pos(e))); k.mark(); return }
+    if (c.mode === 'drag') {
+      const [x, y] = toPage(pos(e)), dx = x - c.p0[0], dy = y - c.p0[1];
+      c.old.forEach((o, id) => { const n = JSON.parse(JSON.stringify(o)); if (n.t === 'text') { n.x += dx; n.y += dy } else n.p = n.p.map((v, i) => Math.round((v + (i % 2 ? dy : dx)) * 10) / 10); k.map.set(id, n) });
+      k.draw(); const now = performance.now(); if (now - c.last > 90) { c.last = now; c.old.forEach((o, id) => save(id, k.map.get(id), c.n)) } return;
+    }
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
     for (const ev of (evs.length ? evs : [e])) {
       const p = pos(ev);
       if (c.shape) { const [x, y] = toPage(p); c.s.p[2] = x; c.s.p[3] = y }
@@ -8037,17 +8081,42 @@ function makeShowInk(cv, host, isT, key, xf) {
   };
   k.end = keep => {
     const c = k.cur; if (!c) return; k.cur = null;
-    if (keep) { DB.set(`${path(c.n)}/${c.id}`, c.s); (k.hist[c.n] = k.hist[c.n] || []).push(c.id); k.redoS[c.n] = [] }
-    else { k.map.delete(c.id); k.mark(); DB.remove(`${path(c.n)}/${c.id}`) }
-    setTimeout(() => { if (k.mine === c.id) k.mine = null }, 800);
+    if (c.mode === 'laser') { k.lz = { on: false, p: k.page }; sendLaser({ on: false, p: k.page }, true); k.mark(); return }
+    if (c.mode === 'lasso') { const poly = c.poly, ids = poly.length > 2 ? [...k.map.keys()].filter(id => { const s = k.map.get(id); if (s.t === 'text') return inPoly(s.x + 4, s.y + 4, poly); const p = s.p || []; for (let i = 0; i + 1 < p.length; i += 2) if (inPoly(p[i], p[i + 1], poly)) return true; return false }) : [];
+      k.sel = ids.length ? { ids } : null; k.mark(); return }
+    if (c.mode === 'drag') { const now = new Map(); c.old.forEach((o, id) => { now.set(id, k.map.get(id)); save(id, k.map.get(id), c.n) });
+      if (JSON.stringify([...now.values()]) !== JSON.stringify([...c.old.values()])) record(c.n, { undo: () => c.old.forEach((o, id) => save(id, o, c.n)), redo: () => now.forEach((o, id) => save(id, o, c.n)) }); return }
+    if (!keep) { k.map.delete(c.id); k.mark(); DB.remove(`${path(c.n)}/${c.id}`); setTimeout(() => k.mine.delete(c.id), 800); return }
+    let sv = c.s;
+    if (c.smart && typeof recognizeShape === 'function') { try { const r = recognizeShape(c.s.p); if (r) sv = { t: r.t, c: c.s.c, w: c.s.w, p: r.p.map(v => Math.round(v * 10) / 10) } } catch (x) {} }
+    save(c.id, sv, c.n); k.draw(); const n = c.n, id = c.id; record(n, { undo: () => save(id, null, n), redo: () => save(id, sv, n) });
   };
-  k.undo = () => { const h = k.hist[k.page] || []; let id; while ((id = h.pop()) && !k.map.has(id));
-    if (!id) return false; const sv = k.map.get(id); (k.redoS[k.page] = k.redoS[k.page] || []).push([id, sv]); k.map.delete(id); k.draw(); DB.remove(`${path(k.page)}/${id}`); return true };
-  k.redo = () => { const r = (k.redoS[k.page] || []).pop(); if (!r) return false;
-    k.map.set(r[0], r[1]); k.draw(); DB.set(`${path(k.page)}/${r[0]}`, r[1]); (k.hist[k.page] = k.hist[k.page] || []).push(r[0]); return true };
-  k.clear = async () => { if (!k.map.size) return; const n = k.page;
-    if (await ask('مسح الكتابة؟', 'ستُمسح كل الكتابة على هذه الصفحة عندك وعند الطلاب.', 'مسح')) { if (k.page === n) { k.map.clear(); k.draw() } k.hist[n] = []; k.redoS[n] = []; DB.remove(path(n)) } };
-  if (isT) window.__showInk = k;
+  k.openText = (p, px, py, t) => {
+    const x = xf(), ta = document.createElement('textarea'); ta.className = 'shtx'; ta.rows = 1; ta.setAttribute('dir', 'auto'); ta.spellcheck = false;
+    ['autocorrect', 'autocapitalize', 'autocomplete'].forEach(a => ta.setAttribute(a, 'off'));
+    const zb = t.z || { 3: 30, 6: 44, 12: 64 }[t.w] || 44, zs = zb * .55, z = Math.round(zs * IU / x.dw * 10) / 10;
+    Object.assign(ta.style, { left: p[0] + 'px', top: p[1] + 'px', fontSize: zs + 'px', color: t.c || '#15213a' });
+    host.appendChild(ta); k.txt = ta; setTimeout(() => ta.focus(), 0);
+    const fit = () => { ta.style.width = '0'; ta.style.height = '0'; ta.style.width = Math.min(ta.scrollWidth + 8, host.clientWidth - p[0] - 4) + 'px'; ta.style.height = ta.scrollHeight + 'px' };
+    ta.addEventListener('input', fit); fit();
+    let done = false; const n = k.page;
+    const fin = ok => { if (done) return; done = true; const v = ta.value.replace(/\s+$/, ''), wd = Math.round((ta.offsetWidth - 8) * IU / x.dw); ta.remove(); k.txt = null;
+      if (ok && v && k.page === n) { const id = uid(), sv = { t: 'text', x: px, y: py, s: v, c: t.c || '#15213a', z, wd }; save(id, sv, n); k.draw(); record(n, { undo: () => save(id, null, n), redo: () => save(id, sv, n) }) } };
+    ta.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); fin(true) } if (e.key === 'Escape') fin(false) });
+    ta.addEventListener('pointerdown', e => e.stopPropagation());
+    ta.addEventListener('blur', () => fin(true));
+  };
+  k.delSel = () => { if (!k.sel) return false; const n = k.page, gone = new Map(); k.sel.ids.forEach(id => { if (k.map.has(id)) { gone.set(id, k.map.get(id)); save(id, null, n) } }); k.sel = null; k.draw();
+    if (gone.size) record(n, { undo: () => gone.forEach((o, id) => save(id, o, n)), redo: () => gone.forEach((o, id) => save(id, null, n)) }); return true };
+  k.undo = () => { const e = (k.hist[k.page] || []).pop(); if (!e) return false; k.sel = null; e.undo(); (k.redoS[k.page] = k.redoS[k.page] || []).push(e); k.draw(); return true };
+  k.redo = () => { const e = (k.redoS[k.page] || []).pop(); if (!e) return false; e.redo(); (k.hist[k.page] = k.hist[k.page] || []).push(e); k.draw(); return true };
+  k.clear = async () => { if (!k.map.size) return false; const n = k.page;
+    if (await ask('مسح الكتابة؟', 'ستُمسح كل الكتابة على هذه الصفحة عندك وعند الطلاب.', 'مسح')) { if (k.page === n) { k.map.clear(); k.sel = null; k.draw() } k.hist[n] = []; k.redoS[n] = []; DB.remove(path(n)) } return true };
+  if (isT) {
+    window.__showInk = k;
+    const key = e => { if (!k.alive()) return document.removeEventListener('keydown', key); if (k.sel && (e.key === 'Delete' || e.key === 'Backspace') && !/INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) { e.preventDefault(); k.delSel() } };
+    document.addEventListener('keydown', key);
+  }
   return k;
 }
 // while the teacher writes on something shown, the board's ↶ ↷ (and Ctrl+Z / Ctrl+Y) undo and redo that writing first
@@ -8073,15 +8142,13 @@ function videoInk(sb, el, s, isT) {
   const up = e => { if (ink.cur && e.pointerId === ink.cur.pid) ink.end(e.type !== 'pointercancel') };
   pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up);
   ['gesturestart', 'gesturechange'].forEach(ev => pad.addEventListener(ev, e => e.preventDefault()));
-  const bar = sb.parentElement && sb.parentElement.querySelector('.sh');
-  if (bar && !bar.querySelector('[data-a="vclr"]')) { const b = document.createElement('button'); b.dataset.a = 'vclr'; b.title = 'امسح الكتابة'; b.textContent = '🗑'; b.onclick = e => { e.stopPropagation(); ink.clear() }; bar.insertBefore(b, bar.querySelector('[data-a="end"]')) }
 }
 function pdfView(box, s, isT) {
   const ZMAX = 8, RB = isT ? 58 : 0, dpr = () => Math.min(window.devicePixelRatio || 1, 3);
   const st = { doc: null, cur: 0, want: s.page || 1, n: 0, pg: null, pw: 0, ph: 0, z: 1, cx: .5, cy: .5, rv: s.v || null, bs: 0, bpage: 0, btask: null, ttask: null, gen: 0, g: null, l: null };
   if (isT && s.v && s.v.z > 1) { st.z = +s.v.z || 1; st.cx = +s.v.x || .5; st.cy = +s.v.y || .5 }
   box.innerHTML = `<div class="pdfv pz${isT ? '' : ' stu'}"><div class="pzpage"></div><canvas class="pztile" style="display:none"></canvas><canvas class="pzink"></canvas>${isT ? '<span class="pzhint">اكتب بأدوات السبورة، وكبّر أو حرّك الصفحة بإصبعين</span>' : ''}</div>`
-    + (isT ? '<div class="pdfbar pzbar"><button data-pg="-1" title="السابقة">›</button><span class="pgl">…</span><button data-pg="1" title="التالية">‹</button><i class="sep"></i><button data-z="out" title="تصغير الصفحة">−</button><button data-z="fit" class="pzl" title="رجوع للصفحة كاملة">100%</button><button data-z="in" title="تكبير الصفحة">+</button><button data-z="w" title="ملء العرض">↔</button><i class="sep"></i><button data-ink="hand" title="تحريك الصفحة بإصبع واحد">✋</button><button data-ink="clear" title="امسح كتابة الصفحة">🗑</button></div>' : '<div class="pdfpg">…</div>');
+    + (isT ? '<div class="pdfbar pzbar"><button data-pg="-1" title="السابقة">›</button><span class="pgl">…</span><button data-pg="1" title="التالية">‹</button><i class="sep"></i><button data-z="out" title="تصغير الصفحة">−</button><button data-z="fit" class="pzl" title="رجوع للصفحة كاملة">100%</button><button data-z="in" title="تكبير الصفحة">+</button><button data-z="w" title="ملء العرض">↔</button></div>' : '<div class="pdfpg">…</div>');
   const V = box.querySelector('.pdfv'), PG = V.querySelector('.pzpage'), lab = box.querySelector('.pgl') || box.querySelector('.pdfpg'), zl = box.querySelector('.pzl');
   let TL = V.querySelector('.pztile');
   /* writing on the page with the board's own tools: strokes kept in page coordinates, one list per page */
@@ -8172,13 +8239,13 @@ function pdfView(box, s, isT) {
   const fitW = () => { const g = st.g; if (!g) return; const zw = Math.min(ZMAX, (g.W - 4) / (st.pw * g.f));
     if (zw <= 1.03) return setView(1, .5, .5); setView(Math.abs(st.z - zw) < .02 ? 1 : zw, .5, Math.abs(st.z - zw) < .02 ? .5 : st.cy) };
   if (isT) {
-    const penMode = on => { st.pen = on; V.classList.toggle('inkon', on); const b = box.querySelector('[data-ink="hand"]'); if (b) b.classList.toggle('on', !on) };
+    const moveBtn = () => { return document.querySelector('#tTools [data-x][data-i="move"]') };
+    const penMode = on => { st.pen = on; V.classList.toggle('inkon', on); const b = moveBtn(); if (b) b.classList.toggle('on', !on) };
     penMode(true);
+    window.__showHand = () => { if (!box.isConnected) return false; penMode(!st.pen); return true };   // the board's ✥ moves the page with one finger
     box.onclick = async e => {
-      const b = e.target.closest('[data-pg],[data-z],[data-ink]'); if (!b) return;
+      const b = e.target.closest('[data-pg],[data-z]'); if (!b) return;
       if (b.dataset.pg) return goPage(+b.dataset.pg);
-      if (b.dataset.ink === 'hand') return penMode(!st.pen);
-      if (b.dataset.ink === 'clear') return ink.clear();
       const g = st.g; if (!g) return; const z = b.dataset.z;
       if (z === 'in') zoomAt(1.25, g.W / 2, g.ah / 2); else if (z === 'out') zoomAt(1 / 1.25, g.W / 2, g.ah / 2);
       else if (z === 'fit') setView(1, .5, .5); else if (z === 'w') fitW();
@@ -12866,7 +12933,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = 'e45dba4b86';
+const BUILD = '1465bd34ee';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
