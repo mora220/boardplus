@@ -1,4 +1,4 @@
-"""Swimming race (🏊 سباق سباحة) — for the platform admin's account only (the button shows only when ME.admin).
+"""Swimming race (🏊 سباق سباحة) — for every teacher (it was admin-only until Dec 19, 2026).
 Everyone races everyone (no teams): each student is a swimmer in his own lane of a 50 m pool. Right answers move him
 forward, a quick right answer is a burst (bigger splashes, faster stroke), a wrong answer swallows water (he stops,
 moves a little). Order: most right answers, then the quickest (same rule as the car race, carStand).
@@ -25,7 +25,7 @@ CSS = r"""
 """
 
 JS = r"""
-/* ======================= swimming (admin only) ======================= */
+/* ======================= swimming ======================= */
 const SW = { id: null, g: null, s: null, sid: null, seen: null, sseen: null, fin: new Set(), sh: null, party: null, sparty: null };
 // the pool shows the ranking: distance = right answers; among equal right answers the quicker one is slightly ahead
 function swList(sq, meSid) {
@@ -113,9 +113,9 @@ function swEndHTML(sq) {
 def apply(s, rep):
     s = rep(s, '.selbox{', CSS.strip() + '\n.selbox{')
     s = rep(s, "/* ======================= STUDENT ======================= */", (JS + ENGINE).strip() + "\n\n/* ======================= STUDENT ======================= */")
-    # the button: only for the platform admin
-    s = rep(s, '    <button class="btn" id="qBask" ', '    <button class="btn" id="qSwim" hidden title="سباق سباحة (للمدير فقط): الكل ضد الكل، الأكثر إجابات صحيحة ثم الأسرع">🏊 <span>سباق سباحة</span></button>\n    <button class="btn" id="qBask" ')
-    s = rep(s, "  $('#qBask').onclick = () => startRace(null, 'bask');", "  $('#qBask').onclick = () => startRace(null, 'bask');\n  $('#qSwim').onclick = () => { if (ME.admin) startRace(null, 'swim') };\n  setInterval(() => { const b = $('#qSwim'); if (b) b.hidden = !(ME && ME.admin) }, 1500);")
+    # the button: for every teacher
+    s = rep(s, '    <button class="btn" id="qBask" ', '    <button class="btn" id="qSwim" title="سباق سباحة: الكل ضد الكل، الأكثر إجابات صحيحة ثم الأسرع">🏊 <span>سباق سباحة</span></button>\n    <button class="btn" id="qBask" ')
+    s = rep(s, "  $('#qBask').onclick = () => startRace(null, 'bask');", "  $('#qBask').onclick = () => startRace(null, 'bask');\n  $('#qSwim').onclick = () => startRace(null, 'swim');")
     s = rep(s, "mode === 'car' ? 'race' : (mode || 'race'), vis: mode === 'foot' ? 'foot' : mode === 'car' ? 'car' :", "mode === 'car' || mode === 'swim' ? 'race' : (mode || 'race'), vis: mode === 'foot' ? 'foot' : mode === 'car' ? 'car' : mode === 'swim' ? 'swim' :")
     # teacher
     s = rep(s, "  if (sq.vis === 'car') return drawCarT(el);\n", "  if (sq.vis === 'car') { swStop(); return drawCarT(el) }\n  if (sq.vis === 'swim') { if (CR.g) carStop(); return drawSwimT(el) }\n  swStop();\n")
