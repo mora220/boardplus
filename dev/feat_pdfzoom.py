@@ -13,19 +13,21 @@ Students: the panel follows the teacher's page and the exact part of the page he
 part of the page (centre + visible width/height as fractions of the page), not pixels, so a phone shows at least
 what the teacher sees on a large screen. Students cannot zoom or move it themselves.
 
-Writing on the PDF: the teacher writes with the board's own pen, highlighter, eraser, line, arrow and shapes (the
-tool, colour and size chosen in the board toolbar). ✏️ in the PDF bar switches one finger / the mouse between writing
-and moving the page; an Apple Pencil always writes and a finger with it moves the page. Each stroke is stored in the
-coordinates of its PDF page (page width = 1600), so it stays on the same spot of the same page with any zoom, move or
-page turn, and every student sees it there. ↶ removes the teacher's last stroke on the page, 🗑 clears the page.
-Ink: sessions/<code>/showInk/p<page>/<id> (cleared when a new file is shown or the showing ends).
+Writing on what is shown (PDF and uploaded video): the board's own tools write on it directly (pen, highlighter,
+eraser, line, arrow, shapes, with the colour and size picked in the board toolbar), and the board's ↶ ↷ / Ctrl+Z, Ctrl+Y
+undo and redo that writing. On the PDF two fingers zoom and move; ✋ makes one finger / the mouse move the page instead
+(picking a board tool switches back to writing); an Apple Pencil always writes. On a video the pad covers the picture
+and leaves the player's controls free. Each stroke is stored in the coordinates of its page / of the video picture
+(width = 1600), so it stays on its spot with any zoom, move, page turn or screen size, for the teacher and every
+student. Writing is kept per file for the class: showing the same file again brings it back. 🗑 clears it.
+Ink: sessions/<code>/showInk/<file key>/p<page>/<id> (video: p0).
 
 Live state: sessions/<code>/show/v = {x, y, w, h, z} (centre x/y, visible w/h as page fractions, teacher zoom).
 """
 
 ADD_I18N = {
     "تكبير الصفحة": "Zoom in", "تصغير الصفحة": "Zoom out", "رجوع للصفحة كاملة": "Back to the whole page",
-    "ملء العرض": "Fit width", "اكتب على الصفحة": "Write on the page", "تراجع عن آخر كتابة": "Undo the last stroke", "امسح كتابة الصفحة": "Clear the writing on this page", "مسح الكتابة من هذه الصفحة؟": "Clear the writing on this page?", "ستُمسح كل الكتابة على هذه الصفحة عندك وعند الطلاب.": "All writing on this page is cleared for you and every student.", "مسح": "Clear", "اكتب بالقلم، وحرّك الصفحة بإصبعين": "Write with the pen, move the page with two fingers", "قرّب بإصبعين، واسحب لتحريك الصفحة": "Pinch to zoom, drag to move the page",
+    "ملء العرض": "Fit width", "اكتب على الصفحة": "Write on the page", "تراجع عن آخر كتابة": "Undo the last stroke", "امسح كتابة الصفحة": "Clear the writing on this page", "مسح الكتابة من هذه الصفحة؟": "Clear the writing on this page?", "ستُمسح كل الكتابة على هذه الصفحة عندك وعند الطلاب.": "All writing on this page is cleared for you and every student.", "مسح": "Clear", "مسح الكتابة؟": "Clear the writing?", "تحريك الصفحة بإصبع واحد": "Move the page with one finger", "امسح الكتابة": "Clear the writing", "اكتب بأدوات السبورة، وكبّر أو حرّك الصفحة بإصبعين": "Write with the board tools; pinch or drag with two fingers to zoom and move", "اكتب بالقلم، وحرّك الصفحة بإصبعين": "Write with the pen, move the page with two fingers", "قرّب بإصبعين، واسحب لتحريك الصفحة": "Pinch to zoom, drag to move the page",
 }
 
 CSS = r"""
@@ -33,6 +35,8 @@ CSS = r"""
 .showov .pdfv.pz.zoomed{cursor:grab}
 .showov .pdfv.pz.grab{cursor:grabbing}
 .showov .pz .pzpage{position:absolute;left:0;top:0;background:#fff;box-shadow:0 12px 30px -10px rgba(0,0,0,.6);transform-origin:0 0;will-change:transform}
+.showov canvas.vink{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:2}
+.showov .vpad{position:absolute;z-index:3;touch-action:none;cursor:crosshair;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .showov .pz canvas.pzink{position:absolute;left:0;top:0;width:100%;height:100%;max-width:none;max-height:none;box-shadow:none;background:transparent;pointer-events:none;z-index:2}
 .showov .pdfv.pz.inkon{cursor:crosshair}
 .showov .pdfbar.pzbar button.on{background:#7c5cff;color:#fff}
@@ -47,31 +51,98 @@ CSS = r"""
 @media (max-width:520px){.showov .pdfbar.pzbar button{width:32px}.showov .pdfbar.pzbar .pgl{min-width:58px}}
 """
 
-JS = r"""function pdfView(box, s, isT) {
+JS = r"""/* ======================= writing on what the teacher shows (PDF, video) with the board's own tools ======================= */
+const showFileKey = src => { let h = 5381; for (const ch of String(src || '')) h = (h * 33 + ch.charCodeAt(0)) >>> 0; return 'f' + h.toString(36) };
+// cv: the ink canvas; host: the element it covers; xf(): {L, T, dw} = where the content (page / video picture) sits in host, dw its width
+function makeShowInk(cv, host, isT, key, xf) {
+  const IU = 1600, code = isT ? T.code : S.code, path = n => `sessions/${code}/showInk/${key}/p${n}`;
+  const k = { map: new Map(), page: -1, unsub: null, raf: 0, mine: null, hist: {}, redoS: {}, cur: null };
+  k.alive = () => host.isConnected;
+  k.draw = () => {
+    k.raf = 0; const r = host.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2), w = Math.max(1, Math.round(r.width * d)), h = Math.max(1, Math.round(r.height * d));
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h }
+    const c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h); const x = xf(); if (!x || !k.map.size) return;
+    c.setTransform(d, 0, 0, d, x.L * d, x.T * d); const sc = x.dw / IU;
+    [...k.map.keys()].sort().forEach(id => { try { drawStroke(c, k.map.get(id), sc) } catch (e) {} });
+  };
+  k.mark = () => { if (!k.raf) k.raf = requestAnimationFrame(k.draw) };
+  k.setPage = n => {
+    if (k.page === n || !code) return; if (k.unsub) k.unsub(); k.map.clear(); k.page = n; k.mark();
+    const live = () => { if (k.alive()) return true; if (k.unsub) { k.unsub(); k.unsub = null } return false };
+    const put = (id, v) => { if (!live() || k.page !== n) return; if (id !== k.mine) { if (v && v.t) k.map.set(id, v); else k.map.delete(id) } k.mark() };
+    k.unsub = DB.onChild(path(n), { add: put, change: put, remove: id => { if (!live() || k.page !== n) return; k.map.delete(id); k.mark() } });
+  };
+  const toPage = p => { const x = xf(); return [Math.round((p[0] - x.L) / x.dw * IU * 10) / 10, Math.round((p[1] - x.T) / x.dw * IU * 10) / 10] };
+  k.begin = (e, p) => {
+    const x = xf(); if (!x || !isT) return;
+    const t = (typeof tTool !== 'undefined' && tTool && tTool.get) ? tTool.get() : { t: 'pen', c: '#e0242f', w: 6 };
+    const ty = ['pen', 'hl', 'er', 'line', 'arrow', 'rect', 'ell', 'cal'].includes(t.t) ? t.t : 'pen', shape = ['line', 'arrow', 'rect', 'ell'].includes(ty), [px, py] = toPage(p);
+    // the same thickness on screen as the board pen, at the zoom it is written at
+    const sk = { t: ty, c: t.c || '#e0242f', w: Math.round((t.w || 6) * .55 * IU / x.dw * 100) / 100, p: shape ? [px, py, px, py] : [px, py] }, id = uid();
+    k.cur = { id, s: sk, shape, pid: e.pointerId, pen: e.pointerType === 'pen', last: performance.now(), lp: p, n: k.page };
+    k.mine = id; k.map.set(id, sk); k.mark(); DB.set(`${path(k.page)}/${id}`, sk);
+  };
+  k.move = (e, pos) => {
+    const c = k.cur; if (!c || e.pointerId !== c.pid || !xf()) return; const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+    for (const ev of (evs.length ? evs : [e])) {
+      const p = pos(ev);
+      if (c.shape) { const [x, y] = toPage(p); c.s.p[2] = x; c.s.p[3] = y }
+      else if (Math.hypot(p[0] - c.lp[0], p[1] - c.lp[1]) >= 2) { c.s.p.push(...toPage(p)); c.lp = p }
+    }
+    k.draw(); const now = performance.now(); if (now - c.last > 70) { c.last = now; DB.set(`${path(c.n)}/${c.id}`, c.s) }
+  };
+  k.end = keep => {
+    const c = k.cur; if (!c) return; k.cur = null;
+    if (keep) { DB.set(`${path(c.n)}/${c.id}`, c.s); (k.hist[c.n] = k.hist[c.n] || []).push(c.id); k.redoS[c.n] = [] }
+    else { k.map.delete(c.id); k.mark(); DB.remove(`${path(c.n)}/${c.id}`) }
+    setTimeout(() => { if (k.mine === c.id) k.mine = null }, 800);
+  };
+  k.undo = () => { const h = k.hist[k.page] || []; let id; while ((id = h.pop()) && !k.map.has(id));
+    if (!id) return false; const sv = k.map.get(id); (k.redoS[k.page] = k.redoS[k.page] || []).push([id, sv]); k.map.delete(id); k.draw(); DB.remove(`${path(k.page)}/${id}`); return true };
+  k.redo = () => { const r = (k.redoS[k.page] || []).pop(); if (!r) return false;
+    k.map.set(r[0], r[1]); k.draw(); DB.set(`${path(k.page)}/${r[0]}`, r[1]); (k.hist[k.page] = k.hist[k.page] || []).push(r[0]); return true };
+  k.clear = async () => { if (!k.map.size) return; const n = k.page;
+    if (await ask('مسح الكتابة؟', 'ستُمسح كل الكتابة على هذه الصفحة عندك وعند الطلاب.', 'مسح')) { if (k.page === n) { k.map.clear(); k.draw() } k.hist[n] = []; k.redoS[n] = []; DB.remove(path(n)) } };
+  if (isT) window.__showInk = k;
+  return k;
+}
+// while the teacher writes on something shown, the board's ↶ ↷ (and Ctrl+Z / Ctrl+Y) undo and redo that writing first
+['undo', 'redo'].forEach(m => { const o = Board.prototype[m]; Board.prototype[m] = function () {
+  const k = window.__showInk; if (typeof tBoard !== 'undefined' && this === tBoard && k && k.alive() && k[m]()) return true; return o.apply(this, arguments) } });
+/* video: the teacher writes on the picture; each stroke stays on its spot of the picture on every screen */
+function videoInk(sb, el, s, isT) {
+  const cv = document.createElement('canvas'); cv.className = 'vink'; sb.appendChild(cv);
+  const xf = () => { const r = sb.getBoundingClientRect(), e = el.getBoundingClientRect(), vw = el.videoWidth, vh = el.videoHeight; if (!vw || !vh || !e.width) return null;
+    const f = Math.min(e.width / vw, e.height / vh), dw = vw * f, dh = vh * f; return { L: e.left - r.left + (e.width - dw) / 2, T: e.top - r.top + (e.height - dh) / 2, dw, dh } };
+  const ink = makeShowInk(cv, sb, isT, showFileKey(s.src), xf); ink.setPage(0);
+  el.addEventListener('loadedmetadata', () => ink.draw());
+  const ro = new ResizeObserver(() => { if (!sb.isConnected) return ro.disconnect(); ink.mark() }); ro.observe(sb);
+  if (!isT) return;
+  // writing pad over the picture, leaving the player's controls at the bottom free
+  const pad = document.createElement('div'); pad.className = 'vpad'; sb.appendChild(pad);
+  const place = () => { const x = xf(); if (!x) { pad.style.display = 'none'; return } pad.style.display = '';
+    const bottom = Math.min(x.T + x.dh, sb.clientHeight - 56); Object.assign(pad.style, { left: x.L + 'px', top: x.T + 'px', width: x.dw + 'px', height: Math.max(0, bottom - x.T) + 'px' }) };
+  el.addEventListener('loadedmetadata', place); new ResizeObserver(place).observe(sb); place();
+  const pos = e => { const r = sb.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] };
+  pad.addEventListener('pointerdown', e => { if (ink.cur || (e.pointerType === 'mouse' && e.button !== 0)) return; e.preventDefault(); try { pad.setPointerCapture(e.pointerId) } catch (x) {} ink.begin(e, pos(e)) });
+  pad.addEventListener('pointermove', e => ink.move(e, pos));
+  const up = e => { if (ink.cur && e.pointerId === ink.cur.pid) ink.end(e.type !== 'pointercancel') };
+  pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up);
+  ['gesturestart', 'gesturechange'].forEach(ev => pad.addEventListener(ev, e => e.preventDefault()));
+  const bar = sb.parentElement && sb.parentElement.querySelector('.sh');
+  if (bar && !bar.querySelector('[data-a="vclr"]')) { const b = document.createElement('button'); b.dataset.a = 'vclr'; b.title = 'امسح الكتابة'; b.textContent = '🗑'; b.onclick = e => { e.stopPropagation(); ink.clear() }; bar.insertBefore(b, bar.querySelector('[data-a="end"]')) }
+}
+function pdfView(box, s, isT) {
   const ZMAX = 8, RB = isT ? 58 : 0, dpr = () => Math.min(window.devicePixelRatio || 1, 3);
   const st = { doc: null, cur: 0, want: s.page || 1, n: 0, pg: null, pw: 0, ph: 0, z: 1, cx: .5, cy: .5, rv: s.v || null, bs: 0, bpage: 0, btask: null, ttask: null, gen: 0, g: null, l: null };
   if (isT && s.v && s.v.z > 1) { st.z = +s.v.z || 1; st.cx = +s.v.x || .5; st.cy = +s.v.y || .5 }
-  box.innerHTML = `<div class="pdfv pz${isT ? '' : ' stu'}"><div class="pzpage"></div><canvas class="pztile" style="display:none"></canvas><canvas class="pzink"></canvas>${isT ? '<span class="pzhint">قرّب بإصبعين، واسحب لتحريك الصفحة</span>' : ''}</div>`
-    + (isT ? '<div class="pdfbar pzbar"><button data-pg="-1" title="السابقة">›</button><span class="pgl">…</span><button data-pg="1" title="التالية">‹</button><i class="sep"></i><button data-z="out" title="تصغير الصفحة">−</button><button data-z="fit" class="pzl" title="رجوع للصفحة كاملة">100%</button><button data-z="in" title="تكبير الصفحة">+</button><button data-z="w" title="ملء العرض">↔</button><i class="sep"></i><button data-ink="pen" title="اكتب على الصفحة">✏️</button><button data-ink="undo" title="تراجع عن آخر كتابة">↶</button><button data-ink="clear" title="امسح كتابة الصفحة">🗑</button></div>' : '<div class="pdfpg">…</div>');
+  box.innerHTML = `<div class="pdfv pz${isT ? '' : ' stu'}"><div class="pzpage"></div><canvas class="pztile" style="display:none"></canvas><canvas class="pzink"></canvas>${isT ? '<span class="pzhint">اكتب بأدوات السبورة، وكبّر أو حرّك الصفحة بإصبعين</span>' : ''}</div>`
+    + (isT ? '<div class="pdfbar pzbar"><button data-pg="-1" title="السابقة">›</button><span class="pgl">…</span><button data-pg="1" title="التالية">‹</button><i class="sep"></i><button data-z="out" title="تصغير الصفحة">−</button><button data-z="fit" class="pzl" title="رجوع للصفحة كاملة">100%</button><button data-z="in" title="تكبير الصفحة">+</button><button data-z="w" title="ملء العرض">↔</button><i class="sep"></i><button data-ink="hand" title="تحريك الصفحة بإصبع واحد">✋</button><button data-ink="clear" title="امسح كتابة الصفحة">🗑</button></div>' : '<div class="pdfpg">…</div>');
   const V = box.querySelector('.pdfv'), PG = V.querySelector('.pzpage'), lab = box.querySelector('.pgl') || box.querySelector('.pdfpg'), zl = box.querySelector('.pzl');
   let TL = V.querySelector('.pztile');
-  /* writing on the page: strokes in page coordinates (page width = 1600), one list per page */
-  const IU = 1600, IC = V.querySelector('.pzink'), code = isT ? T.code : S.code, inkPath = n => `sessions/${code}/showInk/p${n}`;
-  const ink = { map: new Map(), page: 0, unsub: null, raf: 0, mine: null, hist: {} };
-  const drawInk = () => {
-    ink.raf = 0; const l = st.l, g = st.g; if (!l || !g) return; const d = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(g.W * d), h = Math.round(g.H * d);
-    if (IC.width !== w || IC.height !== h) { IC.width = w; IC.height = h }
-    const c = IC.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h); if (!ink.map.size) return;
-    c.setTransform(d, 0, 0, d, l.L * d, l.T * d); const k = l.dw / IU;
-    [...ink.map.keys()].sort().forEach(id => { try { drawStroke(c, ink.map.get(id), k) } catch (e) {} });
-  };
-  const markInk = () => { if (!ink.raf) ink.raf = requestAnimationFrame(drawInk) };
-  const subInk = () => {
-    if (ink.page === st.cur || !code) return; if (ink.unsub) ink.unsub(); ink.map.clear(); ink.page = st.cur; markInk();
-    const n = st.cur, live = () => { if (V.isConnected) return true; if (ink.unsub) { ink.unsub(); ink.unsub = null } return false };
-    const put = (k, v) => { if (!live() || ink.page !== n) return; if (k !== ink.mine) { if (v && v.t) ink.map.set(k, v); else ink.map.delete(k) } markInk() };
-    ink.unsub = DB.onChild(inkPath(n), { add: put, change: put, remove: k => { if (!live() || ink.page !== n) return; ink.map.delete(k); markInk() } });
-  };
+  /* writing on the page with the board's own tools: strokes kept in page coordinates, one list per page */
+  const ink = makeShowInk(V.querySelector('.pzink'), V, isT, showFileKey(s.src), () => st.l);
+  const drawInk = ink.draw;
   const hint = V.querySelector('.pzhint'); if (hint) setTimeout(() => { hint.style.opacity = '0'; setTimeout(() => hint.remove(), 600) }, 3500);
   /* geometry: f = scale that fits the whole page, z = zoom on top of it, (cx, cy) = page point (0..1) at the centre of the view */
   const geo = () => { const r = V.getBoundingClientRect(), W = Math.max(40, r.width), H = Math.max(40, r.height), ah = Math.max(40, H - (H > 300 ? RB : 0));
@@ -133,7 +204,7 @@ JS = r"""function pdfView(box, s, isT) {
       let pg; try { pg = await st.doc.getPage(n) } catch (e) { return }
       if (gen !== st.gen) return;
       const old = PG.firstElementChild; PG.replaceChildren(); if (old) old.width = old.height = 0;
-      const v1 = pg.getViewport({ scale: 1 }); st.pg = pg; st.cur = n; st.pw = v1.width; st.ph = v1.height; st.bs = 0; st.bpage = 0; label(); subInk();
+      const v1 = pg.getViewport({ scale: 1 }); st.pg = pg; st.cur = n; st.pw = v1.width; st.ph = v1.height; st.bs = 0; st.bpage = 0; label(); ink.setPage(n);
     }
     apply();
   };
@@ -157,13 +228,13 @@ JS = r"""function pdfView(box, s, isT) {
   const fitW = () => { const g = st.g; if (!g) return; const zw = Math.min(ZMAX, (g.W - 4) / (st.pw * g.f));
     if (zw <= 1.03) return setView(1, .5, .5); setView(Math.abs(st.z - zw) < .02 ? 1 : zw, .5, Math.abs(st.z - zw) < .02 ? .5 : st.cy) };
   if (isT) {
-    const penMode = on => { st.pen = on; V.classList.toggle('inkon', on); const b = box.querySelector('[data-ink="pen"]'); if (b) b.classList.toggle('on', on) };
+    const penMode = on => { st.pen = on; V.classList.toggle('inkon', on); const b = box.querySelector('[data-ink="hand"]'); if (b) b.classList.toggle('on', !on) };
+    penMode(true);
     box.onclick = async e => {
       const b = e.target.closest('[data-pg],[data-z],[data-ink]'); if (!b) return;
       if (b.dataset.pg) return goPage(+b.dataset.pg);
-      if (b.dataset.ink === 'pen') return penMode(!st.pen);
-      if (b.dataset.ink === 'undo') { const h = ink.hist[st.cur] || []; let id; while ((id = h.pop()) && !ink.map.has(id)); if (id) { ink.map.delete(id); drawInk(); DB.remove(`${inkPath(st.cur)}/${id}`) } return }
-      if (b.dataset.ink === 'clear') { if (!ink.map.size) return; const n = st.cur; if (await ask('مسح الكتابة من هذه الصفحة؟', 'ستُمسح كل الكتابة على هذه الصفحة عندك وعند الطلاب.', 'مسح')) { if (ink.page === n) { ink.map.clear(); drawInk() } ink.hist[n] = []; DB.remove(inkPath(n)) } return }
+      if (b.dataset.ink === 'hand') return penMode(!st.pen);
+      if (b.dataset.ink === 'clear') return ink.clear();
       const g = st.g; if (!g) return; const z = b.dataset.z;
       if (z === 'in') zoomAt(1.25, g.W / 2, g.ah / 2); else if (z === 'out') zoomAt(1 / 1.25, g.W / 2, g.ah / 2);
       else if (z === 'fit') setView(1, .5, .5); else if (z === 'w') fitW();
@@ -188,43 +259,20 @@ JS = r"""function pdfView(box, s, isT) {
     const pinchStart = () => { const [a, b] = [...P.values()], l = st.l, m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
       gs = { m: 'p', d0: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, z0: st.z, ux: (m[0] - l.L) / l.dw, uy: (m[1] - l.T) / l.dh, moved: true } };
     const dragStart = (p, e) => { gs = { m: 'd', p0: p, cx0: st.cx, cy0: st.cy, t0: performance.now(), touch: e && e.pointerType !== 'mouse', moved: false } };
-    const toPage = p => { const l = st.l; return [Math.round((p[0] - l.L) / l.dw * IU * 10) / 10, Math.round((p[1] - l.T) / l.dw * IU * 10) / 10] };
-    const inkStart = (e, p) => {
-      const t = (typeof tTool !== 'undefined' && tTool && tTool.get) ? tTool.get() : { t: 'pen', c: '#e0242f', w: 6 };
-      const ty = ['pen', 'hl', 'er', 'line', 'arrow', 'rect', 'ell', 'cal'].includes(t.t) ? t.t : 'pen', shape = ['line', 'arrow', 'rect', 'ell'].includes(ty), [x, y] = toPage(p);
-      const sk = { t: ty, c: t.c || '#e0242f', w: Math.round((t.w || 6) * .55 * IU / st.l.dw * 100) / 100, p: shape ? [x, y, x, y] : [x, y] }, id = uid();
-      gs = { m: 'i', id, s: sk, shape, pid: e.pointerId, pen: e.pointerType === 'pen', last: 0, lp: p, n: st.cur };
-      ink.mine = id; ink.map.set(id, sk); markInk(); DB.set(`${inkPath(st.cur)}/${id}`, sk); gs.last = performance.now();
-    };
-    const inkEnd = keep => {
-      const g0 = gs; if (!g0 || g0.m !== 'i') return; gs = null;
-      if (keep) { DB.set(`${inkPath(g0.n)}/${g0.id}`, g0.s); (ink.hist[g0.n] = ink.hist[g0.n] || []).push(g0.id) }
-      else { ink.map.delete(g0.id); markInk(); DB.remove(`${inkPath(g0.n)}/${g0.id}`) }
-      setTimeout(() => { if (ink.mine === g0.id) ink.mine = null }, 800);
-    };
     V.addEventListener('pointerdown', e => {
       if (!st.l || (e.pointerType === 'mouse' && e.button !== 0)) return;
       e.preventDefault();
-      if (gs && gs.m === 'i' && gs.pen && e.pointerType === 'touch') return;      // palm or finger while the Apple Pencil writes
+      if (ink.cur && ink.cur.pen && e.pointerType === 'touch') return;      // palm or finger while the Apple Pencil writes
       try { V.setPointerCapture(e.pointerId) } catch (x) {}
       P.set(e.pointerId, pos(e));
-      if (P.size === 1 && (st.pen || e.pointerType === 'pen')) return inkStart(e, pos(e));
-      if (P.size === 2 && gs && gs.m === 'i') inkEnd(false);                    // a second finger: it was a pinch, not writing
+      if (P.size === 1 && (st.pen || e.pointerType === 'pen')) { gs = { m: 'i' }; return ink.begin(e, pos(e)) }
+      if (P.size === 2 && gs && gs.m === 'i') { ink.end(false); gs = null }                    // a second finger: it was a pinch, not writing
       if (P.size === 2) pinchStart(); else if (P.size === 1) dragStart(pos(e), e);
       V.classList.toggle('grab', st.z > 1.01);
     });
     V.addEventListener('pointermove', e => {
       if (!P.has(e.pointerId) || !gs) return; P.set(e.pointerId, pos(e)); const g = st.g;
-      if (gs.m === 'i') {
-        if (e.pointerId !== gs.pid) return; const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
-        for (const ev of (evs.length ? evs : [e])) {
-          const p = pos(ev);
-          if (gs.shape) { const [x, y] = toPage(p); gs.s.p[2] = x; gs.s.p[3] = y }
-          else if (Math.hypot(p[0] - gs.lp[0], p[1] - gs.lp[1]) >= 2) { gs.s.p.push(...toPage(p)); gs.lp = p }
-        }
-        drawInk(); const now = performance.now(); if (now - gs.last > 70) { gs.last = now; DB.set(`${inkPath(gs.n)}/${gs.id}`, gs.s) }
-        return;
-      }
+      if (gs.m === 'i') return ink.move(e, pos);
       if (gs.m === 'p' && P.size >= 2) {
         const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
         const z = Math.max(1, Math.min(ZMAX, gs.z0 * d / gs.d0)), dw = st.pw * g.f * z, dh = st.ph * g.f * z;
@@ -236,7 +284,7 @@ JS = r"""function pdfView(box, s, isT) {
     });
     const up = e => {
       if (!P.delete(e.pointerId)) return; const g0 = gs;
-      if (g0 && g0.m === 'i') { if (e.pointerId === g0.pid) { inkEnd(true); P.clear() } return }
+      if (g0 && g0.m === 'i') { if (ink.cur && e.pointerId === ink.cur.pid) { ink.end(true); gs = null; P.clear() } else if (!ink.cur) { gs = null; P.clear() } return }
       if (P.size === 1 && g0 && g0.m === 'p') { const [p] = [...P.values()]; dragStart(p); gs.moved = true; return }
       if (P.size) return; gs = null; V.classList.remove('grab');
       if (!g0 || g0.m !== 'd' || e.type === 'pointercancel') return;
@@ -282,8 +330,7 @@ def apply(s, rep):
     s = s[:a] + JS + s[b:]
     s = rep(s, "    if (same) { if (ov._pdf) ov._pdf.go(s.page || 1, s.n); return sync(s) }",
             "    if (same) { if (ov._pdf) ov._pdf.go(s.page || 1, s.n, s); return sync(s) }")
-    s = rep(s, "    const start = (k, src, name, m) => { DB.set(`sessions/${T.code}/show`,", "    const start = (k, src, name, m) => { DB.remove(`sessions/${T.code}/showInk`); DB.set(`sessions/${T.code}/show`,")
-    s = rep(s, "    if (a.dataset.a === 'end') DB.remove(`sessions/${T.code}/show`);", "    if (a.dataset.a === 'end') { DB.remove(`sessions/${T.code}/show`); DB.remove(`sessions/${T.code}/showInk`) }")
+    s = rep(s, "      if (isT) { ['play', 'pause', 'seeked'].forEach(ev => el.addEventListener(ev, send));", "      if (s.k === 'video') videoInk(ov.querySelector('.sb'), el, s, isT);\n      if (isT) { ['play', 'pause', 'seeked'].forEach(ev => el.addEventListener(ev, send));")
     s = rep(s, '.selbox{', CSS.strip() + '\n.selbox{')
     import json
     s = rep(s, 'const I18N = {', 'const I18N = {' + json.dumps(ADD_I18N, ensure_ascii=False)[1:-1] + ',')
