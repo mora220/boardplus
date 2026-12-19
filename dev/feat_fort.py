@@ -1,4 +1,4 @@
-"""تحدي الجزيرة (🏝️ Island Challenge; the teacher asked for an educational name, not «معركة») — a Fortnite-style team game, admin account only (Dec 2026).
+"""تحدي الجزيرة (🏝️ Island Challenge; the teacher asked for an educational name, not «معركة») — a Fortnite-style team game, for every teacher (admin-only until Dec 19, 2026).
 Two teams (the usual tug teams) roam a tropical island in 3D (dev/fort_engine.js): trees, palms, rocks, crates, a fort
 for each team and a tower in the middle. Every right answer = one of your team's players aims at the nearest rival and
 tags him with a paint ball (a fast right answer = two balls, 2 points); the tagged player staggers and keeps playing,
@@ -13,7 +13,7 @@ PEOPLE = _b[_b.index('  /* ---------- people ---------- */'):_b.index('  const P
 ENGINE = ENGINE.replace('  /*PEOPLE*/\n', PEOPLE)
 
 JS = r"""
-/* ======================= island battle (admin only) ======================= */
+/* ======================= island battle ======================= */
 const FT = { id: null, g: null, seen: null, asg: new Set(), s: null, sid: null, sh: null, sseen: null };
 function ftPts(sq, a) {   // every right answer = a tag for the team (a fast one = a double tag); ev['sid:j'] = { pts }
   const team = sq.team || {}, out = { r: 0, b: 0, ev: {}, per: {} };
@@ -113,9 +113,9 @@ function ftResult(sq) {
 def apply(s, rep):
     s = rep(s, "/* ======================= STUDENT ======================= */", (JS + ENGINE).strip() + "\n\n/* ======================= STUDENT ======================= */")
     s = rep(s, '🏊 <span>سباق سباحة</span></button>\n',
-            '🏊 <span>سباق سباحة</span></button>\n    <button class="btn" id="qFort" hidden title="تحدي الجزيرة (للمدير فقط): فريقان يتسابقان على جزيرة، كل إجابة صحيحة = كرة ألوان تلوّن لاعب من الفريق الآخر">🏝️ <span>تحدي الجزيرة</span></button>\n')
+            '🏊 <span>سباق سباحة</span></button>\n    <button class="btn" id="qFort" title="تحدي الجزيرة: فريقان يتسابقان على جزيرة، كل إجابة صحيحة = كرة ألوان تلوّن لاعب من الفريق الآخر">🏝️ <span>تحدي الجزيرة</span></button>\n')
     s = rep(s, "  $('#qSwim').onclick = () => startRace(null, 'swim');",
-            "  $('#qSwim').onclick = () => startRace(null, 'swim');\n  $('#qFort').onclick = () => { if (ME.admin) startRace(null, 'fort') };\n  setInterval(() => { const b = $('#qFort'); if (b) b.hidden = !(ME && ME.admin) }, 1500);")
+            "  $('#qSwim').onclick = () => startRace(null, 'swim');\n  $('#qFort').onclick = () => startRace(null, 'fort');")
     s = rep(s, "mode: mode === 'foot' || mode === 'bask' ? 'tug'", "mode: mode === 'foot' || mode === 'bask' || mode === 'fort' ? 'tug'")
     s = rep(s, "mode === 'bask' ? 'bask' : null, team: mode === 'tug' || mode === 'foot' || mode === 'bask' ? tugSplit() : null",
             "mode === 'bask' ? 'bask' : mode === 'fort' ? 'fort' : null, team: mode === 'tug' || mode === 'foot' || mode === 'bask' || mode === 'fort' ? tugSplit() : null")
