@@ -2724,7 +2724,7 @@ html[lang="en"] #qzBuild>.top::after{content:"How to play"}
     <button class="btn" id="qFoot" title="مباراة كرة قدم: فريقان، والإجابات الصحيحة تصنع الهجمات والأهداف">⚽ <span>مباراة كرة قدم</span></button>
     <button class="btn" id="qCar" title="كورة التيربو: فريقان بالسيارات والكرة العملاقة، بنفس قواعد مباراة كرة القدم">🚀 <span>كورة التيربو</span></button>
     <button class="btn" id="qSwim" title="سباق سباحة: الكل ضد الكل، الأكثر إجابات صحيحة ثم الأسرع">🏊 <span>سباق سباحة</span></button>
-    <button class="btn" id="qFort" hidden title="تحدي الجزيرة (للمدير فقط): فريقان يتسابقان على جزيرة، كل إجابة صحيحة = كرة ألوان تلوّن لاعب من الفريق الآخر">🏝️ <span>تحدي الجزيرة</span></button>
+    <button class="btn" id="qFort" title="تحدي الجزيرة: فريقان يتسابقان على جزيرة، كل إجابة صحيحة = كرة ألوان تلوّن لاعب من الفريق الآخر">🏝️ <span>تحدي الجزيرة</span></button>
     <button class="btn" id="qBask" title="مباراة كرة سلة: فريقان، كل ٥ إجابات متتالية من الفريق رمية: الخمسة صح = ثلاثية، ٣ أو ٤ صح = سلة بنقطتين">🏀 <span>مباراة كرة سلة</span></button>
     <button class="btn pri" id="qStart"><svg class="ico"><use href="#i-play"/></svg><span>ابدأ الكويز</span></button>
   </header>
@@ -9776,7 +9776,7 @@ function tgEngine(host, sq, opt = {}) {
   return api;
 }
 
-/* ======================= island battle (admin only) ======================= */
+/* ======================= island battle ======================= */
 const FT = { id: null, g: null, seen: null, asg: new Set(), s: null, sid: null, sh: null, sseen: null };
 function ftPts(sq, a) {   // every right answer = a tag for the team (a fast one = a double tag); ev['sid:j'] = { pts }
   const team = sq.team || {}, out = { r: 0, b: 0, ev: {}, per: {} };
@@ -11327,8 +11327,7 @@ function initQuizUI() {
   $('#qCar').onclick = () => startRace(null, 'rl');
   $('#qBask').onclick = () => startRace(null, 'bask');
   $('#qSwim').onclick = () => startRace(null, 'swim');
-  $('#qFort').onclick = () => { if (ME.admin) startRace(null, 'fort') };
-  setInterval(() => { const b = $('#qFort'); if (b) b.hidden = !(ME && ME.admin) }, 1500);
+  $('#qFort').onclick = () => startRace(null, 'fort');
   $('#qSets').onclick = async e => {
     const c = e.target.closest('[data-setid]'); if (c) return pickSet(c.dataset.setid);
     if (e.target.closest('[data-newset]')) { const name = await askText('مجموعة جديدة', '', 'إنشاء'); if (!name) return; const id = 's' + uid(), rec = { name, o: Date.now() }; QZ.sets = { ...(QZ.sets || {}), [id]: rec }; await DB.set(`${BANK()}/qsets/${id}`, rec); pickSet(id); toast(`أُنشئت «${name}». أضف لها الأسئلة`) }
@@ -12601,7 +12600,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '453650e682';
+const BUILD = 'd9707eb242';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
