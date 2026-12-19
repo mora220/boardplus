@@ -28,7 +28,7 @@ Live state: sessions/<code>/show/v = {x, y, w, h, z} (centre x/y, visible w/h as
 
 ADD_I18N = {
     "تكبير الصفحة": "Zoom in", "تصغير الصفحة": "Zoom out", "رجوع للصفحة كاملة": "Back to the whole page",
-    "ملء العرض": "Fit width", "اكتب على الصفحة": "Write on the page", "تراجع عن آخر كتابة": "Undo the last stroke", "امسح كتابة الصفحة": "Clear the writing on this page", "مسح الكتابة من هذه الصفحة؟": "Clear the writing on this page?", "ستُمسح كل الكتابة على هذه الصفحة عندك وعند الطلاب.": "All writing on this page is cleared for you and every student.", "مسح": "Clear", "مسح الكتابة؟": "Clear the writing?", "تحريك الصفحة بإصبع واحد": "Move the page with one finger", "امسح الكتابة": "Clear the writing", "اكتب بأدوات السبورة، وكبّر أو حرّك الصفحة بإصبعين": "Write with the board tools; pinch or drag with two fingers to zoom and move", "اكتب بالقلم، وحرّك الصفحة بإصبعين": "Write with the pen, move the page with two fingers", "قرّب بإصبعين، واسحب لتحريك الصفحة": "Pinch to zoom, drag to move the page",
+    "ملء العرض": "Fit width", "اكتب على الصفحة": "Write on the page", "تراجع عن آخر كتابة": "Undo the last stroke", "امسح كتابة الصفحة": "Clear the writing on this page", "مسح الكتابة من هذه الصفحة؟": "Clear the writing on this page?", "ستُمسح كل الكتابة على هذه الصفحة عندك وعند الطلاب.": "All writing on this page is cleared for you and every student.", "مسح": "Clear", "صورة، صوت، فيديو، باوربوينت أو PDF": "Image, audio, video, PowerPoint or PDF", "مسح الكتابة؟": "Clear the writing?", "تحريك الصفحة بإصبع واحد": "Move the page with one finger", "امسح الكتابة": "Clear the writing", "اكتب بأدوات السبورة، وكبّر أو حرّك الصفحة بإصبعين": "Write with the board tools; pinch or drag with two fingers to zoom and move", "اكتب بالقلم، وحرّك الصفحة بإصبعين": "Write with the pen, move the page with two fingers", "قرّب بإصبعين، واسحب لتحريك الصفحة": "Pinch to zoom, drag to move the page",
 }
 
 CSS = r"""
@@ -37,6 +37,7 @@ CSS = r"""
 .showov .pdfv.pz.grab{cursor:grabbing}
 .showov .pz .pzpage{position:absolute;left:0;top:0;background:#fff;box-shadow:0 12px 30px -10px rgba(0,0,0,.6);transform-origin:0 0;will-change:transform}
 .showov canvas.vink{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:2}
+.showov .one .pdfbar [data-pg],.showov .one .pdfbar .pgl,.showov .one .pdfbar .pgl+button+i.sep,.showov .one .pdfpg{display:none}
 .showov textarea.shtx{position:absolute;z-index:5;background:rgba(255,255,255,.85);border:1.5px dashed #2f5bd3;border-radius:4px;padding:0 4px;margin:0;line-height:1.3;resize:none;outline:none;min-width:60px;overflow:hidden;white-space:pre;font:600 16px "IBM Plex Sans Arabic","Readex Pro",sans-serif}
 .showov .vpad{position:absolute;z-index:3;touch-action:none;cursor:crosshair;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .showov .pz canvas.pzink{position:absolute;left:0;top:0;width:100%;height:100%;max-width:none;max-height:none;box-shadow:none;background:transparent;pointer-events:none;z-index:2}
@@ -53,7 +54,25 @@ CSS = r"""
 @media (max-width:520px){.showov .pdfbar.pzbar button{width:32px}.showov .pdfbar.pzbar .pgl{min-width:58px}}
 """
 
-JS = r"""/* ======================= writing on what the teacher shows (PDF, video) with the board's own tools ======================= */
+JS = r"""/* an image shown to students behaves like a one-page PDF: same zoom, sync and writing */
+function imgDoc(src) {
+  return new Promise((ok, no) => { const im = new Image(); im.decoding = 'async'; im.onload = () => {
+    const w = im.naturalWidth || 1, h = im.naturalHeight || 1;
+    const page = { getViewport: ({ scale }) => ({ width: w * scale, height: h * scale, scale }),
+      render: ({ canvasContext: c, viewport: vp, transform: tr }) => { let stop = false; return { cancel: () => { stop = true },
+        promise: new Promise((res, rej) => requestAnimationFrame(() => { if (stop) return rej(new Error('cancel')); c.save(); c.fillStyle = '#fff'; c.fillRect(0, 0, c.canvas.width, c.canvas.height); if (tr) c.setTransform(...tr); c.imageSmoothingQuality = 'high'; c.drawImage(im, 0, 0, vp.width, vp.height); c.restore(); res() })) } } };
+    ok({ numPages: 1, getPage: () => Promise.resolve(page) }) }; im.onerror = () => no(new Error('img')); im.src = src });
+}
+// big phone photos are made smaller before they are sent (quicker for every student); the original is sent if that fails
+async function shrinkImage(f) {
+  if (!/^image\/(jpeg|png|webp)$/.test(f.type || '') || f.size < 2.5 * 1048576 || !window.createImageBitmap) return f;
+  try { const b = await createImageBitmap(f), r = Math.min(1, 2800 / Math.max(b.width, b.height)); if (r >= 1 && f.size < 8 * 1048576) return f;
+    const c = document.createElement('canvas'); c.width = Math.round(b.width * r); c.height = Math.round(b.height * r); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height);
+    const bl = await new Promise(res => c.toBlob(res, 'image/jpeg', .88)); if (!bl || bl.size >= f.size) return f;
+    return new File([bl], f.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' });
+  } catch (e) { return f }
+}
+/* ======================= writing on what the teacher shows (PDF, video) with the board's own tools ======================= */
 const showFileKey = src => { let h = 5381; for (const ch of String(src || '')) h = (h * 33 + ch.charCodeAt(0)) >>> 0; return 'f' + h.toString(36) };
 // cv: the ink canvas; host: the element it covers; xf(): {L, T, dw} = where the content (page / video picture) sits in host, dw its width.
 // Tools come from the board toolbar: pen, qalam, highlighter, eraser, smart pen (shapes), handwriting pen (as a pen), text,
@@ -379,8 +398,8 @@ function pdfView(box, s, isT) {
   ['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => V.addEventListener(ev, e => e.preventDefault()));   // iPhone/iPad: never zoom the whole web page here
   V.addEventListener('dblclick', e => e.preventDefault());
   let rz = 0; const ro = new ResizeObserver(() => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { if (st.pg) apply() }) }); ro.observe(V);
-  loadPdfJs().then(lib => lib.getDocument({ url: s.src }).promise).then(doc => { st.doc = doc; st.n = doc.numPages; return draw() })
-    .catch(() => { ro.disconnect(); box.innerHTML = `<iframe src="${esc(s.src)}"></iframe>` });
+  (s.k === 'img' ? imgDoc(s.src) : loadPdfJs().then(lib => lib.getDocument({ url: s.src }).promise)).then(doc => { st.doc = doc; st.n = doc.numPages; box.classList.toggle('one', st.n === 1); return draw() })
+    .catch(() => { ro.disconnect(); box.innerHTML = s.k === 'img' ? `<img src="${esc(s.src)}" alt="" style="max-width:100%;max-height:100%;object-fit:contain">` : `<iframe src="${esc(s.src)}"></iframe>` });
   return { go: (p, n, s2) => {
     if (!isT && s2) st.rv = s2.v || null;
     const want = p || 1;
@@ -399,6 +418,15 @@ def apply(s, rep):
     s = rep(s, "    if (same) { if (ov._pdf) ov._pdf.go(s.page || 1, s.n); return sync(s) }",
             "    if (same) { if (ov._pdf) ov._pdf.go(s.page || 1, s.n, s); return sync(s) }")
     s = rep(s, "      if (isT) { ['play', 'pause', 'seeked'].forEach(ev => el.addEventListener(ev, send));", "      if (s.k === 'video') videoInk(ov.querySelector('.sb'), el, s, isT);\n      if (isT) { ['play', 'pause', 'seeked'].forEach(ev => el.addEventListener(ev, send));")
+    s = rep(s, "if (s.k === 'pdf' || isPpt(s)) body = '';", "if (s.k === 'pdf' || s.k === 'img' || isPpt(s)) body = '';")
+    s = rep(s, "ov._pdf = s.k === 'pdf' ? pdfView(", "ov._pdf = (s.k === 'pdf' || s.k === 'img') ? pdfView(")
+    s = rep(s, "s.k === 'pdf' ? '📄' :", "s.k === 'pdf' ? '📄' : s.k === 'img' ? '🖼️' :")
+    s = rep(s, "  if (t === 'application/pdf' || /\\.pdf$/.test(n)) return 'pdf';\n  return null;\n}", "  if (t === 'application/pdf' || /\\.pdf$/.test(n)) return 'pdf';\n  if (/^image\\//.test(t) || /\\.(jpe?g|png|gif|webp|bmp|heic|heif)$/.test(n)) return 'img';\n  return null;\n}")
+    s = rep(s, "if (/\\.pdf$/.test(p)) return { k: 'pdf', src: url };", "if (/\\.pdf$/.test(p)) return { k: 'pdf', src: url };\n  if (/\\.(jpe?g|png|gif|webp|bmp)$/.test(p)) return { k: 'img', src: url };")
+    s = rep(s, "inp.accept = 'audio/*,video/*,", "inp.accept = 'image/*,audio/*,video/*,")
+    s = rep(s, "<small>صوت، فيديو، باوربوينت أو PDF ·", "<small>صورة، صوت، فيديو، باوربوينت أو PDF ·")
+    # iPhone/iPad: keep the file picker in the page until a file comes (else Safari drops it), and shrink big photos
+    s = rep(s, "      inp.onchange = async () => {\n        const f = inp.files[0]; if (!f) return; err.textContent = '';", "      inp.className = 'appick'; inp.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none'; document.querySelectorAll('input.appick').forEach(x => x.remove()); document.body.appendChild(inp);\n      inp.onchange = async () => {\n        let f = inp.files[0]; inp.remove(); if (!f) return; err.textContent = '';\n        if (fileKind(f) === 'img') f = await shrinkImage(f);")
     s = rep(s, "onClick: () => imgEdit(!IE.on) },", "onClick: () => (window.__showHand && window.__showHand()) || imgEdit(!IE.on) },")
     s = rep(s, "onClick: () => clearMyBoard(base()) }", "onClick: async () => { const k = window.__showInk; if (k && k.alive() && k.map.size) return k.clear(); clearMyBoard(base()) } }")
     s = rep(s, '.selbox{', CSS.strip() + '\n.selbox{')
