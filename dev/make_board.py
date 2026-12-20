@@ -586,6 +586,8 @@ import feat_turbo3         # turbo ball: no penalties / man of the match, synthe
 s = feat_turbo3.apply(s, _r1)
 import feat_turbo4         # turbo ball: drone shot of the scorer, side-flip strike, donuts after the goal
 s = feat_turbo4.apply(s, _r1)
+import feat_turbo5         # turbo ball: new boxy car, air-dribble scoring move
+s = feat_turbo5.apply(s, _r1)
 import feat_library         # lesson library («مكتبة الدروس»): public/lib/lessons.json
 s = feat_library.apply(s, _r1)
 import feat_aiprep          # AI lesson prep: book page / PDF pages / lesson title → pages + quiz in «دروسي»
