@@ -582,6 +582,8 @@ import feat_attcert
 s = feat_attcert.apply(s, _r1)
 import feat_rocket2         # turbo ball: arena, cars, effects, sounds
 s = feat_rocket2.apply(s, _r1)
+import feat_turbo3         # turbo ball: no penalties / man of the match, synthesized sounds instead of the crowd, car-soccer flips
+s = feat_turbo3.apply(s, _r1)
 import feat_library         # lesson library («مكتبة الدروس»): public/lib/lessons.json
 s = feat_library.apply(s, _r1)
 import feat_aiprep          # AI lesson prep: book page / PDF pages / lesson title → pages + quiz in «دروسي»
