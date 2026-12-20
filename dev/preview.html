@@ -6404,7 +6404,7 @@ function footNames() {                                                         /
     const g = footGoals(sq); if (g.wait) return; if (!FB.s) footGoalPop(sq, g, (sq.team || {})[S.sid]); footStuSync(sq) });
 }
 function footGoals(sq) {
-  const team = sq.team || {}, a = RACE.a || {}, end = sq.st === 'end', N = 10;
+  const team = sq.team || {}, a = RACE.a || {}, end = sq.st === 'end', N = sq.rl ? 7 : 10;
   let role = ''; try { role = ROLE } catch (e) {}
   const key = sid => (role === 't' ? ((T.st.get(sid) || {}).info || {}).name : sid === S.sid ? S.name : FB.rn.get(sid)) || '';
   const arr = v => Array.isArray(v) ? v.filter(Boolean) : v && typeof v === 'object' ? Object.keys(v).sort((x, y) => x - y).map(k => v[k]).filter(Boolean) : [];
@@ -6437,7 +6437,7 @@ function footGoals(sq) {
     const sz = { r: 0, b: 0 }; for (const t of Object.values(team)) if (t in sz) sz[t]++;
     const TOT = (sz.r + sz.b) * (sq.n || 0), minute = TOT ? (L.r.length + L.b.length) / TOT * 90 : 0;
     const rnd01 = s => { let h = 2166136261; for (const ch of s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) } return ((h >>> 0) % 10007) / 10007 };
-    for (const w of ['r', 'b']) if (!F.vd[w] && sz[w] && TOT && minute >= 10 + rnd01(String(sq.id || '') + ':var:' + w) * 75) { F.vd[w] = 1; F.g.push([w, pick(w, null), 1]) }
+    for (const w of ['r', 'b']) if (!sq.rl && !F.vd[w] && sz[w] && TOT && minute >= 10 + rnd01(String(sq.id || '') + ':var:' + w) * 75) { F.vd[w] = 1; F.g.push([w, pick(w, null), 1]) }
     if (JSON.stringify(F) !== before) { sq.fg = F; if (RACE.sq !== sq) RACE.sq.fg = F; DB.set(`sessions/${T.code}/sq/fg`, F).catch(() => {}) }
   }
   const out = { r: 0, b: 0, who: { r: [], b: [] }, tie: { r: [], b: [] } };
@@ -6501,13 +6501,13 @@ function drawFootT(el) {
   else if (!el.querySelector('.tg-win')) {
     const t0 = Date.now(), show = () => {
       if (FB.g && !FB.g.done() && Date.now() - t0 < 14000) return setTimeout(show, 600);
-      if (FB.g && FB.mm !== sq.id) { const b = raceTotals(RACE.a).filter(x => x.pts > 0)[0]; FB.mm = sq.id; if (b && sq.team && sq.team[b.sid]) { FB.g.motm(names(b.sid), sq.team[b.sid]); return setTimeout(show, 7500) } }
+      if (FB.g && FB.mm !== sq.id && !sq.rl) { const b = raceTotals(RACE.a).filter(x => x.pts > 0)[0]; FB.mm = sq.id; if (b && sq.team && sq.team[b.sid]) { FB.g.motm(names(b.sid), sq.team[b.sid]); return setTimeout(show, 7500) } }
       if (RACE.sq !== sq || el.querySelector('.tg-win') || !el.querySelector('#fbS')) return;
       const tot = raceTotals(RACE.a), t5 = denseRank(tot.filter(x => x.pts > 0).map(x => ({ ...x, t: x.pts }))).filter(x => x.pl <= 5), w = sq.win || footWin(sq), g = footGoals(sq, tugState(sq, RACE.a));
       const ov = document.createElement('div'); ov.className = 'tg-win';
       ov.innerHTML = `<div class="cup">${w === 'd' ? '🤝' : '🏆'}</div><h1 class="${w}">${w === 'd' ? 'تعادل! الفريقان أبطال' : `فاز ${TEAMS[w].n}! ${TEAMS[w].e}`}</h1>
         <div class="sc" style="color:#141a33;direction:ltr;font-weight:900">⚽ ${TEAMS.r.e} ${g.r} - ${g.b} ${TEAMS.b.e}</div>
-        ${(() => { const b = raceTotals(RACE.a).filter(x => x.pts > 0)[0]; return b ? `<div class="motm"><span class="cup">🏅</span><div><b>MAN OF THE MATCH</b><strong style="color:${(TEAMS[team[b.sid]] || {}).c || '#1b1f45'}">${esc(names(b.sid))}</strong><small>أفضل لاعب في المباراة · ${b.pts.toLocaleString()} نقطة</small><button type="button" class="motm-shot" data-motm-shot="1" data-n="${esc(names(b.sid))}" data-t="${team[b.sid] || ''}" data-tn="${esc((TEAMS[team[b.sid]] || {}).n || '')}" data-tc="${(TEAMS[team[b.sid]] || {}).c || ''}" data-sc="${TEAMS.r.n} ${g.r} - ${g.b} ${TEAMS.b.n}" data-pts="${b.pts}">📸 انسخ صورة رجل المباراة</button></div></div>` : '' })()}
+        ${sq.rl ? '' : (() => { const b = raceTotals(RACE.a).filter(x => x.pts > 0)[0]; return b ? `<div class="motm"><span class="cup">🏅</span><div><b>MAN OF THE MATCH</b><strong style="color:${(TEAMS[team[b.sid]] || {}).c || '#1b1f45'}">${esc(names(b.sid))}</strong><small>أفضل لاعب في المباراة · ${b.pts.toLocaleString()} نقطة</small><button type="button" class="motm-shot" data-motm-shot="1" data-n="${esc(names(b.sid))}" data-t="${team[b.sid] || ''}" data-tn="${esc((TEAMS[team[b.sid]] || {}).n || '')}" data-tc="${(TEAMS[team[b.sid]] || {}).c || ''}" data-sc="${TEAMS.r.n} ${g.r} - ${g.b} ${TEAMS.b.n}" data-pts="${b.pts}">📸 انسخ صورة رجل المباراة</button></div></div>` : '' })()}
         ${t5.length ? `<div class="t5">${t5.map(x => `<div><span>${medal(x.pl - 1)}</span><i class="dot" style="background:${(TEAMS[team[x.sid]] || {}).c || '#999'}"></i><b data-kid="${x.sid}">${esc(names(x.sid))}</b><span class="pts">${x.pts.toLocaleString()}</span></div>`).join('')}</div>` : ''}
         <div style="display:flex;gap:10px"><button class="rbtn" id="tgHard" style="background:#e0244f">📉 الأسئلة الأقل إجابة صحيحة</button><button class="rbtn" id="tgOk">إغلاق</button></div>`;
       el.querySelector('#fbS').appendChild(ov); ov.querySelector('#tgOk').onclick = closeRace;
@@ -6972,8 +6972,9 @@ function footEngine(host, sq, opt = {}) {
     const gx = oppGoalX(t), c = rlc(rlTeam(t)), w = new T3.Color(0xffffff), y = Math.max(B.y, .4) + 1.2;
     for (let i = 0; i < (opt.lite ? 34 : 80); i++) { const a = Math.random() * Math.PI * 2, e = Math.random() * 1.2, s = rnd(9, 26); rlPart(gx, y, B.z, Math.cos(a) * Math.cos(e) * s, Math.sin(e) * s + 3, Math.sin(a) * Math.cos(e) * s, i % 4 ? c : w, rnd(.9, 1.6), rnd(1.2, 2.6), 14) }
     const r = RL2.ring; r.m.visible = true; r.t = 0; r.m.position.set(gx, .2, B.z); r.m.rotation.set(-Math.PI / 2, 0, 0); r.m.material.color.copy(c);
-    RL2.shake = 1.3; RL2.flash = .9; rlBoom(); try { sndPlay('bb_cheer', .55) } catch (e) {}
+    RL2.shake = 1.3; RL2.flash = .9; rlBoom(); 
   }
+  const TBF = { D: 1.0, T: Math.PI * 2, ax: new T3.Vector3(), q: new T3.Quaternion(), e: new T3.Euler(), v: new T3.Vector3(), c: new T3.Vector3(0, .72, 0) };
   function rlSync2(dt) {
     const t = performance.now() / 1000;
     if (!RL2.on) {
@@ -6999,18 +7000,32 @@ function footEngine(host, sq, opt = {}) {
       const boost = sp > 5.2 || (ph === 'goal' && sp > 2) || (ph === 'shot' && G.attack && G.attack.p === p); if (boost) nb++;
       if (boost && !u.boost && t - RL2.wh > .7) { RL2.wh = t; rlWhoosh(.12) } u.boost = boost;
       u.flame.visible = u.fl2.visible = boost; if (boost) { u.flame.scale.set(1, .7 + Math.random() * .9, 1); u.fl2.scale.set(1.7, .9 + Math.random() * .7, 1.7) }
-      if (m.R.hip.rotation.x < -.9 && t - u.kick > .9) u.kick = t;
+      // a kick = a jump, then a dodge flip toward the ball (front, diagonal or side): one turn round the car's middle, back on the wheels
+      if (m.R.hip.rotation.x < -.9 && t - u.kick > 1.1) { u.kick = t; const r = Math.random(); u.ft = sp < 1 || r < .5 ? 'f' : r < .8 ? 'd' : 's'; u.fs = Math.random() < .5 ? -1 : 1; if (t - (RL2.fw || 0) > .25) { RL2.fw = t; rlWhoosh(.07) } }
       const ln = m.root.rotation.x, cel = Math.abs(m.AL.s.rotation.z) > .5 || Math.abs(m.AR.s.rotation.z) > .5;
-      let y = 0, fl = 0, roll = 0;
-      const kk = (t - u.kick) / .75; if (kk >= 0 && kk < 1) { y = Math.sin(kk * Math.PI) * 1.4; fl = -kk * Math.PI * 2 * (sp > 3 ? 1 : .25) }
-      // aerial: jump up to meet a high ball that comes close
+      let y = 0, pit = 0, roll = 0, ang = 0, dx = 0, dz = 0, sq2 = 0; TBF.ax.set(0, 0, -1);
+      const kk = (t - u.kick) / TBF.D, fly = kk >= 0 && kk < 1;
+      if (fly) {
+        y = 4 * 1.6 * kk * (1 - kk);                                                     // one jump arc
+        if (kk < .2) pit = kk / .2 * .16;                                                // first jump: the nose lifts a little
+        else { const a = Math.min(1, (kk - .2) / .58), e = a < .5 ? 4 * a * a * a : 1 - Math.pow(-2 * a + 2, 3) / 2; ang = e * TBF.T; pit = .16 * (1 - a);
+          if (u.ft === 's') TBF.ax.set(u.fs, 0, 0); else if (u.ft === 'd') TBF.ax.set(u.fs * .72, 0, -.7).normalize();
+          const push = Math.sin(Math.min(1, (kk - .2) / .75) * Math.PI) * 1.4; dx = push * -TBF.ax.z; dz = push * TBF.ax.x }
+      } else if (kk >= 1 && kk < 1.3) sq2 = Math.sin((kk - 1) / .3 * Math.PI) * .09;      // landing: the suspension squashes
+      // aerial: jump with the nose up to meet a high ball, boost, maybe an air roll, then wheels down before landing
       const bh = Math.max(B.y, .22) + 1.03, nx = cx + fx * 2.1, nz = cz + fz * 2.1, near = Math.hypot(B.x - nx, B.z - nz);
-      const wantAir = B.fl && bh > 3 && near < 6 && !(kk >= 0 && kk < 1) ? Math.min(bh - 1.6, 7) : 0;
-      u.air += (wantAir - u.air) * Math.min(1, dt * (wantAir > u.air ? 5 : 3)); if (u.air > .3) { y = Math.max(y, u.air); fl = Math.max(fl, Math.min(.7, u.air * .15)); u.flame.visible = u.fl2.visible = true }
-      if (!(kk >= 0 && kk < 1) && cel && u.air < .3) { const c = (t * 1.6 + p.i * .37) % 1; y = Math.max(0, Math.sin(c * Math.PI)) * 1.7; u.body.rotation.y = c * Math.PI * 2 } else u.body.rotation.y = 0;
+      const wantAir = B.fl && bh > 3 && near < 6 && !fly ? Math.min(bh - 1.6, 7) : 0;
+      u.air += (wantAir - u.air) * Math.min(1, dt * (wantAir > u.air ? 5 : 3)); u.ar = u.ar || 0;
+      if (u.air > .3) { y = Math.max(y, u.air); pit = Math.max(pit, Math.min(.85, .2 + u.air * .12) * Math.min(1, wantAir ? 1 : u.air / 2)); u.flame.visible = u.fl2.visible = !!wantAir || u.air > 1.2 }
+      if (wantAir && u.air > 1.6 && p.i % 2) u.ar += dt * 2.6; else { const k = Math.round(u.ar / TBF.T) * TBF.T; u.ar += (k - u.ar) * Math.min(1, dt * 5); if (Math.abs(k - u.ar) < .01) u.ar = 0 }
+      // goal party: jumps with backflips and barrel rolls
+      if (!fly && cel && u.air < .3) { const cc = t * .8 + p.i * .37, c = cc % 1, n = Math.floor(cc) + p.i, e = Math.max(0, Math.min(1, (c - .12) / .7)), ee = e < .5 ? 2 * e * e : 1 - Math.pow(-2 * e + 2, 2) / 2;
+        y = 4 * 1.9 * c * (1 - c); ang = ee * TBF.T; if (n % 3 === 0) TBF.ax.set(0, 0, 1); else TBF.ax.set(n % 3 === 1 ? 1 : -1, 0, 0); if (c > .92) sq2 = Math.sin((c - .92) / .08 * Math.PI) * .07 }
       if (ln > .6) roll = Math.min(2.6, (ln - .6) * 3.2);
       else roll = Math.max(-.12, Math.min(.12, ((u.lx - p.x) * fz - (u.lz - p.z) * fx) * 2));
-      u.body.position.y = y; u.body.rotation.z = fl; u.body.rotation.x = roll;
+      TBF.e.set(roll + u.ar, 0, pit, 'ZYX'); u.body.quaternion.setFromEuler(TBF.e); if (ang) { TBF.q.setFromAxisAngle(TBF.ax, ang); u.body.quaternion.multiply(TBF.q) }
+      TBF.v.copy(TBF.c).applyQuaternion(u.body.quaternion);                             // spin round the car's middle, not its wheels
+      u.body.position.set(TBF.c.x - TBF.v.x + dx, TBF.c.y - TBF.v.y + y - sq2 * .5, TBF.c.z - TBF.v.z + dz); u.body.scale.set(1 + sq2 * .4, 1 - sq2, 1 + sq2 * .4);
       u.lx = p.x; u.lz = p.z;
       // boost trail
       if (u.flame.visible && Math.random() < (opt.lite ? .35 : .8)) { const c = rlc(rlTeam(p.t)); rlPart(cx - fx * 2.9 + rnd(-.2, .2), y * 1.35 + .9, cz - fz * 2.9 + rnd(-.2, .2), -fx * 2 + rnd(-.6, .6), rnd(0, .8), -fz * 2 + rnd(-.6, .6), Math.random() < .5 ? c : new T3.Color(0xffc060), rnd(.35, .6), rnd(.9, 1.5), 0) }
@@ -7140,7 +7155,7 @@ function footEngine(host, sq, opt = {}) {
   }
   // sounds: a low crowd bed, kicks
   let crowd = null;
-  (() => { const bed = sndBed(sq.rl ? 'bb_arena' : 'stadium', 0); if (!bed) return; bed.set(.45, 2); crowd = { bed, tm: 0 }; (sq.rl ? ['bb_three', 'bb_cheer'] : ['goal', 'kick']).forEach(sndLoad) })();
+  (() => { const bed = sq.rl ? tbBed() : sndBed('stadium', 0); if (!bed) return; bed.set(.45, 2); crowd = { bed, tm: 0 }; (sq.rl ? [] : ['goal', 'kick']).forEach(sndLoad) })();
   const roar = (v, d) => { if (!crowd) return; crowd.bed.set(Math.min(1, .45 + v * 4), .3); clearTimeout(crowd.tm); crowd.tm = setTimeout(() => crowd && crowd.bed.set(.45, 2), d * 600) };
   function sfxKick() { if (sq.rl) return rlBonk(); try { if (!sndPlay('kick', .55, { rate: .9 + Math.random() * .2 })) { SFX.tone(95, 0, .09, .22, 'sine'); SFX.tone(180, 0, .04, .06, 'square') } } catch (e) {} }
   let T0 = performance.now(), simT = 0; const now = () => simT;
@@ -7179,7 +7194,7 @@ function footEngine(host, sq, opt = {}) {
     G.shown[t]++; G.lastGoal = t; scoreBug(true); G.phase = 'goal'; G.ts = 1; G.until = now() + 4.2; B.owner = null; B.fl = null; B.y = .6; B.x = oppGoalX(t) + (t === 'r' ? 1.4 : -1.4); B.z = tz;
     const net = nets.find(n => n.s === (t === 'r' ? 1 : -1)); if (net) { net.back.position.x = net.s * 2.5; setTimeout(() => net.back.position.x = net.s * 2, 500) }
     banner(t, sq.rl ? 'هـــدف! 💥' : 'هـــدف! ⚽', `${G.scorer[t] || TEAMS[t].n} · ${TEAMS[t].n} ${TEAMS[t].e}`); footCom(`هدف! ${TEAMS[t].n} يسجّل — النتيجة ${G.shown.r} - ${G.shown.b}`);
-    rlWh(.6); G.refSig = now(); try { if (!sndPlay(sq.rl ? 'bb_three' : 'goal', .95, { fin: .1 })) { FX.cheer(3.2, .42); SFX.applause() } } catch (e) {} roar(.16, 4.5); G.cel = { t, until: now() + 4.2 };
+    rlWh(.6); G.refSig = now(); try { if (sq.rl) tbGoal(); else if (!sndPlay('goal', .95, { fin: .1 })) { FX.cheer(3.2, .42); SFX.applause() } } catch (e) {} roar(.16, 4.5); G.cel = { t, until: now() + 4.2 };
   }
   // per-frame movement
   let step = function (dt) {
@@ -7284,7 +7299,7 @@ function footEngine(host, sq, opt = {}) {
     setGoals(gl) { setTimeout(() => scoreBug(false), 0);
       // count a backlog straight away (all but the newest goal), so the score matches every other screen
       ['r', 'b'].forEach(t => { const tie = (gl.tie || {})[t] || [], busy = (G.var && G.var.t === t) || (G.pen && G.pen.t === t); let n = 0; while (!busy && gl[t] - G.shown[t] > 1 && !tie.includes(G.shown[t]) && G.phase !== 'end') { G.shown[t]++; n++ } if (n) { if (G.want[t] < G.shown[t]) G.want[t] = G.shown[t]; footCom(`⚽ هدف لـ${TEAMS[t].n} — النتيجة ${G.shown.r} - ${G.shown.b}`); setTimeout(() => scoreBug(true), 0) } });
- ['r', 'b'].forEach(t => { const tie = (gl.tie || {})[t] || []; if (gl[t] > G.want[t] && tie.includes(gl[t] - 1)) { G.varQ = G.varQ || { r: 0, b: 0 }; G.varQ[t] = 1 } }); ['r', 'b'].forEach(t => { if (gl[t] > G.want[t]) { G.want[t] = gl[t]; G.scorer[t] = (gl.nm && gl.nm[t]) || G.last[t]; if (ME && ME.t === t && (gl.me ? gl.me[t] : now() - meT < 6) && G.phase === 'play') { if (B.owner !== ME) { B.fl = null; giveTo(ME) } G.next = now() + .5 } else if (G.phase === 'play' && (!B.owner || B.owner.t !== t)) { const p = P.filter(q => q.t === t && q.role === 'fw').sort((a, b) => Math.abs(oppGoalX(t) - a.x) - Math.abs(oppGoalX(t) - b.x))[0]; if (p) { B.fl = null; giveTo(p); G.next = now() + .8 } } } }) },
+ ['r', 'b'].forEach(t => { const tie = (gl.tie || {})[t] || []; if (!sq.rl && gl[t] > G.want[t] && tie.includes(gl[t] - 1)) { G.varQ = G.varQ || { r: 0, b: 0 }; G.varQ[t] = 1 } }); ['r', 'b'].forEach(t => { if (gl[t] > G.want[t]) { G.want[t] = gl[t]; G.scorer[t] = (gl.nm && gl.nm[t]) || G.last[t]; if (ME && ME.t === t && (gl.me ? gl.me[t] : now() - meT < 6) && G.phase === 'play') { if (B.owner !== ME) { B.fl = null; giveTo(ME) } G.next = now() + .5 } else if (G.phase === 'play' && (!B.owner || B.owner.t !== t)) { const p = P.filter(q => q.t === t && q.role === 'fw').sort((a, b) => Math.abs(oppGoalX(t) - a.x) - Math.abs(oppGoalX(t) - b.x))[0]; if (p) { B.fl = null; giveTo(p); G.next = now() + .8 } } } }) },
     clock(m) { G.minute = m; const c = host.querySelector('#fbCk'); if (c) c.textContent = m + "'" },
     motm(name, t) {                                                            // the award ceremony in the stadium
       if (G.motm) return; G.motm = true;
@@ -7329,7 +7344,7 @@ function footEngine(host, sq, opt = {}) {
     },
     done: () => G.phase === 'end',
     final(w, gl) { if (G.phase === 'end') return; if ((G.want.r > G.shown.r || G.want.b > G.shown.b) && !G.hold) { G.hold = performance.now(); } if (G.hold && performance.now() - G.hold < (G.var || G.pen ? 24000 : 8000) && (G.want.r > G.shown.r || G.want.b > G.shown.b)) return; G.shown = { ...gl }; scoreBug(true); G.phase = 'end'; G.end = w; G.ts = 1; B.owner = null; B.fl = null; rlWh(.6); setTimeout(() => rlWh(.6), 700); setTimeout(() => rlWh(1), 1400);
-      banner(w === 'd' ? 'x' : w, 'نهاية المباراة', w === 'd' ? 'تعادل!' : `فاز ${TEAMS[w].n} ${gl.r} - ${gl.b}`); roar(.15, 5); const c = host.querySelector('#fbCk'); if (c) c.textContent = '90\'' },
+      banner(w === 'd' ? 'x' : w, 'نهاية المباراة', w === 'd' ? 'تعادل!' : `فاز ${TEAMS[w].n} ${gl.r} - ${gl.b}`); roar(.15, 5); if (sq.rl) try { tbEnd() } catch (e) {} const c = host.querySelector('#fbCk'); if (c) c.textContent = '90\'' },
     stop() { alive = false; cancelAnimationFrame(raf); ro.disconnect(); try { RL2.hum && RL2.hum.stop(); RL2.hum = null } catch (e) {} try { crowd && crowd.bed.stop(); crowd && clearTimeout(crowd.tm); crowd = null } catch (e) {} scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { m.map && m.map.dispose(); m.dispose() }) }); R.dispose(); R.domElement.remove() },
   };
 }
@@ -7362,11 +7377,11 @@ function footGoalPop(sq, g, tm) {
 }
 function footHello(sq) {
   const tm = (sq.team || {})[S.sid];
-  return `<div class="tghi"><h1>${sq.rl ? '🚀 كورة التيربو!' : '⚽ مباراة كرة قدم!'}</h1>${tm ? `<div class="tm ${tm}">أنت تلعب مع ${TEAMS[tm].n} ${TEAMS[tm].e}</div><p>كل إجابة صحيحة = هجمة لفريقك ⚽ وكل ١٠ إجابات متتالية من كل فريق: الأعلى في الإجابات الصح يسجّل هدف، ولو متساويين: أول مرة للأسرع وبعدها بالتناوب ⚽<br>وكل فريق له ضربة جزاء ⚽ واحدة في وقت مفاجئ!</p>` : '<div class="tm x">⏳ المعلم يوزّعك على فريق…</div>'}</div>`;
+  return `<div class="tghi"><h1>${sq.rl ? '🚀 كورة التيربو!' : '⚽ مباراة كرة قدم!'}</h1>${tm ? `<div class="tm ${tm}">أنت تلعب مع ${TEAMS[tm].n} ${TEAMS[tm].e}</div><p>كل إجابة صحيحة = هجمة لفريقك ${sq.rl ? '🚀' : '⚽'} وكل ${sq.rl ? '٧' : '١٠'} إجابات متتالية من كل فريق: الأعلى في الإجابات الصح يسجّل هدف، ولو متساويين: أول مرة للأسرع وبعدها بالتناوب ${sq.rl ? '🚀' : '⚽<br>وكل فريق له ضربة جزاء ⚽ واحدة في وقت مفاجئ!'}</p>` : '<div class="tm x">⏳ المعلم يوزّعك على فريق…</div>'}</div>`;
 }
 function footResult(sq) {
   const tm = (sq.team || {})[S.sid], w = sq.win; if (!w) return ''; const g = footGoals(sq, tugState(sq, RACE.a));
-  const mm = raceTotals(RACE.a).filter(x => x.pts > 0)[0], mine = mm && mm.sid === S.sid ? '<div class="motm" style="margin:8px auto"><span class="cup">🏅</span><div><b>MAN OF THE MATCH</b><strong>أنت أفضل لاعب في المباراة!</strong><button type="button" class="motm-shot" data-motm-shot="1" data-n="' + esc(S.name || '') + '" data-t="' + tm + '" data-tn="' + esc((TEAMS[tm] || {}).n || '') + '" data-tc="' + ((TEAMS[tm] || {}).c || '') + '" data-sc="' + TEAMS.r.n + ' ' + g.r + ' - ' + g.b + ' ' + TEAMS.b.n + '" data-pts="' + mm.pts + '">📸 احفظ صورتك وأنت ترفع الكأس</button></div></div>' : '';
+  const mm = raceTotals(RACE.a).filter(x => x.pts > 0)[0], mine = !sq.rl && mm && mm.sid === S.sid ? '<div class="motm" style="margin:8px auto"><span class="cup">🏅</span><div><b>MAN OF THE MATCH</b><strong>أنت أفضل لاعب في المباراة!</strong><button type="button" class="motm-shot" data-motm-shot="1" data-n="' + esc(S.name || '') + '" data-t="' + tm + '" data-tn="' + esc((TEAMS[tm] || {}).n || '') + '" data-tc="' + ((TEAMS[tm] || {}).c || '') + '" data-sc="' + TEAMS.r.n + ' ' + g.r + ' - ' + g.b + ' ' + TEAMS.b.n + '" data-pts="' + mm.pts + '">📸 احفظ صورتك وأنت ترفع الكأس</button></div></div>' : '';
   if (mine) setTimeout(() => { try { confetti(); FX.fanfare() } catch (e) {} }, 600);
   if (w === 'd') return `<p class="tgres">🤝 تعادل ${g.r} - ${g.b}! الفريقان أبطال</p>` + mine;
   if (tm === w) { setTimeout(() => { confetti(); FX.fanfare(); FX.cheer(2, .32) }, 200); return `<p class="tgres">🏆 فاز فريقك ${g.r} - ${g.b}! ${TEAMS[w].e}</p>` + mine }
@@ -10548,6 +10563,80 @@ function ftEngine(host, sq, opt = {}) {
   return api;
 }
 
+/* ======================= turbo ball: original synthesized sounds (no human crowd) ======================= */
+const TBS = { last: 0, live: 0, nz: null };
+function tbOn() { try { return !!(RACE.sq && RACE.sq.rl && RACE.sq.vis === 'foot') } catch (e) { return false } }
+function tbNoiseBuf(a) { if (TBS.nz && TBS.nz.sampleRate === a.sampleRate) return TBS.nz; const n = a.sampleRate, b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; return (TBS.nz = b) }
+function tbTone(a, out, f, t, dur, vol, type = 'square', f2 = 0, cut = 0) {
+  const o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  let n = o; if (cut) { const fl = a.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = cut; o.connect(fl); n = fl } n.connect(g).connect(out); o.start(t); o.stop(t + dur + .03);
+}
+function tbHit(a, out, t, dur, vol, type, f, q = 1) {
+  const s = a.createBufferSource(), fl = a.createBiquadFilter(), g = a.createGain(); s.buffer = tbNoiseBuf(a); fl.type = type; fl.frequency.value = f; fl.Q.value = q;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur); s.connect(fl).connect(g).connect(out); s.start(t, Math.random() * .5, dur + .02);
+}
+function tbSparkle(d = 1.4, v = 1) {                                            // firework crackles and pops
+  const a = audio(); if (!a) return; const out = sndOut(a), t0 = a.currentTime;
+  for (let k = 0; k < 3; k++) { const t = t0 + k * d / 3 + Math.random() * .1; tbTone(a, out, 160, t, .25, .16 * v, 'sine', 50); tbHit(a, out, t, .18, .12 * v, 'lowpass', 900) }
+  for (let t = .05; t < d; t += .03 + Math.random() * .07) tbHit(a, out, t0 + t, .035, (.05 + Math.random() * .07) * v, 'highpass', 4000 + Math.random() * 3000, 2);
+}
+function tbCheer(d = 1.3, v = .3) {                                              // a right answer: rising chime arpeggio with a shimmer
+  const a = audio(); if (!a) return; const now = performance.now(); if (now - TBS.last < 350) return; TBS.last = now;
+  const out = sndOut(a), t = a.currentTime, k = Math.min(1.4, .6 + v * 2), big = d > 1.5;
+  const notes = big ? [659, 784, 988, 1319, 1568] : [784, 988, 1319];
+  notes.forEach((f, i) => { tbTone(a, out, f, t + i * .06, .35, .07 * k, 'triangle'); tbTone(a, out, f * 2, t + i * .06, .18, .02 * k, 'sine') });
+  for (let i = 0; i < (big ? 10 : 5); i++) tbTone(a, out, 2400 + Math.random() * 2600, t + .05 + Math.random() * (big ? .7 : .4), .12, .02 * k, 'sine');
+}
+function tbAww() {                                                               // a goal against: a falling synth «womp»
+  const a = audio(); if (!a) return; const out = sndOut(a), t = a.currentTime;
+  tbTone(a, out, 330, t, .32, .08, 'sawtooth', 220, 1400); tbTone(a, out, 247, t + .3, .55, .08, 'sawtooth', 110, 900);
+}
+function tbGoal() {                                                              // goal: siren sweep, synth fanfare, fireworks
+  const a = audio(); if (!a) return; const out = sndOut(a), t = a.currentTime;
+  tbTone(a, out, 220, t, .7, .09, 'sawtooth', 1320, 2600); tbTone(a, out, 330, t + .05, .65, .05, 'square', 1760, 2200);
+  [[523, .62], [659, .74], [784, .86], [1047, .98], [784, 1.16], [1047, 1.28]].forEach(([f, d]) => { tbTone(a, out, f, t + d, .16, .07, 'square', 0, 3200); tbTone(a, out, f / 2, t + d, .16, .05, 'sawtooth', 0, 1800) });
+  [523, 659, 784, 1047].forEach(f => tbTone(a, out, f, t + 1.42, 1.3, .045, 'sawtooth', 0, 2400));
+  setTimeout(() => tbSparkle(2.2, 1.1), 700);
+}
+function tbEnd() {                                                               // final horn: a short synth fanfare
+  const a = audio(); if (!a) return; const out = sndOut(a), t = a.currentTime + .2;
+  [[392, 0, .18], [523, .18, .18], [659, .36, .18], [784, .54, .5], [659, 1.04, .16], [784, 1.2, 1.1]].forEach(([f, d, l]) => { tbTone(a, out, f, t + d, l, .07, 'square', 0, 3000); tbTone(a, out, f / 2, t + d, l, .05, 'sawtooth', 0, 1600) });
+  setTimeout(() => tbSparkle(1.8, .9), 1300);
+}
+function tbBed() {                                                               // the arena bed: an electronic beat; set() = intensity
+  const a = audio(); if (!a) return null; const out = a.createGain(), fl = a.createBiquadFilter(); out.gain.value = 0; fl.type = 'lowpass'; fl.frequency.value = 900; fl.connect(out).connect(sndOut(a));
+  const BPM = 124, st = 60 / BPM / 4, prog = [55, 43.65, 65.41, 49]; let step = 0, next = a.currentTime + .1, lv = .45, alive = true;
+  const pad = [0, 1, 2].map(i => { const o = a.createOscillator(), g = a.createGain(); o.type = 'sawtooth'; o.detune.value = (i - 1) * 9; g.gain.value = .018; o.connect(g).connect(fl); o.start(); return o });
+  const tick = () => {
+    if (!alive) return; const now = a.currentTime; if (next < now - .5) next = now + .05;
+    while (next < now + .2) {
+      const s16 = step % 16, bar = Math.floor(step / 16) % 4, root = prog[bar], t = next;
+      if (s16 === 0) pad.forEach((o, i) => o.frequency.setTargetAtTime(root * [4, 6, 8][i], t, .08));
+      if (!window.KMUTE) {
+        if (s16 % 4 === 0) tbTone(a, fl, 150, t, .22, .5, 'sine', 42);                                   // kick
+        if (s16 % 4 === 2) tbHit(a, fl, t, .045, .1 + lv * .08, 'highpass', 7000);                        // hat
+        if (s16 % 2 === 0) tbTone(a, fl, root * (s16 % 8 === 6 ? 3 : 2), t, st * 1.7, .1, 'sawtooth', 0, 500 + lv * 900);  // bass
+        if (lv > .7 && (s16 === 4 || s16 === 12)) tbHit(a, fl, t, .12, .12, 'bandpass', 1500, .8);       // clap-like snare when it is loud
+        if (lv > .8 && s16 % 2 === 1) tbHit(a, fl, t, .03, .05, 'highpass', 9000);
+      }
+      next += st; step++;
+    }
+  };
+  const iv = setInterval(tick, 50); tick();
+  return {
+    set(v, r = .5) { lv = Math.max(0, Math.min(1, v)); const t = a.currentTime; out.gain.cancelScheduledValues(t); out.gain.setTargetAtTime(.05 + lv * .17, t, r / 3); fl.frequency.setTargetAtTime(700 + lv * 3800, t, r / 3) },
+    stop() { alive = false; clearInterval(iv); const t = a.currentTime; out.gain.cancelScheduledValues(t); out.gain.setTargetAtTime(0, t, .15); setTimeout(() => { pad.forEach(o => { try { o.stop() } catch (e) {} }); try { out.disconnect() } catch (e) {} }, 800) }
+  };
+}
+// while turbo ball is on, the shared crowd cheers / «aww» / applause become the synthesized sounds above
+(() => {
+  const c0 = FX.cheer, w0 = FX.aww, a0 = SFX.applause;
+  FX.cheer = function (d, v) { if (tbOn()) return tbCheer(d, v); return c0.apply(this, arguments) };
+  FX.aww = function () { if (tbOn()) return tbAww(); return w0.apply(this, arguments) };
+  SFX.applause = function () { if (tbOn()) return tbSparkle(1.2, .8); return a0.apply(this, arguments) };
+})();
+
 /* ======================= jump adventure (مغامرة القفز) ======================= */
 const OB = { id: null, g: null, s: null, sid: null, seen: null, sseen: null, sh: null, party: null, sparty: null, lead: null, ws: 0 };
 const obOk = (sq, sid) => { const m = (RACE.a || {})[sid] || {}; let k = 0; for (let j = 0; j < (sq.n || 0); j++) if (m[j] && m[j].ok) k++; return k };
@@ -12956,7 +13045,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '48e8a81ae3';
+const BUILD = '81806241f8';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
