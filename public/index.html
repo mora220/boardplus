@@ -6988,7 +6988,7 @@ function footEngine(host, sq, opt = {}) {
     const r = RL2.ring; r.m.visible = true; r.t = 0; r.m.position.set(gx, .2, B.z); r.m.rotation.set(-Math.PI / 2, 0, 0); r.m.material.color.copy(c);
     RL2.shake = 1.3; RL2.flash = .9; rlBoom(); 
   }
-  const TBF = { D: 1.0, T: Math.PI * 2, ax: new T3.Vector3(), q: new T3.Quaternion(), e: new T3.Euler(), v: new T3.Vector3(), c: new T3.Vector3(0, .72, 0) };
+  const TBF = { D: 1.0, T: Math.PI * 2, ax: new T3.Vector3(), q: new T3.Quaternion(), e: new T3.Euler(), v: new T3.Vector3(), c: new T3.Vector3(0, .72, 0), Y: new T3.Vector3(0, 1, 0), pv: new T3.Vector3(.98, 0, 0), w: new T3.Vector3(), smoke: new T3.Color(0x9aa1b2) };
   function rlSync2(dt) {
     const t = performance.now() / 1000;
     if (!RL2.on) {
@@ -7004,7 +7004,9 @@ function footEngine(host, sq, opt = {}) {
     ball.visible = false;
     if (RLS.big) { RLS.big.position.set(B.x, Math.max(B.y, .22) + 1.03, B.z); RLS.big.quaternion.copy(ball.quaternion) }
     RLS.pads.forEach((o, i) => { o.position.y = .9 + Math.sin(t * 2.4 + i) * .18; o.rotation.y = t });
-    const ph = G.phase; if (ph === 'goal' && RL2.ph !== 'goal') rlBlast(G.cel ? G.cel.t : G.lastGoal || 'r'); RL2.ph = ph;
+    const ph = G.phase; if (ph === 'goal' && RL2.ph !== 'goal') rlBlast(G.cel ? G.cel.t : G.lastGoal || 'r');
+    if (ph === 'shot' && RL2.ph !== 'shot' && G.attack && G.attack.p) { const sc = RL2.cars.find(c => c.p === G.attack.p); if (sc) { RL2.sc = sc; RL2.d0 = t; RL2.cut = true; sc.kick = t; sc.big = 1; sc.ft = 's'; sc.fs = Math.random() < .5 ? -1 : 1; rlWhoosh(.14) } }
+    if (ph === 'goal' && RL2.ph !== 'goal') RL2.gT = t; if (ph !== 'shot' && ph !== 'goal') RL2.sc = null; RL2.ph = ph;
     let spSum = 0, nb = 0;
     for (const u of RL2.cars) {
       const p = u.p, m = p.m; if (m.root.visible) m.root.visible = false;
@@ -7015,12 +7017,12 @@ function footEngine(host, sq, opt = {}) {
       if (boost && !u.boost && t - RL2.wh > .7) { RL2.wh = t; rlWhoosh(.12) } u.boost = boost;
       u.flame.visible = u.fl2.visible = boost; if (boost) { u.flame.scale.set(1, .7 + Math.random() * .9, 1); u.fl2.scale.set(1.7, .9 + Math.random() * .7, 1.7) }
       // a kick = a jump, then a dodge flip toward the ball (front, diagonal or side): one turn round the car's middle, back on the wheels
-      if (m.R.hip.rotation.x < -.9 && t - u.kick > 1.1) { u.kick = t; const r = Math.random(); u.ft = sp < 1 || r < .5 ? 'f' : r < .8 ? 'd' : 's'; u.fs = Math.random() < .5 ? -1 : 1; if (t - (RL2.fw || 0) > .25) { RL2.fw = t; rlWhoosh(.07) } }
+      if (m.R.hip.rotation.x < -.9 && t - u.kick > (u.big ? 2.4 : 1.1) && !(u === RL2.sc && ph === 'goal')) { u.kick = t; u.big = 0; const r = Math.random(); u.ft = sp < 1 || r < .5 ? 'f' : r < .8 ? 'd' : 's'; u.fs = Math.random() < .5 ? -1 : 1; if (t - (RL2.fw || 0) > .25) { RL2.fw = t; rlWhoosh(.07) } }
       const ln = m.root.rotation.x, cel = Math.abs(m.AL.s.rotation.z) > .5 || Math.abs(m.AR.s.rotation.z) > .5;
       let y = 0, pit = 0, roll = 0, ang = 0, dx = 0, dz = 0, sq2 = 0; TBF.ax.set(0, 0, -1);
-      const kk = (t - u.kick) / TBF.D, fly = kk >= 0 && kk < 1;
+      const kk = (t - u.kick) / (u.big ? 2 : TBF.D), fly = kk >= 0 && kk < 1;
       if (fly) {
-        y = 4 * 1.6 * kk * (1 - kk);                                                     // one jump arc
+        y = 4 * (u.big ? 3.6 : 1.6) * kk * (1 - kk);                                                     // one jump arc
         if (kk < .2) pit = kk / .2 * .16;                                                // first jump: the nose lifts a little
         else { const a = Math.min(1, (kk - .2) / .58), e = a < .5 ? 4 * a * a * a : 1 - Math.pow(-2 * a + 2, 3) / 2; ang = e * TBF.T; pit = .16 * (1 - a);
           if (u.ft === 's') TBF.ax.set(u.fs, 0, 0); else if (u.ft === 'd') TBF.ax.set(u.fs * .72, 0, -.7).normalize();
@@ -7033,17 +7035,25 @@ function footEngine(host, sq, opt = {}) {
       if (u.air > .3) { y = Math.max(y, u.air); pit = Math.max(pit, Math.min(.85, .2 + u.air * .12) * Math.min(1, wantAir ? 1 : u.air / 2)); u.flame.visible = u.fl2.visible = !!wantAir || u.air > 1.2 }
       if (wantAir && u.air > 1.6 && p.i % 2) u.ar += dt * 2.6; else { const k = Math.round(u.ar / TBF.T) * TBF.T; u.ar += (k - u.ar) * Math.min(1, dt * 5); if (Math.abs(k - u.ar) < .01) u.ar = 0 }
       // goal party: jumps with backflips and barrel rolls
-      if (!fly && cel && u.air < .3) { const cc = t * .8 + p.i * .37, c = cc % 1, n = Math.floor(cc) + p.i, e = Math.max(0, Math.min(1, (c - .12) / .7)), ee = e < .5 ? 2 * e * e : 1 - Math.pow(-2 * e + 2, 2) / 2;
+      if (!fly && cel && u.air < .3 && u !== RL2.sc) { const cc = t * .8 + p.i * .37, c = cc % 1, n = Math.floor(cc) + p.i, e = Math.max(0, Math.min(1, (c - .12) / .7)), ee = e < .5 ? 2 * e * e : 1 - Math.pow(-2 * e + 2, 2) / 2;
         y = 4 * 1.9 * c * (1 - c); ang = ee * TBF.T; if (n % 3 === 0) TBF.ax.set(0, 0, 1); else TBF.ax.set(n % 3 === 1 ? 1 : -1, 0, 0); if (c > .92) sq2 = Math.sin((c - .92) / .08 * Math.PI) * .07 }
       if (ln > .6) roll = Math.min(2.6, (ln - .6) * 3.2);
       else roll = Math.max(-.12, Math.min(.12, ((u.lx - p.x) * fz - (u.lz - p.z) * fx) * 2));
       TBF.e.set(roll + u.ar, 0, pit, 'ZYX'); u.body.quaternion.setFromEuler(TBF.e); if (ang) { TBF.q.setFromAxisAngle(TBF.ax, ang); u.body.quaternion.multiply(TBF.q) }
       TBF.v.copy(TBF.c).applyQuaternion(u.body.quaternion);                             // spin round the car's middle, not its wheels
       u.body.position.set(TBF.c.x - TBF.v.x + dx, TBF.c.y - TBF.v.y + y - sq2 * .5, TBF.c.z - TBF.v.z + dz); u.body.scale.set(1 + sq2 * .4, 1 - sq2, 1 + sq2 * .4);
+      // donuts: spin round the front axle, rear sliding out, tyre smoke and a screech
+      if (u === RL2.sc && ph === 'goal' && !fly && RL2.gT && t - RL2.gT > .45) { const k = t - RL2.gT - .45, w = Math.min(1, k / .6) * 6.2;
+        u.dn = (u.dn || 0) + w * Math.min(.05, Math.max(.001, t - (u.dt0 || t))); TBF.e.set(.07, 0, 0, 'ZYX'); u.body.quaternion.setFromAxisAngle(TBF.Y, u.dn).multiply(TBF.q.setFromEuler(TBF.e));
+        TBF.v.copy(TBF.pv).applyQuaternion(u.body.quaternion); u.body.position.set(TBF.pv.x - TBF.v.x, TBF.pv.y - TBF.v.y, TBF.pv.z - TBF.v.z); u.body.scale.set(1, 1, 1);
+        if (!u.skid) { u.skid = 1; try { tbSkid(3.2) } catch (e) {} }
+        u.root.updateMatrixWorld(true); for (const zz of [.8, -.8]) if (Math.random() < (opt.lite ? .3 : .75)) { TBF.w.set(-.92, .2, zz); u.body.localToWorld(TBF.w); rlPart(TBF.w.x, TBF.w.y + .3, TBF.w.z, rnd(-.7, .7), rnd(.6, 1.5), rnd(-.7, .7), TBF.smoke, rnd(.8, 1.4), rnd(1.6, 2.8), -1.1) } }
+      else { u.dn = 0; u.skid = 0 } u.dt0 = t;
       u.lx = p.x; u.lz = p.z;
       // boost trail
       if (u.flame.visible && Math.random() < (opt.lite ? .35 : .8)) { const c = rlc(rlTeam(p.t)); rlPart(cx - fx * 2.9 + rnd(-.2, .2), y * 1.35 + .9, cz - fz * 2.9 + rnd(-.2, .2), -fx * 2 + rnd(-.6, .6), rnd(0, .8), -fz * 2 + rnd(-.6, .6), Math.random() < .5 ? c : new T3.Color(0xffc060), rnd(.35, .6), rnd(.9, 1.5), 0) }
     }
+    if (RL2.sc && (ph === 'shot' || ph === 'goal')) { const s0 = RL2.sc.root.position; for (const u of RL2.cars) { if (u === RL2.sc) continue; const q = u.root.position, dx = q.x - s0.x, dz = q.z - s0.z, d = Math.hypot(dx, dz) || .01; if (d < 7.5) { const k = (7.5 - d) / d; q.x += dx * k; q.z += dz * k } } }
     // particles and the shock ring
     for (let i = RL2.parts.length - 1; i >= 0; i--) { const q = RL2.parts[i]; q.life -= dt; if (q.life <= 0) { q.sp.visible = false; RL2.free.push(q.sp); RL2.parts.splice(i, 1); continue }
       q.vy -= q.grav * dt; q.sp.position.x += q.vx * dt; q.sp.position.y = Math.max(.1, q.sp.position.y + q.vy * dt); q.sp.position.z += q.vz * dt; const k = q.life / q.max; q.sp.material.opacity = k; q.sp.scale.setScalar(q.size * (.4 + k * .6)) }
@@ -7281,6 +7291,10 @@ function footEngine(host, sq, opt = {}) {
     if (G.cer && G.cer.p) { const c = G.cer.p; camPos.lerp(V3.set(c.x + Math.sin(t * .25) * 3, 2.6, c.z + 9), Math.min(1, dt * 1.5)); camLook.lerp(V3.set(0, 2.3, -5), Math.min(1, dt * 2)) }
     else if (G.phase === 'pen' && G.pen) { const gx = oppGoalX(G.pen.t), d = Math.sign(gx); camPos.lerp(V3.set(gx - d * 23, 3.4, 3.5), Math.min(1, dt * 1.6)); camLook.lerp(V3.set(gx, 1.1, 0), Math.min(1, dt * 2.5)) }
     else if (G.phase === 'var') { camPos.lerp(V3.set(REF.x + 3.5, 2.5, REF.z - 5.5), Math.min(1, dt * 2)); camLook.lerp(V3.set((REF.x + VARM.x) / 2, 1.5, (REF.z + VARM.z) / 2), Math.min(1, dt * 3)) }
+    else if (sq.rl && RL2.sc && (G.phase === 'shot' || G.phase === 'goal')) { const f = RL2.sc.root.position, tt = performance.now() / 1000 - (RL2.d0 || 0), gl = G.phase === 'goal', k = Math.min(1, dt / Math.max(G.ts, .3) * 2.8);
+      const cy = RL2.sc.body.position.y * 1.35, an = RL2.sc.p.face + Math.PI * (gl ? .8 : 1.12) + tt * (gl ? .5 : .18), r = gl ? 10 : 9, h = gl ? 6 + Math.sin(tt * .9) * .8 : 6.6 + cy * .6;
+      V3.set(clamp(f.x + Math.sin(an) * r, -X + 1, X - 1), h, clamp(f.z + Math.cos(an) * r, -34, 34)); if (RL2.cut) camPos.copy(V3); else camPos.lerp(V3, k);
+      const bdx = B.x - f.x, bdz = B.z - f.z, bd = Math.hypot(bdx, bdz) || 1, lk = gl ? 0 : Math.min(3, bd) / bd; V3.set(f.x + bdx * lk, 1 + cy * .85, f.z + bdz * lk); if (RL2.cut) { camLook.copy(V3); RL2.cut = false } else camLook.lerp(V3, Math.min(1, k * 4)) }
     else if (G.phase === 'shot' && G.attack || (G.phase === 'goal' && t < G.until - 2.6)) { const gx = oppGoalX(G.attack ? G.attack.t : G.cel.t), s = Math.sign(gx); camPos.lerp(V3.set(gx + s * 14, 7.5, bz * .3 + 13 * -s), Math.min(1, dt * 2.5)); camLook.lerp(V3.set(B.x, 1, B.z), Math.min(1, dt * 5)) }
     else if (ME) { const fx = B.owner === ME || G.phase !== 'play' ? bx : (ME.x * .6 + bx * .4), fz = B.owner === ME || G.phase !== 'play' ? bz : (ME.z * .6 + bz * .4); camPos.lerp(V3.set(fx - ME.dir * 4, 13, fz + 24), Math.min(1, dt * 2)); camLook.lerp(V3.set(fx + ME.dir * 3, 0, fz - 1), Math.min(1, dt * 3)) }
     else { camPos.lerp(V3.set(clamp(bx * .8, -40, 40), 24, 54 + Math.abs(bz) * .1), Math.min(1, dt * 1.6)); camLook.lerp(V3.set(clamp(bx * .9, -45, 45), 0, bz * .35 - 1), Math.min(1, dt * 2.2)) }
@@ -10618,6 +10632,12 @@ function tbEnd() {                                                              
   [[392, 0, .18], [523, .18, .18], [659, .36, .18], [784, .54, .5], [659, 1.04, .16], [784, 1.2, 1.1]].forEach(([f, d, l]) => { tbTone(a, out, f, t + d, l, .07, 'square', 0, 3000); tbTone(a, out, f / 2, t + d, l, .05, 'sawtooth', 0, 1600) });
   setTimeout(() => tbSparkle(1.8, .9), 1300);
 }
+function tbSkid(dur = 3) {                                                       // tyre screech: narrow noise that wavers
+  const a = audio(); if (!a) return; const out = sndOut(a), t = a.currentTime, s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(), l = a.createOscillator(), lg = a.createGain();
+  s.buffer = tbNoiseBuf(a); s.loop = true; f.type = 'bandpass'; f.frequency.value = 2300; f.Q.value = 9; l.frequency.value = 7; lg.gain.value = 420; l.connect(lg).connect(f.frequency);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.07, t + .15); g.gain.setValueAtTime(.07, t + dur - .5); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  s.connect(f).connect(g).connect(out); s.start(t); l.start(t); s.stop(t + dur + .05); l.stop(t + dur + .05);
+}
 function tbBed() {                                                               // the arena bed: an electronic beat; set() = intensity
   const a = audio(); if (!a) return null; const out = a.createGain(), fl = a.createBiquadFilter(); out.gain.value = 0; fl.type = 'lowpass'; fl.frequency.value = 900; fl.connect(out).connect(sndOut(a));
   const BPM = 124, st = 60 / BPM / 4, prog = [55, 43.65, 65.41, 49]; let step = 0, next = a.currentTime + .1, lv = .45, alive = true;
@@ -13059,7 +13079,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = 'e53057ca2f';
+const BUILD = 'efe5276f0a';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
