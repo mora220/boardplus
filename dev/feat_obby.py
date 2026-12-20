@@ -21,6 +21,8 @@ CSS = r"""
 #obS .cr-tower{background:rgba(255,255,255,.9);color:#1b2340;box-shadow:0 12px 30px -14px rgba(20,40,90,.55)}
 #obS .cr-tower h4{background:linear-gradient(90deg,#16a34a,#22c55e);color:#fff}
 #obS .cr-tower .r{border-top-color:rgba(20,40,90,.08)}
+#obS .cr-tower{overflow:auto;overscroll-behavior:contain}#obS .cr-tower h4{position:sticky;top:0;z-index:1}
+#obS .tg-win .t5{max-height:44vh;overflow:auto}
 #obS .cr-tower .r em{color:#16794a;font-weight:800}
 #obS .cr-tower .r.lk{display:block;font-size:12px;font-weight:700;color:#55607e;text-align:center;padding:6px 10px}
 #obS .fb-com{background:rgba(255,255,255,.88);color:#1b2340}
@@ -45,8 +47,10 @@ JS = r"""
 const OB = { id: null, g: null, s: null, sid: null, seen: null, sseen: null, sh: null, party: null, sparty: null, lead: null, ws: 0 };
 const obOk = (sq, sid) => { const m = (RACE.a || {})[sid] || {}; let k = 0; for (let j = 0; j < (sq.n || 0); j++) if (m[j] && m[j].ok) k++; return k };
 // the top five by points (same rule as the self-paced board): sid -> place
-function obTop5(tot) { const r = {}; denseRank(tot.filter(x => x.pts > 0).map(x => ({ ...x, t: x.pts }))).filter(x => x.pl <= 5).forEach(x => { r[x.sid] = x.pl }); return r }
-// players who pressed «ابدأ» and were not taken out; names only for the top five (teacher) — the student sees only himself
+// the teacher asked (Dec 20) for everyone's place on the shared screen, not only the top five
+function obRanked(tot) { return denseRank(tot.map(x => ({ ...x, t: x.pts }))) }
+function obTop5(tot) { const r = {}; obRanked(tot).forEach(x => { r[x.sid] = x.pl }); return r }
+// players who pressed «ابدأ» and were not taken out; on the teacher's screen every one has a name and place — the student sees only himself
 function obList(sq, meSid, top) {
   const a = RACE.a || {}, cols = carColors(a), out = sq.out || {}, list = [];
   for (const [sid, m] of Object.entries(a)) {
@@ -85,8 +89,8 @@ function drawObbyT(el) {
   if (OB.g) OB.g.sync(obList(sq, null, top));
   const fin = tot.filter(x => x.n >= n && n > 0).length, lead = Object.keys(top).find(s => top[s] === 1 && Object.values(top).filter(p => p === 1).length === 1);
   if (!end) { const now = Date.now(); if (lead && lead !== OB.lead && OB.lead !== null) { OB.said = now; obCom(`🔥 ${names(lead)} في الصدارة!`) } else if (now - (OB.said || 0) > 5000) obCom(tot.length ? `👥 بدأ ${tot.length} · 🏁 وصل النهاية ${fin}` : 'الكل على جزيرة البداية… اضغطوا «ابدأ» وانطلقوا!'); OB.lead = lead || '' }
-  const t5 = denseRank(tot.filter(x => x.pts > 0).map(x => ({ ...x, t: x.pts }))).filter(x => x.pl <= 5), cols = carColors(RACE.a);
-  const tw = $('#obTower'); if (tw) tw.innerHTML = `<h4><span>🏆 الخمسة الأوائل</span><span>👥 ${tot.length} · 🏁 ${fin}</span></h4>` + (t5.length ? t5.map(x => `<div class="r"><b>${medal(x.pl - 1)}</b><i style="background:${cols[x.sid] ? cols[x.sid].col : '#999'}"></i><span data-kid="${x.sid}">${esc(names(x.sid))}</span><em>${x.pts.toLocaleString()}</em></div>`).join('') : `<div class="r"><b></b><i></i><span>${tot.length ? 'لم يجب أحد بعد…' : 'بانتظار ضغط الطلاب «ابدأ»'}</span><em></em></div>`) + '<div class="r lk">🔒 يظهر الخمسة الأوائل فقط · كل طالب يرى ترتيبه على جهازه</div>';
+  const t5 = obRanked(tot), cols = carColors(RACE.a);
+  const tw = $('#obTower'); if (tw) tw.innerHTML = `<h4><span>🏆 الترتيب</span><span>👥 ${tot.length} · 🏁 ${fin}</span></h4>` + (t5.length ? t5.map(x => `<div class="r"><b>${medal(x.pl - 1)}</b><i style="background:${cols[x.sid] ? cols[x.sid].col : '#999'}"></i><span data-kid="${x.sid}">${esc(names(x.sid))}</span><em>${x.pts.toLocaleString()}</em></div>`).join('') : `<div class="r"><b></b><i></i><span>بانتظار ضغط الطلاب «ابدأ»</span><em></em></div>`);
   $('#obAn').innerHTML = anHTML(sq, RACE.a); { const rv = el.querySelector('.rq-view'); if (rv && rv._upd) rv._upd() }
   const full = el.classList.contains('fbfull');
   $('#obAct').innerHTML = `<button class="rbtn gvol" type="button" title="صوت اللعبة">${gvolLbl()}</button><button class="rbtn" id="fbFull">${full ? '🗗 تصغير' : '⛶ ملء الشاشة'}</button>` + (end ? '<button class="rbtn red" id="obExit">✕ خروج</button>' : '<button class="rbtn" id="rcHide">إغلاق مؤقت</button><button class="rbtn red" id="rcEnd">⏹ إنهاء اللعبة</button>');
@@ -96,10 +100,9 @@ function drawObbyT(el) {
   const h = el.querySelector('#rcHide'); if (h) h.onclick = () => { RACE.open = false; el.hidden = true; drawRaceFab() };
   if (end && !el.querySelector('.tg-win') && OB.party !== sq.id) { OB.party = sq.id; OB.g && OB.g.party(); try { FX.fanfare(); FX.cheer(1.8, .3) } catch (e) {} obCom('🏆 احتفال خط النهاية!'); setTimeout(() => {
     if (RACE.sq !== sq || el.querySelector('.tg-win') || !el.querySelector('#obS')) return;
-    const ov = document.createElement('div'); ov.className = 'tg-win'; const w = t5.filter(x => x.pl === 1);
+    const ov = document.createElement('div'); ov.className = 'tg-win'; const w = t5.filter(x => x.pl === 1 && x.pts > 0);
     ov.innerHTML = `<div class="cup">🏆</div><h1>${w.length ? `${w.map(x => esc(names(x.sid))).join(' و')} بطل المغامرة! 🧗` : 'انتهت المغامرة'}</h1>
       ${t5.length ? `<div class="t5">${t5.map(x => `<div><span>${medal(x.pl - 1)}</span><i class="dot" style="background:${(cols[x.sid] || {}).col || '#999'}"></i><b data-kid="${x.sid}">${esc(names(x.sid))}</b><span class="pts">${x.pts.toLocaleString()}</span></div>`).join('')}</div>` : ''}
-      <p style="margin:0;font-weight:700;opacity:.9">🔒 يظهر الخمسة الأوائل فقط · كل طالب يرى ترتيبه على جهازه</p>
       <div style="display:flex;gap:10px"><button class="rbtn" id="tgHard" style="background:#e0244f">📉 الأسئلة الأقل إجابة صحيحة</button><button class="rbtn" id="tgOk">إغلاق</button></div>`;
     el.querySelector('#obS').appendChild(ov); ov.querySelector('#tgOk').onclick = closeRace;
     ov.querySelector('#tgHard').onclick = () => { ov.remove(); const o = hardOrder(sq, RACE.a); if (o.length) rqOpen(o[0], o); else toast('لا توجد إجابات بعد') };
@@ -126,7 +129,7 @@ function obStuSync(sq) {
 // the moment his own answer is marked: jump (or fall) at once, under the feedback banner
 function obAnswer(v) { const sq = RACE.sq; if (!sq || sq.vis !== 'obby' || !OB.s || RACE.li == null) return; if (!v.ok) setTimeout(() => obSnd('fall'), 350); OB.s.go(S.sid, v.ok ? (v.p > 1 ? 'super' : 'ok') : 'fall', obOk(sq, S.sid), S.sid + ':' + RACE.li) }
 function obTop(sq) { obStuSync(sq); return '<span class="grow"></span>' }
-function obHello() { return `<div class="crhi"><div class="car">🧗</div><h1>مغامرة القفز!</h1><ul><li>🚀 اضغط «ابدأ» وانطلق على جزر السحاب</li><li>✅ كل إجابة صحيحة = تقفز للعلم اللي بعده</li><li>⚡ الإجابة الصحيحة السريعة = قفزة خارقة ونقاط أكثر</li><li>💨 الإجابة الخطأ = تقع وترجع لنفس العلم (على شاشتك بس)</li><li>🏆 الترتيب بالنقاط، والشاشة الكبيرة تعرض الخمسة الأوائل فقط</li></ul></div>` }
+function obHello() { return `<div class="crhi"><div class="car">🧗</div><h1>مغامرة القفز!</h1><ul><li>🚀 اضغط «ابدأ» وانطلق على جزر السحاب</li><li>✅ كل إجابة صحيحة = تقفز للعلم اللي بعده</li><li>⚡ الإجابة الصحيحة السريعة = قفزة خارقة ونقاط أكثر</li><li>💨 الإجابة الخطأ = تقع وترجع لنفس العلم (على شاشتك بس)</li><li>🏆 الترتيب بالنقاط، وترتيب الكل يظهر على الشاشة الكبيرة</li></ul></div>` }
 """
 
 # preview/demo mode (no server): grade the self-paced answers like the worker's sqMark, so the game can be tried there
