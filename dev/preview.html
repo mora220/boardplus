@@ -1561,6 +1561,8 @@ html[data-pal]:not([data-pal="grape"]) .owlt .bb{background:var(--accent)!import
 #obS .cr-tower{background:rgba(255,255,255,.9);color:#1b2340;box-shadow:0 12px 30px -14px rgba(20,40,90,.55)}
 #obS .cr-tower h4{background:linear-gradient(90deg,#16a34a,#22c55e);color:#fff}
 #obS .cr-tower .r{border-top-color:rgba(20,40,90,.08)}
+#obS .cr-tower{overflow:auto;overscroll-behavior:contain}#obS .cr-tower h4{position:sticky;top:0;z-index:1}
+#obS .tg-win .t5{max-height:44vh;overflow:auto}
 #obS .cr-tower .r em{color:#16794a;font-weight:800}
 #obS .cr-tower .r.lk{display:block;font-size:12px;font-weight:700;color:#55607e;text-align:center;padding:6px 10px}
 #obS .fb-com{background:rgba(255,255,255,.88);color:#1b2340}
@@ -2440,8 +2442,8 @@ html.inmeet body:not(.tfull) #teacher .tb button{width:30px;height:30px;flex:non
 html.inmeet body:not(.tfull) #teacher .tb>*{flex:none}
 
 .crtf{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;margin-bottom:10px}.crtf label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600}.crtf .wide{grid-column:1/-1}.crtf textarea{resize:vertical;min-height:52px}
-.crpct{display:flex;align-items:center;gap:6px}.crpct .inp{width:90px}.crhead{display:flex;align-items:center;gap:8px;margin:4px 0 6px}
-.crlist{max-height:34vh;overflow:auto;border:1px solid var(--line,#e5e7eb);border-radius:10px;padding:4px}.cri{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;cursor:pointer}.cri:hover{background:rgba(0,0,0,.04)}.cri span{flex:1}.cri small{opacity:.7;font-variant-numeric:tabular-nums}
+.crchk{flex-direction:row!important;align-items:center;gap:8px!important;grid-column:1/-1}.crpct{display:flex;align-items:center;gap:6px}.crpct .inp{width:90px}.crhead{display:flex;align-items:center;gap:8px;margin:4px 0 6px}
+.crdlg{max-height:94vh;overflow:auto}.crdlg>.row{position:sticky;bottom:-1px;background:var(--card,#fff);padding-top:8px;margin-bottom:-4px;z-index:2}.crlist{min-height:90px;max-height:30vh;overflow:auto;border:1px solid var(--line,#e5e7eb);border-radius:10px;padding:4px}.cri{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;cursor:pointer}.cri:hover{background:rgba(0,0,0,.04)}.cri span{flex:1}.cri small{opacity:.7;font-variant-numeric:tabular-nums}
 /* ===================== design system (DESIGN.md) ===================== */
 :root{
   --sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:24px;--sp-6:32px;
@@ -5309,7 +5311,7 @@ async function openAttendance() {
       setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print() } catch (e) {} setTimeout(() => f.remove(), 2000) }, 400);
     };
     $v('#atL').onclick = openAttLink;
-    if ($v('#atCert')) $v('#atCert').onclick = () => attCerts(build(), cls === 'free' ? 'دخول حر' : classes.get(cls), from, to);
+    if ($v('#atCert')) $v('#atCert').onclick = () => attCerts((f, t) => { const a = from, b = to; from = f; to = t; try { return build() } finally { from = a; to = b } }, cls === 'free' ? 'دخول حر' : classes.get(cls), from, to);
     $v('#atX').onclick = () => {
       const { rs, rows } = build(), q = x => `"${String(x).replace(/"/g, '""')}"`;
       const csv = [['الاسم', ...rs.map(r => fmtD(r.d) + ' ' + fmtT(r.d) + (r.per ? ' ح' + r.per : '')), 'الحضور', 'مجموع النقاط'].map(q).join(','), ...rows.map(x => [x.n, ...x.cells.map(c => c.v === '—' ? '' : c.v), `${x.pres}/${rs.length}`, x.tot].map(q).join(','))].join('\r\n');
@@ -5320,39 +5322,44 @@ async function openAttendance() {
 }
 
 /* ======================= attendance certificates (admin only) ======================= */
-function attCerts(data, clsName, from, to) {
-  const { rs, rows } = data; if (!rs.length) return toast('لا توجد حصص في هذه الفترة', true);
+function attCerts(getData, clsName, from0, to0) {
+  let from = from0, to = to0, rs = [], rows = [];
   let S = {}; try { S = JSON.parse(ls.get('rb_cert') || '{}') || {} } catch (e) {}
-  const st = Object.assign({ pct: 80, title: 'شهادة حضور وتميّز', g: 'm', note: 'تقديرًا لالتزامه وحرصه على حضور الحصص، متمنين له دوام التوفيق والنجاح.', sign: ME.name || '', pal: 'gold' }, S);
+  const st = Object.assign({ pct: 80, title: 'شهادة حضور وتميّز', g: 'm', note: 'تقديرًا لالتزامه وحرصه على حضور الحصص، متمنين له دوام التوفيق والنجاح.', sign: ME.name || '', pal: 'gold', pts: 1, rg: 'sel' }, S);
   const fmt = d => d.toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' });
   const pctOf = x => Math.round(x.pres / rs.length * 100);
   const PAL = { gold: ['#b8862b', '#f4e7c5', '#1f2a44'], blue: ['#1f5fbf', '#dce9fb', '#0f2547'], green: ['#1f8a5b', '#dcf3e6', '#123a2a'] };
   modal(`<h3>🎓 شهادات الحضور</h3>
-    <p class="muted" style="margin:0 0 8px;font-size:13px">${esc(clsName || '')} · ${fmt(from)} ← ${fmt(to)} · ${rs.length} حصة</p>
     <div class="crtf">
+      <label class="wide">الفترة<select class="inp" id="crR"><option value="sel">الفترة المحددة في الكشف</option><option value="w0">هذا الأسبوع</option><option value="w1">الأسبوع الماضي</option><option value="m0">هذا الشهر</option><option value="m1">الشهر الماضي</option><option value="all">كل الحصص</option></select><small class="muted" id="crInfo" style="font-weight:400"></small></label>
       <label>أقل نسبة حضور<span class="crpct"><input class="inp" id="crP" type="number" min="1" max="100" value="${st.pct}">%</span></label>
       <label>الطلاب<select class="inp" id="crG"><option value="m">طلاب</option><option value="f">طالبات</option></select></label>
       <label class="wide">عنوان الشهادة<input class="inp" id="crT" value="${esc(st.title)}"></label>
       <label class="wide">اسم الدورة أو الفصل<input class="inp" id="crC" value="${esc(clsName || '')}"></label>
-      <label class="wide">عبارة التقدير<textarea class="inp" id="crN" rows="2">${esc(st.note)}</textarea></label>
+      <label class="wide">عبارة التقدير<textarea class="inp" id="crN" rows="2" style="min-height:44px">${esc(st.note)}</textarea></label>
       <label>اسم المعلم (التوقيع)<input class="inp" id="crS" value="${esc(st.sign)}"></label>
       <label>اللون<select class="inp" id="crL"><option value="gold">ذهبي</option><option value="blue">أزرق</option><option value="green">أخضر</option></select></label>
+      <label class="crchk"><input type="checkbox" id="crPts"> كتابة مجموع النقاط في الشهادة</label>
     </div>
     <div class="crhead"><b id="crCnt"></b><span class="grow"></span><button class="btn" type="button" id="crAll">تحديد الكل</button></div>
     <div class="crlist" id="crList"></div>
     <div class="row"><button class="btn" data-close>إلغاء</button><button class="btn pri" id="crGo">🖨 طباعة الشهادات</button></div>`, (v, close) => {
-    const $c = q => v.querySelector(q); $c('#crG').value = st.g; $c('#crL').value = st.pal;
+    v.querySelector('.dlg').classList.add('crdlg'); const $c = q => v.querySelector(q); $c('#crG').value = st.g; $c('#crL').value = st.pal; $c('#crR').value = st.rg; $c('#crPts').checked = !!st.pts;
+    const load = () => { const k = $c('#crR').value, d0 = new Date(); d0.setHours(0, 0, 0, 0);
+      if (k === 'sel') { from = from0; to = to0 } else if (k[0] === 'w') [from, to] = weekRange(-(+k[1])); else if (k[0] === 'm') { from = new Date(d0.getFullYear(), d0.getMonth() - (+k[1]), 1); to = new Date(from.getFullYear(), from.getMonth() + 1, 0) } else { from = new Date(0); to = new Date(Date.now() + 864e5) }
+      ({ rs, rows } = getData(from, to)); if (k === 'all' && rs.length) { const ds = rs.map(r => r.d); from = new Date(Math.min(...ds)); to = new Date(Math.max(...ds)) }
+      $c('#crInfo').textContent = rs.length ? `${clsName || ''} · من ${fmt(from)} إلى ${fmt(to)} · ${rs.length} حصة` : 'لا توجد حصص في هذه الفترة' };
     let off = new Set();
-    const list = () => { const p = Math.max(1, Math.min(100, +$c('#crP').value || 0)); return rows.filter(x => x.pres && pctOf(x) >= p) };
-    const draw = () => { const l = list(); $c('#crList').innerHTML = l.length ? l.map(x => `<label class="cri"><input type="checkbox" data-n="${esc(x.n)}" ${off.has(x.n) ? '' : 'checked'}><span>${esc(x.n)}</span><small>${pctOf(x)}% · ${x.pres}/${rs.length}</small></label>`).join('') : `<p class="muted" style="text-align:center;padding:14px">لا يوجد طالب وصل لهذه النسبة</p>`;
+    const list = () => { if (!rs.length) return []; const p = Math.max(1, Math.min(100, +$c('#crP').value || 0)); return rows.filter(x => x.pres && pctOf(x) >= p) };
+    const draw = () => { const l = list(); $c('#crList').innerHTML = l.length ? l.map(x => `<label class="cri"><input type="checkbox" data-n="${esc(x.n)}" ${off.has(x.n) ? '' : 'checked'}><span>${esc(x.n)}</span><small>${pctOf(x)}% · ${x.pres}/${rs.length} · ${x.tot} نقطة</small></label>`).join('') : `<p class="muted" style="text-align:center;padding:14px">لا يوجد طالب وصل لهذه النسبة</p>`;
       $c('#crCnt').textContent = `${l.filter(x => !off.has(x.n)).length} شهادة من ${rows.length} طالب` };
-    $c('#crP').oninput = draw;
+    $c('#crP').oninput = draw; $c('#crR').onchange = () => { off = new Set(); load(); draw() }; load();
     $c('#crList').onchange = e => { const n = e.target.dataset.n; if (n == null) return; e.target.checked ? off.delete(n) : off.add(n); draw() };
     $c('#crAll').onclick = () => { off = new Set(off.size ? [] : list().map(x => x.n)); draw() };
     draw();
     $c('#crGo').onclick = () => {
       const p = Math.max(1, Math.min(100, +$c('#crP').value || 0)), sel = list().filter(x => !off.has(x.n)); if (!sel.length) return toast('لا يوجد طلاب للطباعة', true);
-      const o = { pct: p, title: $c('#crT').value.trim() || 'شهادة حضور', g: $c('#crG').value, note: $c('#crN').value.trim(), sign: $c('#crS').value.trim(), pal: $c('#crL').value };
+      const o = { pct: p, title: $c('#crT').value.trim() || 'شهادة حضور', g: $c('#crG').value, note: $c('#crN').value.trim(), sign: $c('#crS').value.trim(), pal: $c('#crL').value, pts: $c('#crPts').checked ? 1 : 0, rg: $c('#crR').value };
       try { ls.set('rb_cert', JSON.stringify(o)) } catch (e) {}
       const course = $c('#crC').value.trim(), [A, L, D] = PAL[o.pal] || PAL.gold, f_ = o.g === 'f';
       const note = f_ ? o.note.replace(/التزامه/g, 'التزامها').replace(/وحرصه/g, 'وحرصها').replace(/ له /g, ' لها ') : o.note;
@@ -5360,7 +5367,7 @@ function attCerts(data, clsName, from, to) {
         <div class="seal">🎓</div><h1>${esc(o.title)}</h1><div class="orn">✦ ✦ ✦</div>
         <p class="lead">${f_ ? 'تُمنح هذه الشهادة للطالبة' : 'تُمنح هذه الشهادة للطالب'}</p>
         <div class="nm">${esc(x.n)}</div>
-        <p class="txt">${f_ ? 'لحضورها' : 'لحضوره'} <b>${pctOf(x)}%</b> من حصص ${course ? `<b>${esc(course)}</b>` : 'الفصل'} في الفترة من <b>${fmt(from)}</b> إلى <b>${fmt(to)}</b><br>(${x.pres} ${x.pres > 10 ? 'حصة' : 'حصص'} من ${rs.length})</p>
+        <p class="txt">${f_ ? 'لحضورها' : 'لحضوره'} <b>${pctOf(x)}%</b> من حصص ${course ? `<b>${esc(course)}</b>` : 'الفصل'} في الفترة من <b>${fmt(from)}</b> إلى <b>${fmt(to)}</b><br>(${x.pres} ${x.pres > 10 ? 'حصة' : 'حصص'} من ${rs.length})</p>${o.pts ? `<div class="pts">${f_ ? 'وحصلت' : 'وحصل'} على مجموع <b>${x.tot}</b> ${x.tot > 10 || x.tot < 3 ? 'نقطة' : 'نقاط'} في الحصص</div>` : ''}
         ${note ? `<p class="note">${esc(note)}</p>` : ''}
         <div class="ft"><div><small>التاريخ</small><b>${fmt(new Date())}</b></div><div class="sg"><small>المعلم</small><b>${esc(o.sign)}</b><i></i></div></div>
         <div class="brand">BoardPlus</div></div></section>`;
@@ -5375,7 +5382,7 @@ function attCerts(data, clsName, from, to) {
         .seal{width:20mm;height:20mm;border-radius:50%;background:${A};color:#fff;display:grid;place-items:center;font-size:11mm;box-shadow:0 0 0 1.5mm ${L},0 0 0 2mm ${A}}
         h1{font-family:"Aref Ruqaa",Amiri,serif;font-size:19mm;margin:4mm 0 0;line-height:1.1;color:${A}}.orn{color:${A};letter-spacing:3mm;font-size:4mm;margin:1mm 0 3mm}
         .lead{font-size:6mm;margin:0}.nm{font-family:Amiri,serif;font-weight:700;font-size:15mm;margin:2mm 0 3mm;padding:0 14mm 2mm;border-bottom:.5mm solid ${A};color:${D}}
-        .txt{font-size:5.4mm;line-height:1.75;margin:0}.txt b{color:${A}}.note{font-size:4.8mm;margin:3mm 0 0;opacity:.85;max-width:210mm}
+        .txt{font-size:5.4mm;line-height:1.75;margin:0}.txt b{color:${A}}.pts{display:inline-block;margin-top:3mm;padding:1.6mm 7mm;border-radius:20mm;background:${L};border:.4mm solid ${A};font-size:5.4mm}.pts b{color:${A};font-size:6.6mm}.note{font-size:4.8mm;margin:3mm 0 0;opacity:.85;max-width:210mm}
         .ft{margin-top:auto;width:100%;display:flex;justify-content:space-between;align-items:flex-end;padding:0 6mm}.ft div{display:flex;flex-direction:column;align-items:center;gap:1mm;min-width:60mm}.ft small{font-size:3.8mm;opacity:.7}.ft b{font-size:5.2mm}.sg i{display:block;width:60mm;border-top:.4mm dashed ${A};margin-top:1mm}.sg b{margin-top:6mm}
         .brand{position:absolute;bottom:4.5mm;left:50%;transform:translateX(-50%);font-size:3mm;opacity:.45;letter-spacing:.5mm}</style></head>
         <body>${sel.map(page).join('')}</body></html>`); d.close();
@@ -10641,8 +10648,10 @@ function tbBed() {                                                              
 const OB = { id: null, g: null, s: null, sid: null, seen: null, sseen: null, sh: null, party: null, sparty: null, lead: null, ws: 0 };
 const obOk = (sq, sid) => { const m = (RACE.a || {})[sid] || {}; let k = 0; for (let j = 0; j < (sq.n || 0); j++) if (m[j] && m[j].ok) k++; return k };
 // the top five by points (same rule as the self-paced board): sid -> place
-function obTop5(tot) { const r = {}; denseRank(tot.filter(x => x.pts > 0).map(x => ({ ...x, t: x.pts }))).filter(x => x.pl <= 5).forEach(x => { r[x.sid] = x.pl }); return r }
-// players who pressed «ابدأ» and were not taken out; names only for the top five (teacher) — the student sees only himself
+// the teacher asked (Dec 20) for everyone's place on the shared screen, not only the top five
+function obRanked(tot) { return denseRank(tot.map(x => ({ ...x, t: x.pts }))) }
+function obTop5(tot) { const r = {}; obRanked(tot).forEach(x => { r[x.sid] = x.pl }); return r }
+// players who pressed «ابدأ» and were not taken out; on the teacher's screen every one has a name and place — the student sees only himself
 function obList(sq, meSid, top) {
   const a = RACE.a || {}, cols = carColors(a), out = sq.out || {}, list = [];
   for (const [sid, m] of Object.entries(a)) {
@@ -10681,8 +10690,8 @@ function drawObbyT(el) {
   if (OB.g) OB.g.sync(obList(sq, null, top));
   const fin = tot.filter(x => x.n >= n && n > 0).length, lead = Object.keys(top).find(s => top[s] === 1 && Object.values(top).filter(p => p === 1).length === 1);
   if (!end) { const now = Date.now(); if (lead && lead !== OB.lead && OB.lead !== null) { OB.said = now; obCom(`🔥 ${names(lead)} في الصدارة!`) } else if (now - (OB.said || 0) > 5000) obCom(tot.length ? `👥 بدأ ${tot.length} · 🏁 وصل النهاية ${fin}` : 'الكل على جزيرة البداية… اضغطوا «ابدأ» وانطلقوا!'); OB.lead = lead || '' }
-  const t5 = denseRank(tot.filter(x => x.pts > 0).map(x => ({ ...x, t: x.pts }))).filter(x => x.pl <= 5), cols = carColors(RACE.a);
-  const tw = $('#obTower'); if (tw) tw.innerHTML = `<h4><span>🏆 الخمسة الأوائل</span><span>👥 ${tot.length} · 🏁 ${fin}</span></h4>` + (t5.length ? t5.map(x => `<div class="r"><b>${medal(x.pl - 1)}</b><i style="background:${cols[x.sid] ? cols[x.sid].col : '#999'}"></i><span data-kid="${x.sid}">${esc(names(x.sid))}</span><em>${x.pts.toLocaleString()}</em></div>`).join('') : `<div class="r"><b></b><i></i><span>${tot.length ? 'لم يجب أحد بعد…' : 'بانتظار ضغط الطلاب «ابدأ»'}</span><em></em></div>`) + '<div class="r lk">🔒 يظهر الخمسة الأوائل فقط · كل طالب يرى ترتيبه على جهازه</div>';
+  const t5 = obRanked(tot), cols = carColors(RACE.a);
+  const tw = $('#obTower'); if (tw) tw.innerHTML = `<h4><span>🏆 الترتيب</span><span>👥 ${tot.length} · 🏁 ${fin}</span></h4>` + (t5.length ? t5.map(x => `<div class="r"><b>${medal(x.pl - 1)}</b><i style="background:${cols[x.sid] ? cols[x.sid].col : '#999'}"></i><span data-kid="${x.sid}">${esc(names(x.sid))}</span><em>${x.pts.toLocaleString()}</em></div>`).join('') : `<div class="r"><b></b><i></i><span>بانتظار ضغط الطلاب «ابدأ»</span><em></em></div>`);
   $('#obAn').innerHTML = anHTML(sq, RACE.a); { const rv = el.querySelector('.rq-view'); if (rv && rv._upd) rv._upd() }
   const full = el.classList.contains('fbfull');
   $('#obAct').innerHTML = `<button class="rbtn gvol" type="button" title="صوت اللعبة">${gvolLbl()}</button><button class="rbtn" id="fbFull">${full ? '🗗 تصغير' : '⛶ ملء الشاشة'}</button>` + (end ? '<button class="rbtn red" id="obExit">✕ خروج</button>' : '<button class="rbtn" id="rcHide">إغلاق مؤقت</button><button class="rbtn red" id="rcEnd">⏹ إنهاء اللعبة</button>');
@@ -10692,10 +10701,9 @@ function drawObbyT(el) {
   const h = el.querySelector('#rcHide'); if (h) h.onclick = () => { RACE.open = false; el.hidden = true; drawRaceFab() };
   if (end && !el.querySelector('.tg-win') && OB.party !== sq.id) { OB.party = sq.id; OB.g && OB.g.party(); try { FX.fanfare(); FX.cheer(1.8, .3) } catch (e) {} obCom('🏆 احتفال خط النهاية!'); setTimeout(() => {
     if (RACE.sq !== sq || el.querySelector('.tg-win') || !el.querySelector('#obS')) return;
-    const ov = document.createElement('div'); ov.className = 'tg-win'; const w = t5.filter(x => x.pl === 1);
+    const ov = document.createElement('div'); ov.className = 'tg-win'; const w = t5.filter(x => x.pl === 1 && x.pts > 0);
     ov.innerHTML = `<div class="cup">🏆</div><h1>${w.length ? `${w.map(x => esc(names(x.sid))).join(' و')} بطل المغامرة! 🧗` : 'انتهت المغامرة'}</h1>
       ${t5.length ? `<div class="t5">${t5.map(x => `<div><span>${medal(x.pl - 1)}</span><i class="dot" style="background:${(cols[x.sid] || {}).col || '#999'}"></i><b data-kid="${x.sid}">${esc(names(x.sid))}</b><span class="pts">${x.pts.toLocaleString()}</span></div>`).join('')}</div>` : ''}
-      <p style="margin:0;font-weight:700;opacity:.9">🔒 يظهر الخمسة الأوائل فقط · كل طالب يرى ترتيبه على جهازه</p>
       <div style="display:flex;gap:10px"><button class="rbtn" id="tgHard" style="background:#e0244f">📉 الأسئلة الأقل إجابة صحيحة</button><button class="rbtn" id="tgOk">إغلاق</button></div>`;
     el.querySelector('#obS').appendChild(ov); ov.querySelector('#tgOk').onclick = closeRace;
     ov.querySelector('#tgHard').onclick = () => { ov.remove(); const o = hardOrder(sq, RACE.a); if (o.length) rqOpen(o[0], o); else toast('لا توجد إجابات بعد') };
@@ -10722,7 +10730,7 @@ function obStuSync(sq) {
 // the moment his own answer is marked: jump (or fall) at once, under the feedback banner
 function obAnswer(v) { const sq = RACE.sq; if (!sq || sq.vis !== 'obby' || !OB.s || RACE.li == null) return; if (!v.ok) setTimeout(() => obSnd('fall'), 350); OB.s.go(S.sid, v.ok ? (v.p > 1 ? 'super' : 'ok') : 'fall', obOk(sq, S.sid), S.sid + ':' + RACE.li) }
 function obTop(sq) { obStuSync(sq); return '<span class="grow"></span>' }
-function obHello() { return `<div class="crhi"><div class="car">🧗</div><h1>مغامرة القفز!</h1><ul><li>🚀 اضغط «ابدأ» وانطلق على جزر السحاب</li><li>✅ كل إجابة صحيحة = تقفز للعلم اللي بعده</li><li>⚡ الإجابة الصحيحة السريعة = قفزة خارقة ونقاط أكثر</li><li>💨 الإجابة الخطأ = تقع وترجع لنفس العلم (على شاشتك بس)</li><li>🏆 الترتيب بالنقاط، والشاشة الكبيرة تعرض الخمسة الأوائل فقط</li></ul></div>` }
+function obHello() { return `<div class="crhi"><div class="car">🧗</div><h1>مغامرة القفز!</h1><ul><li>🚀 اضغط «ابدأ» وانطلق على جزر السحاب</li><li>✅ كل إجابة صحيحة = تقفز للعلم اللي بعده</li><li>⚡ الإجابة الصحيحة السريعة = قفزة خارقة ونقاط أكثر</li><li>💨 الإجابة الخطأ = تقع وترجع لنفس العلم (على شاشتك بس)</li><li>🏆 الترتيب بالنقاط، وترتيب الكل يظهر على الشاشة الكبيرة</li></ul></div>` }
 function obbyEngine(host, sq, opt = {}) {
   /* «مغامرة القفز»: a course of floating islands in the sky, one checkpoint flag per question. Every right answer is a
      run of hops to the next flag (a quick one is a super jump with a sparkle trail); a wrong answer is a fall into the
@@ -10965,20 +10973,28 @@ function obbyEngine(host, sq, opt = {}) {
       L.push({ a, x: (v.x * .5 + .5) * w, y: (-v.y * .5 + .5) * h }) }
     // keep tags of players standing close together from covering each other: the better rank keeps its place, the others move up
     L.sort((p, q) => (p.a.rank || 99) - (q.a.rank || 99)); const put = [];
-    for (const t of L) { for (let k = 0; k < 6 && put.some(o => Math.abs(o.x - t.x) < 92 && Math.abs(o.y - t.y) < 25); k++) t.y -= 25; put.push(t);
+    for (const t of L) { const up = t.y > 120; for (let k = 0; k < 6 && put.some(o => Math.abs(o.x - t.x) < 92 && Math.abs(o.y - t.y) < 25); k++) t.y += up ? -25 : 25; t.y = Math.max(30, Math.min(h - 6, t.y)); put.push(t);
       html += `<span class="ob-tag${t.a.me ? ' me' : ''}" style="transform:translate(${t.x.toFixed(0)}px,${t.y.toFixed(0)}px) translate(-50%,-100%)"><i style="background:${t.a.col}"></i>${t.a.rank ? `<b>${t.a.rank}</b>` : ''}${esc(t.a.me ? 'أنت' : t.a.name)}</span>` }
     if (tagBox._h !== html) { tagBox._h = html; tagBox.innerHTML = html }
   }
 
   /* ---------- camera ---------- */
-  const look = new T3.Vector3(0, 1, -6), camP = new T3.Vector3(10, 9, 12); let party = false, partyT = 0, meA = null;
+  const look = new T3.Vector3(0, 1, -6), camP = new T3.Vector3(10, 9, 12); let party = false, partyT = 0, meA = null; const drone = { a: .9, span: 0 };
   cam.position.copy(camP); cam.lookAt(look);
   function camera(dt) {
     let tgt, pos;
     if (party) { partyT += dt; const c = CP[N], a = partyT * .25; tgt = new T3.Vector3(c.x, c.y + 1.6, c.z); pos = new T3.Vector3(c.x + Math.sin(a) * 11, c.y + 5.5, c.z + Math.cos(a) * 11) }
     else if (lite && meA) { const r = meA.m.root.position, gy = meA.mv && meA.mv.t === 'fall' ? CP[meA.at].y : r.y; tgt = new T3.Vector3(r.x * .7, gy + 1.3, r.z - 5); pos = new T3.Vector3(r.x * .6, gy + 4.2, r.z + 7) }
-    else { let z = 0, y = 0, x = 0, k = 0; const arr = [...P.values()].sort((p, q) => p.m.root.position.z - q.m.root.position.z).slice(0, 3); arr.forEach(a => { z += a.m.root.position.z; y += a.m.root.position.y; x += a.m.root.position.x; k++ });
-      if (k) { z /= k; y /= k; x /= k } tgt = new T3.Vector3(x * .5, y + .8, z - 6); pos = new T3.Vector3(x * .5 + 13 + Math.sin(tNow * .12) * 2.5, y + 8.5, z + 9) }
+    else {
+      // drone: circles slowly around the whole group, far and high enough that every player (and his name tag) stays in view
+      let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, y = 0, k = 0;
+      for (const a of P.values()) { const p = a.m.root.position; x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); y += p.y; k++ }
+      if (!k) { x0 = x1 = CP[0].x; z0 = z1 = CP[0].z; y = CP[0].y; k = 1 }
+      y /= k; const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, span = Math.max(x1 - x0, z1 - z0);
+      drone.span += (span - drone.span) * Math.min(1, dt * .8); { const c = Math.cos(drone.a); drone.a += dt * (.13 + .42 * c * c) }   // slower beside the course, quicker past its ends where players line up behind each other
+      const r = Math.max(13, drone.span * .8 + 8), a = drone.a;
+      tgt = new T3.Vector3(cx, y + .6, cz); pos = new T3.Vector3(cx + Math.sin(a) * r, y + 5 + r * .36, cz + Math.cos(a) * r);
+    }
     const s = Math.min(1, dt * (lite ? 3.5 : 1.6)); camP.lerp(pos, s); look.lerp(tgt, s); cam.position.copy(camP); cam.lookAt(look);
   }
 
@@ -13045,7 +13061,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '81806241f8';
+const BUILD = '2a6936549a';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();

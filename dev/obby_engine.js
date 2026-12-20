@@ -240,20 +240,28 @@ function obbyEngine(host, sq, opt = {}) {
       L.push({ a, x: (v.x * .5 + .5) * w, y: (-v.y * .5 + .5) * h }) }
     // keep tags of players standing close together from covering each other: the better rank keeps its place, the others move up
     L.sort((p, q) => (p.a.rank || 99) - (q.a.rank || 99)); const put = [];
-    for (const t of L) { for (let k = 0; k < 6 && put.some(o => Math.abs(o.x - t.x) < 92 && Math.abs(o.y - t.y) < 25); k++) t.y -= 25; put.push(t);
+    for (const t of L) { const up = t.y > 120; for (let k = 0; k < 6 && put.some(o => Math.abs(o.x - t.x) < 92 && Math.abs(o.y - t.y) < 25); k++) t.y += up ? -25 : 25; t.y = Math.max(30, Math.min(h - 6, t.y)); put.push(t);
       html += `<span class="ob-tag${t.a.me ? ' me' : ''}" style="transform:translate(${t.x.toFixed(0)}px,${t.y.toFixed(0)}px) translate(-50%,-100%)"><i style="background:${t.a.col}"></i>${t.a.rank ? `<b>${t.a.rank}</b>` : ''}${esc(t.a.me ? 'أنت' : t.a.name)}</span>` }
     if (tagBox._h !== html) { tagBox._h = html; tagBox.innerHTML = html }
   }
 
   /* ---------- camera ---------- */
-  const look = new T3.Vector3(0, 1, -6), camP = new T3.Vector3(10, 9, 12); let party = false, partyT = 0, meA = null;
+  const look = new T3.Vector3(0, 1, -6), camP = new T3.Vector3(10, 9, 12); let party = false, partyT = 0, meA = null; const drone = { a: .9, span: 0 };
   cam.position.copy(camP); cam.lookAt(look);
   function camera(dt) {
     let tgt, pos;
     if (party) { partyT += dt; const c = CP[N], a = partyT * .25; tgt = new T3.Vector3(c.x, c.y + 1.6, c.z); pos = new T3.Vector3(c.x + Math.sin(a) * 11, c.y + 5.5, c.z + Math.cos(a) * 11) }
     else if (lite && meA) { const r = meA.m.root.position, gy = meA.mv && meA.mv.t === 'fall' ? CP[meA.at].y : r.y; tgt = new T3.Vector3(r.x * .7, gy + 1.3, r.z - 5); pos = new T3.Vector3(r.x * .6, gy + 4.2, r.z + 7) }
-    else { let z = 0, y = 0, x = 0, k = 0; const arr = [...P.values()].sort((p, q) => p.m.root.position.z - q.m.root.position.z).slice(0, 3); arr.forEach(a => { z += a.m.root.position.z; y += a.m.root.position.y; x += a.m.root.position.x; k++ });
-      if (k) { z /= k; y /= k; x /= k } tgt = new T3.Vector3(x * .5, y + .8, z - 6); pos = new T3.Vector3(x * .5 + 13 + Math.sin(tNow * .12) * 2.5, y + 8.5, z + 9) }
+    else {
+      // drone: circles slowly around the whole group, far and high enough that every player (and his name tag) stays in view
+      let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, y = 0, k = 0;
+      for (const a of P.values()) { const p = a.m.root.position; x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); y += p.y; k++ }
+      if (!k) { x0 = x1 = CP[0].x; z0 = z1 = CP[0].z; y = CP[0].y; k = 1 }
+      y /= k; const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, span = Math.max(x1 - x0, z1 - z0);
+      drone.span += (span - drone.span) * Math.min(1, dt * .8); { const c = Math.cos(drone.a); drone.a += dt * (.13 + .42 * c * c) }   // slower beside the course, quicker past its ends where players line up behind each other
+      const r = Math.max(13, drone.span * .8 + 8), a = drone.a;
+      tgt = new T3.Vector3(cx, y + .6, cz); pos = new T3.Vector3(cx + Math.sin(a) * r, y + 5 + r * .36, cz + Math.cos(a) * r);
+    }
     const s = Math.min(1, dt * (lite ? 3.5 : 1.6)); camP.lerp(pos, s); look.lerp(tgt, s); cam.position.copy(camP); cam.lookAt(look);
   }
 
