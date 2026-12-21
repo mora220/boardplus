@@ -5378,7 +5378,7 @@ function attLB(data, clsName, k0, fmtD, fmtT) {
       <label>عدد الطلاب في اللوحة<select class="inp" id="lbN"><option value="10">أول 10</option><option value="20">أول 20</option><option value="0">كل الطلاب</option></select></label>
       <label>العنوان<input class="inp" id="lbT" value="لوحة الصدارة"></label></div>
     <div id="lbL" style="margin:4px 0 8px"></div>
-    <div class="row"><button class="btn" data-close>إغلاق</button><button class="btn pri" id="lbGo">🖨 طباعة اللوحة</button></div>`, (v, close) => {
+    <div class="row"><button class="btn" data-close>إغلاق</button><button class="btn" id="lbCp" title="نسخ صورة اللوحة لتلصقها في الشات أو الواتساب">📸 لقطة</button><button class="btn pri" id="lbGo">🖨 طباعة اللوحة</button></div>`, (v, close) => {
     { const dl = v.querySelector('.dlg'); dl.classList.add('crdlg'); dl.style.width = 'min(760px, 94vw)'; dl.style.maxWidth = '94vw' } const $c = q => v.querySelector(q);
     if (k0) $c('#lbK').value = k0;
     const cur = () => { const k = $c('#lbK').value, n = +$c('#lbN').value, l = rank(score(k)); return { k, l, cut: n ? l.filter(x => x.pl <= n) : l } };
@@ -5401,14 +5401,27 @@ function attLB(data, clsName, k0, fmtD, fmtT) {
     const draw = () => ADM ? draw3() : draw2();
     const draw2 = () => { const c = pic(); $c('#lbL').innerHTML = c ? `<img src="${c.toDataURL('image/png')}" alt="لوحة الصدارة" style="width:100%;display:block;border-radius:10px">` : '<p class="muted" style="text-align:center;padding:14px">لا توجد نقاط في هذه الحصة</p>' };
     $c('#lbK').onchange = $c('#lbN').onchange = draw; $c('#lbT').onchange = draw; draw();
-    $c('#lbGo').onclick = async () => {
+    const mk = async () => {
       let c = null;
       if (ADM) { if (!G3 || !host) return toast('لا توجد نقاط للطباعة', true);
         const h = hist(), old = host.getAttribute('style'); host.setAttribute('style', 'position:fixed;left:0;top:0;width:1600px;height:900px;opacity:0;pointer-events:none;z-index:-1');
         await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); await new Promise(r => setTimeout(r, 120));
         try { c = lb3ShotOf(G3.canvas(), h.rest, h.sub, h.ttl) } finally { host.setAttribute('style', old) } }
       else c = pic();
-      if (!c) return toast('لا توجد نقاط للطباعة', true);
+      return c };
+    $c('#lbCp').onclick = async () => {
+      const c = await mk(); if (!c) return toast('لا توجد نقاط على اللوحة', true);
+      try {
+        if (!window.ClipboardItem || !navigator.clipboard || !navigator.clipboard.write) throw 0;
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': new Promise(r => c.toBlob(r, 'image/png')) })]);
+        toast('📸 تم نسخ لوحة الصدارة. الصقها بـ Ctrl+V');
+      } catch (e) {
+        const a = document.createElement('a'); a.download = 'لوحة-الصدارة.png'; a.href = c.toDataURL('image/png'); document.body.appendChild(a); a.click(); a.remove();
+        toast('المتصفح ما سمح بالنسخ، فنزّلت الصورة على جهازك');
+      }
+    };
+    $c('#lbGo').onclick = async () => {
+      const c = await mk(); if (!c) return toast('لا توجد نقاط للطباعة', true);
       const fr = document.createElement('iframe'); fr.style.cssText = 'position:fixed;width:0;height:0;border:0;left:-9999px'; document.body.appendChild(fr);
       const d = fr.contentDocument; d.open(); d.write(`<!doctype html><html dir="rtl"><head><meta charset="utf-8"><title>${esc($c('#lbT').value || 'لوحة الصدارة')}</title>
         <style>@page{size:A4 ${c.height > c.width ? 'portrait' : 'landscape'};margin:6mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}html,body{margin:0;height:100%}body{display:flex;align-items:center;justify-content:center}img{max-width:100%;max-height:100%;border-radius:4mm}</style></head>
@@ -13659,7 +13672,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = 'cdea81f2f8';
+const BUILD = '4f510ceb0b';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
