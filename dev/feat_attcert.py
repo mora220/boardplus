@@ -1,11 +1,12 @@
-# Attendance certificates (admin only): print a certificate for every student whose attendance in the
+# Attendance certificates (every teacher, own classes only): print a certificate for every student whose attendance in the
 # chosen period reached a chosen percentage.
 
 CODE = r'''
-/* ======================= attendance certificates (admin only) ======================= */
+/* ======================= attendance certificates (every teacher) ======================= */
 function attCerts(getData, clsName, from0, to0) {
   let from = from0, to = to0, rs = [], rows = [];
   let S = {}; try { S = JSON.parse(ls.get('rb_cert') || '{}') || {} } catch (e) {}
+  if (S.uid ? S.uid !== ME.uid : !ME.admin) delete S.sign;   // another account on this device: sign with this teacher's own name
   const st = Object.assign({ pct: 80, title: 'شهادة حضور وتميّز', g: 'm', note: 'تقديرًا لالتزامه وحرصه على حضور الحصص، متمنين له دوام التوفيق والنجاح.', sign: ME.name || '', pal: 'gold', pts: 1, rg: 'sel' }, S);
   const fmt = d => d.toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' });
   const pctOf = x => Math.round(x.pres / rs.length * 100);
@@ -40,7 +41,7 @@ function attCerts(getData, clsName, from0, to0) {
     draw();
     $c('#crGo').onclick = () => {
       const p = Math.max(1, Math.min(100, +$c('#crP').value || 0)), sel = list().filter(x => !off.has(x.n)); if (!sel.length) return toast('لا يوجد طلاب للطباعة', true);
-      const o = { pct: p, title: $c('#crT').value.trim() || 'شهادة حضور', g: $c('#crG').value, note: $c('#crN').value.trim(), sign: $c('#crS').value.trim(), pal: $c('#crL').value, pts: $c('#crPts').checked ? 1 : 0, rg: $c('#crR').value };
+      const o = { pct: p, title: $c('#crT').value.trim() || 'شهادة حضور', g: $c('#crG').value, note: $c('#crN').value.trim(), sign: $c('#crS').value.trim(), pal: $c('#crL').value, pts: $c('#crPts').checked ? 1 : 0, rg: $c('#crR').value, uid: ME.uid };
       try { ls.set('rb_cert', JSON.stringify(o)) } catch (e) {}
       const course = $c('#crC').value.trim(), [A, L, D] = PAL[o.pal] || PAL.gold, f_ = o.g === 'f';
       const note = f_ ? o.note.replace(/التزامه/g, 'التزامها').replace(/وحرصه/g, 'وحرصها').replace(/ له /g, ' لها ') : o.note;
@@ -84,7 +85,7 @@ CSS = '''.crtf{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;margin-bo
 
 def apply(s, r1):
     s = r1(s, '<button class="btn" id="atX">⬇ تنزيل Excel</button>',
-           '<button class="btn" id="atX">⬇ تنزيل Excel</button>${ME.admin ? \'<button class="btn" id="atCert" title="طباعة شهادة لكل طالب وصل لنسبة الحضور المطلوبة في الفترة المحددة">🎓 شهادات</button>\' : \'\'}')
+           '<button class="btn" id="atX">⬇ تنزيل Excel</button><button class="btn" id="atCert" title="طباعة شهادة لكل طالب وصل لنسبة الحضور المطلوبة في الفترة المحددة">🎓 شهادات</button>')
     s = r1(s, "    $v('#atL').onclick = openAttLink;",
            "    $v('#atL').onclick = openAttLink;\n    if ($v('#atCert')) $v('#atCert').onclick = () => attCerts((f, t) => { const a = from, b = to; from = f; to = t; try { return build() } finally { from = a; to = b } }, cls === 'free' ? 'دخول حر' : classes.get(cls), from, to);")
     s = r1(s, "/* ======================= my classes ======================= */", CODE.strip() + "\n\n/* ======================= my classes ======================= */")
