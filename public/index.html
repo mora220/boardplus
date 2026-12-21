@@ -11909,7 +11909,7 @@ async function openTeachers() {
   const uns = []; let list = {}, settings = {}, stats = {}, q = '', fl = '';
   const day = new Date().toISOString().slice(0, 10), mon = day.slice(0, 7);
   const fmtD = t => t ? new Intl.DateTimeFormat(EN ? 'en-GB' : 'ar-SA', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(t)) : '—';
-  modal(`<h3 class="aih">${svgI('users')}لوحة الإدارة<button class="btn" id="aFull" type="button" style="margin-inline-start:auto">⛶ ملء الشاشة</button></h3>
+  modal(`<h3 class="aih">${svgI('users')}لوحة الإدارة<span class="aown" style="margin-inline-start:auto;font-weight:800;font-size:15px;opacity:.85">محمد رجب</span></h3>
     <div class="astats" id="aStats"></div><div class="alive" id="aLive" hidden></div>
     <label class="aiauto"><input type="checkbox" id="aApprove"> المعلمين الجدد يحتاجون موافقتي قبل ما يبدأون</label>
     <div class="awatch"><b>ادخل حصة بالكود</b><input class="inp num" id="aCode" inputmode="numeric" maxlength="6" placeholder="كود الحصة"><button class="btn pri" id="aWatch">👁 دخول كمدير</button></div>
@@ -11954,8 +11954,8 @@ async function openTeachers() {
       const blob = new Blob(['\ufeff' + rows.map(r => r.map(q).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'BoardPlus_teachers.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000) };
     $v('#aLive').onclick = e => { const b = e.target.closest('[data-lw]'); if (b) { close(); watchSession(b.dataset.lw, b.dataset.n) } };
     $v('#aFilt').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; fl = b.dataset.f; $v('#aFilt').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); draw() };
-    const aFs = on => { const d = v.querySelector('.dlg'); d.classList.toggle('afull', on); $v('#aFull').textContent = on ? '🗗 تصغير' : '⛶ ملء الشاشة' };
-    $v('#aFull').onclick = () => { const on = !v.querySelector('.dlg').classList.contains('afull'); aFs(on); try { if (on && v.requestFullscreen) v.requestFullscreen().catch(() => {}); else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {}) } catch (x) {} };
+    const aFs = on => { const d = v.querySelector('.dlg'); d.classList.toggle('afull', on); if ($v('#aFull')) $v('#aFull').textContent = on ? '🗗 تصغير' : '⛶ ملء الشاشة' };
+    if ($v('#aFull')) $v('#aFull').onclick = () => { const on = !v.querySelector('.dlg').classList.contains('afull'); aFs(on); try { if (on && v.requestFullscreen) v.requestFullscreen().catch(() => {}); else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {}) } catch (x) {} };
     const fsc = () => { if (!document.fullscreenElement && v.querySelector('.dlg').classList.contains('afull')) aFs(false) }; document.addEventListener('fullscreenchange', fsc);
     uns.push(() => { document.removeEventListener('fullscreenchange', fsc); if (document.fullscreenElement === v) document.exitFullscreen().catch(() => {}) });
     $v('#aSearch').oninput = e => { q = e.target.value.trim().toLowerCase(); draw() };
@@ -13672,7 +13672,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '4f510ceb0b';
+const BUILD = '77409b3753';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
