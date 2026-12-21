@@ -580,6 +580,8 @@ import feat_rocket
 s = feat_rocket.apply(s, _r1)
 import feat_attcert
 s = feat_attcert.apply(s, _r1)
+import feat_attlb
+s = feat_attlb.apply(s, _r1)
 import feat_rocket2         # turbo ball: arena, cars, effects, sounds
 s = feat_rocket2.apply(s, _r1)
 import feat_turbo3         # turbo ball: no penalties / man of the match, synthesized sounds instead of the crowd, car-soccer flips
