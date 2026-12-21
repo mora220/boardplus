@@ -594,6 +594,8 @@ import feat_aiprep          # AI lesson prep: book page / PDF pages / lesson tit
 s = feat_aiprep.apply(s, _r1)
 import feat_obby            # jump adventure (مغامرة القفز): the self-paced quiz as a 3D sky-islands platform game
 s = feat_obby.apply(s, _r1)
+import feat_plat            # platform race (سباق المنصّات): two teams (green / purple), 2D side-scrolling platform course, engine in dev/plat_engine.js
+s = feat_plat.apply(s, _r1)
 
 import feat_design          # design system layer (DESIGN.md): CSS only, always last
 s = feat_design.apply(s, _r1)
