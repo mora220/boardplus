@@ -25,10 +25,28 @@ function attLB(data, clsName, k0, fmtD, fmtT) {
       const list = l.map(x => ({ sid: 'h:' + x.n, n: x.n, a: null, t: x.p, b: 0, q: x.p }));
       Object.assign(lbShotCanvas, { info: `${clsName || ''} · ${when}`, max: n ? Math.max(0, n - 3) : 999, title: '🏆 ' + ($c('#lbT').value.trim() || 'لوحة الصدارة') });
       try { return lbShotCanvas(list, null, false) } finally { lbShotCanvas.info = lbShotCanvas.max = lbShotCanvas.title = null } };
-    const draw = () => { const c = pic(); $c('#lbL').innerHTML = c ? `<img src="${c.toDataURL('image/png')}" alt="لوحة الصدارة" style="width:100%;display:block;border-radius:10px">` : '<p class="muted" style="text-align:center;padding:14px">لا توجد نقاط في هذه الحصة</p>' };
+    const ADM = ROLE === 't' && ME && ME.admin; let G3 = null, host = null;
+    const hist = () => { const { k, l } = cur(), r = rs.find(x => x.k === k), n = +$c('#lbN').value, lim = n || 1e9;
+      const dl = denseRank(l.map(x => ({ sid: 'h:' + x.n, n: x.n, a: null, t: x.p })).filter(x => x.t > 0));
+      return { dl, places: [1, 2, 3, 4, 5].map(pl => dl.filter(x => x.pl === pl)), rest: dl.filter(x => x.pl > 5 && x.pl <= lim).map(x => ({ pl: String(x.pl), n: x.n, p: String(x.t), me: false })),
+        sub: `${clsName || ''} · ${k === 'all' ? `${rs.length} حصة · من ${fmtD(rs[0].d)} إلى ${fmtD(rs[rs.length - 1].d)}` : lessonName(r)}`, ttl: '🏆 ' + ($c('#lbT').value.trim() || 'لوحة الصدارة') } };
+    const draw3 = () => { const h = hist(); if (!h.dl.length) { $c('#lbL').innerHTML = '<p class="muted" style="text-align:center;padding:14px">لا توجد نقاط في هذه الحصة</p>'; if (G3) { try { G3.stop() } catch (e) {} G3 = null } return }
+      if (!host || !host.isConnected) { $c('#lbL').innerHTML = '<div id="lbH" style="position:relative;width:100%;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#eee"></div><p class="muted" id="lbRest" style="margin:6px 2px 0;font-size:12.5px"></p>'; host = $c('#lbH'); G3 = null }
+      $c('#lbRest').textContent = h.rest.length ? 'وتحت المنصة: ' + h.rest.map(x => `${x.pl}. ${x.n} (${x.p})`).join(' · ') : '';
+      const put = () => G3.set(h.places, null, true);
+      if (G3) return put();
+      loadThree().then(() => { if (!host.isConnected) return; G3 = podEngine(host, { rtl: true, meTxt: 'أنت', acc: lb3Acc(), n: 5 }); put() }).catch(() => toast('تعذر تحميل المنصة', true)) };
+    const draw = () => ADM ? draw3() : draw2();
+    const draw2 = () => { const c = pic(); $c('#lbL').innerHTML = c ? `<img src="${c.toDataURL('image/png')}" alt="لوحة الصدارة" style="width:100%;display:block;border-radius:10px">` : '<p class="muted" style="text-align:center;padding:14px">لا توجد نقاط في هذه الحصة</p>' };
     $c('#lbK').onchange = $c('#lbN').onchange = draw; $c('#lbT').onchange = draw; draw();
-    $c('#lbGo').onclick = () => {
-      const c = pic(); if (!c) return toast('لا توجد نقاط للطباعة', true);
+    $c('#lbGo').onclick = async () => {
+      let c = null;
+      if (ADM) { if (!G3 || !host) return toast('لا توجد نقاط للطباعة', true);
+        const h = hist(), old = host.getAttribute('style'); host.setAttribute('style', 'position:fixed;left:0;top:0;width:1600px;height:900px;opacity:0;pointer-events:none;z-index:-1');
+        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); await new Promise(r => setTimeout(r, 120));
+        try { c = lb3ShotOf(G3.canvas(), h.rest, h.sub, h.ttl) } finally { host.setAttribute('style', old) } }
+      else c = pic();
+      if (!c) return toast('لا توجد نقاط للطباعة', true);
       const fr = document.createElement('iframe'); fr.style.cssText = 'position:fixed;width:0;height:0;border:0;left:-9999px'; document.body.appendChild(fr);
       const d = fr.contentDocument; d.open(); d.write(`<!doctype html><html dir="rtl"><head><meta charset="utf-8"><title>${esc($c('#lbT').value || 'لوحة الصدارة')}</title>
         <style>@page{size:A4 ${c.height > c.width ? 'portrait' : 'landscape'};margin:6mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}html,body{margin:0;height:100%}body{display:flex;align-items:center;justify-content:center}img{max-width:100%;max-height:100%;border-radius:4mm}</style></head>
@@ -57,4 +75,12 @@ def apply(s, r1):
     s = r1(s, "else if (shown < 5) { rest.push(", "else if (shown < (lbShotCanvas.max || 5)) { rest.push(")
     s = r1(s, "x.fillText(lbInfoText().replace(/<[^>]+>/g, '').replace(/&amp;/g, '&'), Wd / 2, 146);", "x.fillText(lbShotCanvas.info || lbInfoText().replace(/<[^>]+>/g, '').replace(/&amp;/g, '&'), Wd / 2, 146);")
     s = r1(s, "x.fillText('🏆 لوحة الصدارة', Wd / 2, 98);", "x.fillText(lbShotCanvas.title || '🏆 لوحة الصدارة', Wd / 2, 98);")
+    i = s.index('function lb3Shot() {'); j = s.index('\n}\n', i) + 3; f = s[i:j]
+    A = f[:f.index('const W = src.width') if 'const W = src.width' in f else 0]
+    head_old = f[:f.index(', W = src.width')]
+    f = f.replace(head_old, 'function lb3ShotOf(src, rest, sub, ttl) {\n  const _ = 0', 1)
+    k = f.index("  const rest = [...document.querySelectorAll('#lb3rest span')]"); f = f[:k] + f[f.index('\n', k) + 1:]
+    a = "x.fillText(EN ? '🏆 Leaderboard' : '🏆 لوحة الصدارة', W / 2, 64 * sc);"; assert a in f; f = f.replace(a, "x.fillText(ttl || (EN ? '🏆 Leaderboard' : '🏆 لوحة الصدارة'), W / 2, 64 * sc);")
+    a = "x.fillText(new Date().toLocaleDateString("; assert a in f; f = f.replace(a, "x.fillText(sub || new Date().toLocaleDateString(")
+    s = s[:j] + '\n' + f + s[j:]
     return s

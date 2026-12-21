@@ -5387,10 +5387,28 @@ function attLB(data, clsName, k0, fmtD, fmtT) {
       const list = l.map(x => ({ sid: 'h:' + x.n, n: x.n, a: null, t: x.p, b: 0, q: x.p }));
       Object.assign(lbShotCanvas, { info: `${clsName || ''} · ${when}`, max: n ? Math.max(0, n - 3) : 999, title: '🏆 ' + ($c('#lbT').value.trim() || 'لوحة الصدارة') });
       try { return lbShotCanvas(list, null, false) } finally { lbShotCanvas.info = lbShotCanvas.max = lbShotCanvas.title = null } };
-    const draw = () => { const c = pic(); $c('#lbL').innerHTML = c ? `<img src="${c.toDataURL('image/png')}" alt="لوحة الصدارة" style="width:100%;display:block;border-radius:10px">` : '<p class="muted" style="text-align:center;padding:14px">لا توجد نقاط في هذه الحصة</p>' };
+    const ADM = ROLE === 't' && ME && ME.admin; let G3 = null, host = null;
+    const hist = () => { const { k, l } = cur(), r = rs.find(x => x.k === k), n = +$c('#lbN').value, lim = n || 1e9;
+      const dl = denseRank(l.map(x => ({ sid: 'h:' + x.n, n: x.n, a: null, t: x.p })).filter(x => x.t > 0));
+      return { dl, places: [1, 2, 3, 4, 5].map(pl => dl.filter(x => x.pl === pl)), rest: dl.filter(x => x.pl > 5 && x.pl <= lim).map(x => ({ pl: String(x.pl), n: x.n, p: String(x.t), me: false })),
+        sub: `${clsName || ''} · ${k === 'all' ? `${rs.length} حصة · من ${fmtD(rs[0].d)} إلى ${fmtD(rs[rs.length - 1].d)}` : lessonName(r)}`, ttl: '🏆 ' + ($c('#lbT').value.trim() || 'لوحة الصدارة') } };
+    const draw3 = () => { const h = hist(); if (!h.dl.length) { $c('#lbL').innerHTML = '<p class="muted" style="text-align:center;padding:14px">لا توجد نقاط في هذه الحصة</p>'; if (G3) { try { G3.stop() } catch (e) {} G3 = null } return }
+      if (!host || !host.isConnected) { $c('#lbL').innerHTML = '<div id="lbH" style="position:relative;width:100%;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#eee"></div><p class="muted" id="lbRest" style="margin:6px 2px 0;font-size:12.5px"></p>'; host = $c('#lbH'); G3 = null }
+      $c('#lbRest').textContent = h.rest.length ? 'وتحت المنصة: ' + h.rest.map(x => `${x.pl}. ${x.n} (${x.p})`).join(' · ') : '';
+      const put = () => G3.set(h.places, null, true);
+      if (G3) return put();
+      loadThree().then(() => { if (!host.isConnected) return; G3 = podEngine(host, { rtl: true, meTxt: 'أنت', acc: lb3Acc(), n: 5 }); put() }).catch(() => toast('تعذر تحميل المنصة', true)) };
+    const draw = () => ADM ? draw3() : draw2();
+    const draw2 = () => { const c = pic(); $c('#lbL').innerHTML = c ? `<img src="${c.toDataURL('image/png')}" alt="لوحة الصدارة" style="width:100%;display:block;border-radius:10px">` : '<p class="muted" style="text-align:center;padding:14px">لا توجد نقاط في هذه الحصة</p>' };
     $c('#lbK').onchange = $c('#lbN').onchange = draw; $c('#lbT').onchange = draw; draw();
-    $c('#lbGo').onclick = () => {
-      const c = pic(); if (!c) return toast('لا توجد نقاط للطباعة', true);
+    $c('#lbGo').onclick = async () => {
+      let c = null;
+      if (ADM) { if (!G3 || !host) return toast('لا توجد نقاط للطباعة', true);
+        const h = hist(), old = host.getAttribute('style'); host.setAttribute('style', 'position:fixed;left:0;top:0;width:1600px;height:900px;opacity:0;pointer-events:none;z-index:-1');
+        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); await new Promise(r => setTimeout(r, 120));
+        try { c = lb3ShotOf(G3.canvas(), h.rest, h.sub, h.ttl) } finally { host.setAttribute('style', old) } }
+      else c = pic();
+      if (!c) return toast('لا توجد نقاط للطباعة', true);
       const fr = document.createElement('iframe'); fr.style.cssText = 'position:fixed;width:0;height:0;border:0;left:-9999px'; document.body.appendChild(fr);
       const d = fr.contentDocument; d.open(); d.write(`<!doctype html><html dir="rtl"><head><meta charset="utf-8"><title>${esc($c('#lbT').value || 'لوحة الصدارة')}</title>
         <style>@page{size:A4 ${c.height > c.width ? 'portrait' : 'landscape'};margin:6mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}html,body{margin:0;height:100%}body{display:flex;align-items:center;justify-content:center}img{max-width:100%;max-height:100%;border-radius:4mm}</style></head>
@@ -13028,6 +13046,39 @@ function lb3Shot() {
   return c;
 }
 
+function lb3ShotOf(src, rest, sub, ttl) {
+  const _ = 0, W = src.width, H0 = src.height, sc = W / 1600, ac = LB3.acc || lb3Acc();
+  // same place = one column, the tied students under each other; up to 4 columns a row
+  const grp = []; rest.forEach(it => { const g = grp[grp.length - 1]; if (g && g[0].pl === it.pl) g.push(it); else grp.push([it]) });
+  const per = Math.min(4, grp.length || 1), CH = 74 * sc, GAP = 16 * sc, RG = 26 * sc, rowsG = []; for (let k = 0; k < grp.length; k += per) rowsG.push(grp.slice(k, k + per));
+  const rowH = rowsG.map(r => Math.max(...r.map(g => g.length)) * (CH + GAP) - GAP), restH = rowH.reduce((a, b) => a + b, 0) + Math.max(0, rowH.length - 1) * RG;
+  const TOP = Math.round(150 * sc), BOT = rest.length ? Math.round(restH + 70 * sc) : Math.round(46 * sc);
+  const c = document.createElement('canvas'); c.width = W; c.height = TOP + H0 + BOT; const x = c.getContext('2d'), F = getComputedStyle(document.body).fontFamily || 'sans-serif';
+  const pale = lb3Mix(ac, '#ffffff', .9), ink = lb3Mix(ac, '#1f2433', .55);
+  x.fillStyle = pale; x.fillRect(0, 0, W, c.height); x.drawImage(src, 0, TOP);
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'rtl';
+  x.fillStyle = ink; x.font = `900 ${Math.round(62 * sc)}px ${F}`; x.fillText(ttl || (EN ? '🏆 Leaderboard' : '🏆 لوحة الصدارة'), W / 2, 64 * sc);
+  x.font = `700 ${Math.round(26 * sc)}px ${F}`; x.fillStyle = lb3Mix(ac, '#1f2433', .25); x.fillText(sub || new Date().toLocaleDateString(EN ? 'en-GB' : 'ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), W / 2, 116 * sc);
+  const rr = (x0, y0, w, h, r) => { x.beginPath(); if (x.roundRect) x.roundRect(x0, y0, w, h, r); else x.rect(x0, y0, w, h) };
+  const fit = (t, mw) => { if (x.measureText(t).width <= mw) return t; while (t.length > 1 && x.measureText(t + '…').width > mw) t = t.slice(0, -1); return t + '…' };
+  if (rest.length) {
+    const cw = Math.min(360 * sc, (W - 80 * sc - (per - 1) * GAP) / per);
+    const cells = []; let yy = TOP + H0 + 24 * sc;
+    rowsG.forEach((r, ri) => { const rowW = r.length * cw + (r.length - 1) * GAP; r.forEach((g, ci) => g.forEach((it, si) => cells.push([it, W / 2 + rowW / 2 - ci * (cw + GAP), yy + si * (CH + GAP)]))); yy += rowH[ri] + RG });   // right to left
+    cells.forEach(([it, x1, y0]) => {
+      const x0 = x1 - cw;
+      x.save(); x.shadowColor = 'rgba(30,30,60,.12)'; x.shadowBlur = 14 * sc; x.shadowOffsetY = 4 * sc; x.fillStyle = '#ffffff'; rr(x0, y0, cw, CH, 18 * sc); x.fill(); x.restore();
+      if (it.me) { x.strokeStyle = '#ff4d8d'; x.lineWidth = 4 * sc; rr(x0, y0, cw, CH, 18 * sc); x.stroke() }
+      const R = 20 * sc, cx = x1 - 12 * sc - R, cy = y0 + CH / 2; x.fillStyle = lb3Mix(ac, '#ffffff', .82); x.beginPath(); x.arc(cx, cy, R, 0, 7); x.fill();
+      x.fillStyle = ink; x.textAlign = 'center'; x.direction = 'ltr'; x.font = `900 ${Math.round(24 * sc)}px ${F}`; x.fillText(it.pl, cx, cy + 1);
+      const pw = 78 * sc; x.fillStyle = '#fff4d6'; rr(x0 + 10 * sc, cy - 18 * sc, pw, 36 * sc, 18 * sc); x.fill(); x.fillStyle = '#9a6a00'; x.font = `900 ${Math.round(20 * sc)}px ${F}`; x.fillText(`⭐ ${it.p}`, x0 + 10 * sc + pw / 2, cy + 1);
+      x.fillStyle = '#1f2433'; x.textAlign = 'right'; x.direction = 'rtl'; x.font = `800 ${Math.round(24 * sc)}px ${F}`; x.fillText(fit(it.n, cw - 2 * R - pw - 44 * sc), cx - R - 10 * sc, cy + 1);
+    });
+  }
+  x.textAlign = 'center'; x.direction = 'ltr'; x.font = `800 ${Math.round(18 * sc)}px ${F}`; x.fillStyle = lb3Mix(ac, '#ffffff', .4); x.fillText(/boardmath/i.test(location.host) ? 'BoardMath' : 'BoardPlus', W / 2, c.height - 20 * sc);
+  return c;
+}
+
 /* ---------- leaderboard podium in 3D ---------- */
 const LB3 = { g: null, loading: false, fail: false };
 const lb3Acc = () => { try { return (PALS.find(p => p[0] === document.documentElement.dataset.pal) || PALS[0])[2] } catch (e) { return '#7c5cff' } };
@@ -13608,7 +13659,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '24ac893ebc';
+const BUILD = 'cdea81f2f8';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
