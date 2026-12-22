@@ -608,6 +608,8 @@ s = feat_scorer.apply(s, _r1)
 import feat_fort5
 s = feat_fort5.apply(s, _r1)
 import feat_freeplay
+import feat_fbplay
+s = feat_fbplay.apply(s, _r1)
 s = feat_freeplay.apply(s, _r1)
 
 # sanity: no leftovers
