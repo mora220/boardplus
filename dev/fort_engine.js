@@ -215,6 +215,26 @@ function ftEngine(host, sq, opt = {}) {
   const glowM = { r: new T3.SpriteMaterial({ map: glowTex, color: col(PAINT.r), transparent: true, depthWrite: false, blending: T3.AdditiveBlending }), b: new T3.SpriteMaterial({ map: glowTex, color: col(PAINT.b), transparent: true, depthWrite: false, blending: T3.AdditiveBlending }) };
   const shots = [], ballG = new T3.SphereGeometry(.09, 12, 10);
   const tagTex = new Map(), nameTag = (txt, t, ic = '🎯') => { const key = t + ic + txt; let tx = tagTex.get(key); if (!tx) { tx = canvasTex(512, 96, (x, w, h) => { x.fillStyle = TM[t].c; x.beginPath(); x.roundRect ? x.roundRect(4, 8, w - 8, h - 16, 36) : x.rect(4, 8, w - 8, h - 16); x.fill(); x.fillStyle = '#fff'; x.font = '900 46px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'rtl'; x.fillText(ic + ' ' + txt, w / 2, h / 2 + 2) }); tagTex.set(key, tx) } const s = new T3.Sprite(new T3.SpriteMaterial({ map: tx, depthTest: false, sizeAttenuation: false })); s.scale.set(lite ? .2 : .17, lite ? .038 : .032, 1); s.renderOrder = 9; return s };
+  /* ---------- free play (after the quiz, for fun): one green player is driven by the student; both computer teams fire on their own ---------- */
+  const PLAY = !!opt.play, CTRL = { x: 0, z: 0 }; let MEP = null;
+  if (PLAY) { MEP = P.find(p => p.t === 'r'); if (MEP) { MEP.ctrl = 1; MEP.sp = 4.2; const tg = nameTag('أنت', 'r', '⭐'); tg.position.y = 2.25; MEP.m.root.add(tg) } }
+  function ctrlStep(p, dt) {
+    const mg = Math.hypot(CTRL.x, CTRL.z), aim = tNow - (p.fT || -9) < .45;
+    if (mg > .15) { walkTo(p, p.x + CTRL.x * 3, p.z + CTRL.z * 3, 4.6 * Math.min(1, mg), dt); animWalk(p) } else animIdle(p);
+    if (aim) { if (p.tgt) turnTo(p, p.tgt.x, p.tgt.z, dt * 14); animAim(p) }
+    const d = Math.hypot(p.x, p.z); if (d > IR - 1.2) { p.x *= (IR - 1.2) / d; p.z *= (IR - 1.2) / d }
+    flinch(p);
+  }
+  function shotAt(sh, tg, name) { const lvl = Math.min(3, (tg.lvl || 0) + 1), done = lvl >= 3 && !tg.doomed; if (done) tg.doomed = true; sh.state = 'aim'; sh.st = tNow; sh.tgt = tg; setTimeout(() => { if (alive && G.phase === 'play') shoot(sh, tg, { lvl, done, name }) }, sh.ctrl ? 60 : 320) }
+  function botTick(dt) {
+    for (const t of ['r', 'b']) {
+      G.bt[t] = (G.bt[t] == null ? 1.5 : G.bt[t]) - dt; if (G.bt[t] > 0) continue; G.bt[t] = t === 'b' ? rnd(1.1, 1.9) : rnd(1.5, 2.4);
+      const sh = P.filter(p => p.t === t && !p.ctrl && ready(p)); if (!sh.length) continue; const a = sh[(Math.random() * sh.length) | 0];
+      let foes = P.filter(q => q.t !== t && ready(q) && !q.doomed && Math.hypot(q.x - a.x, q.z - a.z) < 18); if (!foes.length) continue;
+      const tg = t === 'b' && MEP && foes.includes(MEP) && Math.random() < .4 ? MEP : foes.sort((x, y) => Math.hypot(x.x - a.x, x.z - a.z) - Math.hypot(y.x - a.x, y.z - a.z))[0];
+      shotAt(a, tg, '');
+    }
+  }
   const ringM = { r: new T3.MeshBasicMaterial({ color: col(TM.r.c), transparent: true, opacity: .8, depthWrite: false }), b: new T3.MeshBasicMaterial({ color: col(TM.b.c), transparent: true, opacity: .8, depthWrite: false }) };
   const meterG = new T3.RingGeometry(.55, .7, 32, 1, 0, Math.PI * 2 / 3 - .12);
 
@@ -232,7 +252,7 @@ function ftEngine(host, sq, opt = {}) {
   loop('ft_music', .22 * VL); loop('ft_wind', .08 * VL);
 
   /* ---------- game state ---------- */
-  const G = { phase: 'play', win: null, endAt: 0, q: [], nextQ: 0, focus: null, slow: null, ts: 1, shake: 0, mark: { r: null, b: null } };
+  const G = { sc: { r: 0, b: 0 }, bt: {}, phase: 'play', win: null, endAt: 0, q: [], nextQ: 0, focus: null, slow: null, ts: 1, shake: 0, mark: { r: null, b: null } };
   let tNow = 0;
   const ready = p => p.state === 'walk' || p.state === 'aim';
   const other = t => t === 'r' ? 'b' : 'r';
@@ -275,7 +295,7 @@ function ftEngine(host, sq, opt = {}) {
     if (info.done) {
       spray(tg.x, 1.4, tg.z, dropM[team], lite ? 16 : 30, 4, 4.5); decal(tg.x, tg.z, team, 1.8); decal(tg.x + rnd(-1, 1), tg.z + rnd(-1, 1), team, 1.1); play('ft_pop', .7);
       { const lt = performance.now(); if (!G.lLaugh || lt - G.lLaugh > 1500) { G.lLaugh = lt; setTimeout(() => play('ft_laugh' + (1 + Math.floor(Math.random() * 3)), .85, { rate: rnd(.95, 1.08) }), 300) } }
-      G.slow = { t: tNow, p: tg }; tg.state = 'hit'; tg.st = tNow;
+      G.slow = { t: tNow, p: tg }; tg.state = 'hit'; tg.st = tNow; G.sc[team]++; if (opt.onScore) try { opt.onScore(team, tg === MEP, G.sc) } catch (e) {}
       banner(info.streak > 1 ? `🔥 سلسلة ×${info.streak}` : '🎨 تلوين كامل!', info.name ? `${esc(info.name)} كمّل تلوين لاعب من ${TM[other(team)].n}` : `${TM[team].n} لوّن لاعب بالكامل`, TM[team].c);
     }
   }
@@ -302,7 +322,8 @@ function ftEngine(host, sq, opt = {}) {
   }
   function step(p, dt) {
     if (p.tag && tNow - p.tagT > 2.6) { p.m.root.remove(p.tag); p.tag = null }
-    if (p.state === 'walk') {
+    if (p.ctrl && PLAY && G.phase === 'play' && (p.state === 'walk' || p.state === 'aim')) ctrlStep(p, dt);
+    else if (p.state === 'walk') {
       if (Math.hypot(p.tx - p.x, p.tz - p.z) < .4 || Math.hypot(p.x, p.z) > stormR - 1) { if (!p.pause) p.pause = tNow + rnd(.4, 1.6); if (tNow > p.pause) { p.pause = 0; pickTarget(p) } animIdle(p); turnTo(p, 0, 0, dt * 2) }
       else { walkTo(p, p.tx, p.tz, p.sp * (G.phase === 'end' ? .4 : 1), dt); animWalk(p) }
       flinch(p);
@@ -335,7 +356,8 @@ function ftEngine(host, sq, opt = {}) {
     if (window.__FTCAM) { const c = window.__FTCAM; cam.position.set(...c.p); cam.lookAt(...c.l); return }
     let tp, tl; const f = G.focus, sl = G.slow && tNow - G.slow.t < 2.4 && !lite ? G.slow : null;
     const clear = v => Math.hypot(v.x, v.z) < IR + 6 && !COVER.some(c => Math.hypot(c.x - v.x, c.z - v.z) < c.r + (c.r > 1.5 ? 2.2 : .9));
-    if (G.phase === 'end') { const a = tNow * .18; tp = new T3.Vector3(Math.sin(a) * 11, 5.5, Math.cos(a) * 11 + 2); tl = new T3.Vector3(0, 1.4, 2) }
+    if (PLAY && MEP && G.phase === 'play') { tp = new T3.Vector3(MEP.x, 10.5, MEP.z + 11.5); tl = new T3.Vector3(MEP.x, .8, MEP.z - 2.5) }
+    else if (G.phase === 'end') { const a = tNow * .18; tp = new T3.Vector3(Math.sin(a) * 11, 5.5, Math.cos(a) * 11 + 2); tl = new T3.Vector3(0, 1.4, 2) }
     else if (sl) { const p = sl.p; if (sl.a == null) { const a0 = Math.atan2(camPos.x - p.x, camPos.z - p.z); sl.a = a0; for (let k = 0; k < 12; k++) { const a = a0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .52, ok = [0, .6, 1.2].every(d => clear({ x: p.x + Math.sin(a + d) * 4.8, z: p.z + Math.cos(a + d) * 4.8 })); if (ok) { sl.a = a; break } } }
       const a = sl.a + (tNow - sl.t) * .5; tp = new T3.Vector3(p.x + Math.sin(a) * 4.8, 2.7, p.z + Math.cos(a) * 4.8); tl = new T3.Vector3(p.x, 1.25, p.z); if (!sl.cut) { sl.cut = 1; camPos.copy(tp); camLook.copy(tl) } }
     else if (f && tNow - f.t < 2.6 && f.a && f.b && !lite) { const mx = (f.a.x + f.b.x) / 2, mz = (f.a.z + f.b.z) / 2, dx = f.b.x - f.a.x, dz = f.b.z - f.a.z, dl = Math.hypot(dx, dz) || 1;
@@ -355,6 +377,7 @@ function ftEngine(host, sq, opt = {}) {
     const slowOn = G.slow && tNow - G.slow.t < 1.1 && !lite; G.ts += ((slowOn ? .3 : 1) - G.ts) * Math.min(1, rdt * 8); const dt = rdt * G.ts; tNow += dt;
     if (G.q.length && tNow >= G.nextQ && G.phase === 'play') { const e = G.q.shift(); event(e.t, e); G.nextQ = tNow + (G.q.length > 6 ? .08 : .2) }
     stormR += (stormT - stormR) * Math.min(1, dt * .6); storm.scale.set(stormR, 1, stormR); stormTex.offset.x -= dt * .03; storm.rotation.y += dt * .05;
+    if (PLAY && G.phase === 'play') botTick(dt);
     P.forEach(p => step(p, dt));
     for (let i = shots.length - 1; i >= 0; i--) { const s = shots[i], k = (tNow - s.t0) / s.dur; if (k >= 1) { scene.remove(s.b); shots.splice(i, 1); if (s.tg) hit(s.tg, s.team, s.info); else { spray(s.to.x, s.to.y, s.to.z, dropM[s.team], 6, 1.4, 1.4); decal(s.to.x + rnd(-.6, .6), s.to.z + rnd(-.6, .6), s.team, .45) } continue } s.b.position.lerpVectors(s.from, s.to, k); s.b.position.y += Math.sin(k * Math.PI) * .5 }
     for (let i = parts.length - 1; i >= 0; i--) { const q = parts[i]; q.life -= dt; q.vy -= q.g * dt; q.o.position.x += q.vx * dt; q.o.position.y = Math.max(.03, q.o.position.y + q.vy * dt); q.o.position.z += q.vz * dt; if (q.grow) q.o.scale.multiplyScalar(1 + dt * .8); if (q.fade) q.o.material.opacity = Math.max(0, q.life); if (q.life <= 0) { scene.remove(q.o); if (q.fade) q.o.material.dispose(); parts.splice(i, 1) } }
@@ -367,6 +390,14 @@ function ftEngine(host, sq, opt = {}) {
   raf = requestAnimationFrame(frame);
 
   const api = {
+    move(x, z) { CTRL.x = x; CTRL.z = z },
+    fire() {
+      const me = MEP; if (!me || !ready(me) || G.phase !== 'play' || tNow - (me.fT || -9) < .38) return null; me.fT = tNow;
+      let best = null, bd = 1e9; for (const q of P) { if (q.t === me.t || !ready(q) || q.doomed) continue; const dx = q.x - me.x, dz = q.z - me.z, d = Math.hypot(dx, dz); if (d > 17) continue; let df = Math.atan2(dx, dz) - me.face; while (df > Math.PI) df -= 6.283; while (df < -Math.PI) df += 6.283; const sc = d + Math.abs(df) * 7; if (Math.abs(df) < 1.25 && sc < bd) { bd = sc; best = q } }
+      if (!best) { shoot(me, { x: me.x + Math.sin(me.face) * 12, z: me.z + Math.cos(me.face) * 12 }, null); return 'miss' }
+      me.tgt = best; shotAt(me, best, 'أنت'); return 'hit';
+    },
+    score: () => ({ ...G.sc }), meState: () => MEP ? MEP.state : '',
     event(t, e) { if (G.phase !== 'play' || !e) return; G.q.push({ t, ...e }); if (G.q.length > 30) G.q.splice(0, G.q.length - 30) },
     clock(k) { k = clamp(k, 0, 1); stormT = k < .15 ? IR + 40 - k / .15 * 30 : IR + 10 - (k - .15) / .85 * (IR + 4); lset('ft_wind', (.06 + clamp(k, 0, 1) * .22) * VL) },
     tower(t) {   // the leading team raises its flag on the tower in the middle

@@ -70,6 +70,7 @@ function platEngine(root, sq, opts) {
   const zIdx = X => { const z = zoneAt(X); return z.t > .5 ? z.b : z.a };
   /* ---------------- teams ---------------- */
   const L = {}; for (const t of LANES) L[t] = { x: START, tx: START, ph: 0, dash: 0, trip: 0, stars: 0, pops: [], parts: [], cam: START - 5, camY: 0, gy: 0, en: new Set(), crt: {}, st: new Set(), cp: 0, sz: 1, fin: 0, cel: 0, air: false, spr: {}, last: 0 };
+  if (o.man && L[o.man]) Object.assign(L[o.man], { man: 1, y: ground(START) || 0, vy: 0, og: true, safe: START, offT: 0 });   // free play: this hero is driven by the player (run + jump)
   const VT = lite ? 6.3 : 6.4;
   let win = null, finT = 0, raf = 0, stopped = false, W = 0, H = 0, dpr = 1, last = performance.now(), Lp = Math.max(3, n * .85);
   const sndT = {}; const snd = (k, gapMs) => { const t = performance.now(); if (t - (sndT[k] || 0) < (gapMs || 90)) return; sndT[k] = t; try { o.snd && o.snd(k) } catch (e) {} };
@@ -203,8 +204,8 @@ function platEngine(root, sq, opts) {
     // teammates behind the hero, then the hero
     const fol = Math.min(4, Math.max(0, T.sz - 1));
     for (let i = fol; i >= 1; i--) { const fx = Math.max(START - 1.4 * i, T.x - i * 1.25), air = !!arcAt(fx); hero(t, sx(fx), sy(path(fx)), s, T.ph - i * 1.3, air, .72, null, i) }
-    const air = !!arcAt(T.x), bob = T.x >= T.tx - .01 && !air && !T.fin ? Math.abs(Math.sin(now / 260)) * s * .03 : 0;
-    let hy = sy(path(T.x)); if (T.fin || (win && win === t)) hy -= Math.abs(Math.sin(now / 220)) * s * 1.1;
+    const air = T.man ? !T.og : !!arcAt(T.x), bob = !T.man && T.x >= T.tx - .01 && !air && !T.fin ? Math.abs(Math.sin(now / 260)) * s * .03 : 0;
+    let hy = sy(T.man ? T.y : path(T.x)); if (T.fin || (win && win === t)) hy -= Math.abs(Math.sin(now / 220)) * s * 1.1;
     if (T.dash > 0) { for (let i = 1; i < 6; i++) { ctx.globalAlpha = .18 * (6 - i) / 5; hero(t, sx(T.x - i * .35), sy(path(T.x - i * .35)), s, T.ph - i * .3, air, 1, null) } ctx.globalAlpha = 1;
       ctx.fillStyle = 'rgba(255,200,60,.85)'; ctx.beginPath(); ctx.ellipse(sx(T.x) - s * .25, hy - s * .1, s * (.25 + Math.random() * .15), s * .09, 0, 0, 7); ctx.fill() }
     if (T.dash > 0 || (win === t)) { ctx.fillStyle = `rgba(255,230,120,${.25 + Math.sin(now / 90) * .1})`; ctx.beginPath(); ctx.arc(sx(T.x), hy - s * .8, s * .95, 0, 7); ctx.fill() }
@@ -223,8 +224,39 @@ function platEngine(root, sq, opts) {
   }
   const deadAt = {}; function dead_t(T, X) { return (deadAt[T.key] || {})[X] || 0 }
   LANES.forEach(t => { L[t].key = t; deadAt[t] = {} });
+  /* ---------------- free play: the player's own hero (auto-run, jump, gravity) ---------------- */
+  const RUN = 5.4, GRAV = 30, JV = 12.6;
+  function manMove(T, t, dt, now) {
+    if (T.fin) { T.vy = 0; return }
+    const ox = T.x; let nx = T.x + (T.trip > 0 ? RUN * .15 : RUN) * dt;
+    // walls and high steps block the way while the hero is below their top
+    for (const f of feats) if (f.k === 'wall') { const x0 = f.x - f.w / 2 - .3; if (ox <= x0 + .001 && nx > x0 && T.y < f.y + f.h - .05) nx = x0 }
+    const g1 = ground(nx); if (g1 != null && g1 > T.y + .35) nx = ox;
+    T.x = nx; T.ph += (nx - ox) * 2.4;
+    T.vy -= GRAV * dt; let ny = T.y + T.vy * dt, land = null;
+    const g = ground(T.x); if (g != null && T.y >= g - .4 && ny <= g) land = g;
+    for (const f of feats) {
+      if (f.k === 'plat' && T.vy <= 0 && T.x >= f.x - .2 && T.x <= f.x + f.w + .2 && T.y >= f.y - .05 && ny <= f.y) land = Math.max(land == null ? -99 : land, f.y);
+      if (f.k === 'wall' && T.vy <= 0 && Math.abs(T.x - f.x) <= f.w / 2 + .25 && T.y >= f.y + f.h - .05 && ny <= f.y + f.h) land = Math.max(land == null ? -99 : land, f.y + f.h);
+    }
+    if (land != null && T.vy <= 0) { if (!T.og && T.vy < -6) part(T, T.x, land, 'rgba(255,255,255,.7)', 'dust', 5); ny = land; T.vy = 0; T.og = true; if (g != null && Math.abs(land - g) < .01) T.safe = T.x } else { if (T.og) T.offT = now; T.og = false }
+    T.y = ny;
+    for (const f of feats) {
+      if (f.k === 'sp' && T.og && Math.abs(T.x - f.x) < .55 && Math.abs(T.y - f.y) < .3) { T.vy = 17.5; T.og = false; T.spr[f.x] = now; snd('spring') }
+      if (f.k === 'cr' && !T.crt[f.x] && T.vy > 0 && Math.abs(T.x - f.x) < .75 && T.y + 1.6 >= f.y - .1 && T.y + 1.6 <= f.y + .6) { T.crt[f.x] = now; T.stars += 3; T.vy = -1; snd('crate'); part(T, f.x, f.y + .5, '#ffd23f', 'spark', 12) }
+      if (f.k === 'en' && !T.en.has(f.x) && Math.abs(T.x - f.x) < .6 && T.y < f.y + 1) {
+        if (T.vy < 0 && T.y > f.y + .3) { T.en.add(f.x); deadAt[t][f.x] = now; T.vy = 9; snd('stomp'); part(T, f.x, f.y + .3, ['#ffd23f', '#fff'], 'spark', 9) }
+        else if (T.trip <= 0) { T.trip = .8; T.x = Math.max(START, T.x - 1.3); T.vy = 6; T.og = false; snd('trip'); part(T, T.x + .3, T.y + 1.4, '#ffffff', 'spark', 6); try { o.onHurt && o.onHurt() } catch (e) {} }
+      }
+    }
+    stars.forEach((X, i) => { if (!T.st.has(i) && Math.abs(X - T.x) < .5 && Math.abs(starY[i] - (T.y + .8)) < 1) { T.st.add(i); T.stars++; snd('star', 70); part(T, X, starY[i], '#ffe066', 'spark', 5) } });
+    if (T.y < -5) { T.x = Math.max(START, T.safe - 1.2); T.y = (ground(T.x) == null ? 0 : ground(T.x)) + 1.5; T.vy = 0; T.trip = .5; snd('trip'); try { o.onFall && o.onFall() } catch (e) {} }
+    cps.forEach((X, i) => { if (X > ox && X <= T.x && T.cp <= i) { T.cp = i + 1; snd('flag'); part(T, X + .4, (ground(X) || 0) + 2, [COL[t].c, '#fff', '#ffd23f'], 'conf', 16) } });
+    if (!T.fin && T.x >= FIN - .01) { T.fin = 1; T.y = ground(FIN) || 0; snd('fin'); part(T, FIN, (ground(FIN) || 0) + 3, [COL[t].c, COL[t].l, '#ffd23f', '#fff'], 'conf', 40); try { o.onFinish && o.onFinish(t) } catch (e) {} }
+  }
   /* ---------------- update ---------------- */
   function step(T, t, dt, now) {
+    if (T.man) manMove(T, t, dt, now); else {
     const gap = T.tx - T.x, sp = T.trip > 0 ? 0 : (T.dash > 0 ? 12 : 6.8) + Math.max(0, gap - 4) * 1.3, nx = Math.min(T.tx, T.x + sp * dt), ox = T.x;
     if (nx > ox) {
       T.ph += (nx - ox) * 2.4; T.x = nx;
@@ -237,6 +269,7 @@ function platEngine(root, sq, opts) {
       stars.forEach((X, i) => { if (X > ox && X <= nx + .3 && !T.st.has(i)) { T.st.add(i); T.stars++; snd('star', 70); part(T, X, starY[i], '#ffe066', 'spark', 5) } });
       cps.forEach((X, i) => { if (X > ox && X <= nx && T.cp <= i) { T.cp = i + 1; snd('flag'); part(T, X + .4, (ground(X) || 0) + 2, [COL[t].c, '#fff', '#ffd23f'], 'conf', 16) } });
       if (!T.fin && T.x >= FIN - .01) { T.fin = 1; snd('fin'); part(T, FIN, (ground(FIN) || 0) + 3, [COL[t].c, COL[t].l, '#ffd23f', '#fff'], 'conf', 40); try { o.onFinish && o.onFinish(t) } catch (e) {} }
+    }
     }
     if (T.dash > 0) T.dash -= dt; if (T.trip > 0) T.trip -= dt;
     if (win === t && Math.random() < dt * 3) part(T, T.x + (Math.random() - .5) * 6, path(T.x) + 3 + Math.random() * 2, [COL[t].c, COL[t].l, '#ffd23f', '#fff', '#ff7ab8'], 'conf', 14);
@@ -267,6 +300,7 @@ function platEngine(root, sq, opts) {
     event(t, kind, name) { const T = L[t]; if (!T) return; if (kind === 'super') { T.dash = 1.6; snd('boost', 250) } if (name && o.names !== false) { T.pops.push({ t: (kind === 'super' ? '⚡ ' : '+ ') + name, l: 1, sup: kind === 'super' }); if (T.pops.length > 3) T.pops.shift() } },
     trip(t) { const T = L[t]; if (T) { T.trip = .7; part(T, T.x + .3, path(T.x) + 1.6, '#ffffff', 'spark', 6) } },
     pos(t) { const T = L[t]; return T ? { f: Math.max(0, Math.min(1, (T.x - START) / (FIN - START))), stars: T.stars, fin: !!T.fin, cp: T.cp } : null },
+    jump() { const T = L[o.man]; if (!T || T.fin || win) return false; if (T.og || performance.now() - T.offT < 120) { T.vy = JV; T.og = false; T.offT = 0; snd('jump', 60); return true } return false },
     final(w) { if (win) return; win = w || 'd'; finT = performance.now(); if (w && w !== 'd' && L[w]) { const T = L[w]; part(T, T.x, path(T.x) + 3, [COL[w].c, COL[w].l, '#ffd23f', '#fff'], 'conf', 50) } },
     done() { return !!win && performance.now() - finT > 3800 },
     stop() { stopped = true; cancelAnimationFrame(raf); cv.remove() }

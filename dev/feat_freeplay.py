@@ -6,12 +6,12 @@
 CODE = r'''
 /* ======================= free play after the quiz (just for fun, against the computer) ======================= */
 const FP = { g: null, tm: [], vis: '', bots: [] };
-const FP_GAMES = { obby: { t: '🧗 مغامرة القفز', go: fpObby } };
+const FP_GAMES = { obby: { t: '🧗 مغامرة القفز', go: fpObby }, plat: { t: '🏃 سباق المنصّات', go: fpPlat }, fort: { t: '🏝️ تحدي الجزيرة', go: fpFort } };
 const fpBtn = sq => FP_GAMES[sq.vis] ? `<button class="btn pri fp-go" id="fpGo" type="button">🎮 العب ${FP_GAMES[sq.vis].t.replace(/^\S+\s/, '')} للتسلية</button><p class="muted" style="font-size:13px;margin-top:6px">لحد ما زمايلك يخلصوا — لعب بس، مش هيأثر على نقاطك</p>` : '';
 function fpClose() {
   FP.tm.forEach(t => { clearInterval(t); clearTimeout(t) }); FP.tm = [];
   if (FP.g) { try { FP.g.stop() } catch (e) {} FP.g = null }
-  const o = document.getElementById('fpOv'); if (o) o.remove(); document.body.classList.remove('fpon'); FP.vis = '';
+  const o = document.getElementById('fpOv'); if (o) o.remove(); document.body.classList.remove('fpon'); if (FP.vis === 'fort' && !(RACE.sq && RACE.sq.vis === 'fort')) { try { ftSkin(false) } catch (e) {} } FP.vis = '';
 }
 function fpOpen(vis) {
   fpClose(); const G = FP_GAMES[vis]; if (!G) return; FP.vis = vis;
@@ -53,6 +53,49 @@ function fpObby(o) {
     const a = document.getElementById('fpAgain'); if (a) a.onclick = () => fpOpen('obby') }
   info();
 }
+/* ---------- «سباق المنصّات»: your hero runs by himself, you tap to jump over pits and beetles, race the computer to the trophy gate ---------- */
+function fpPlat(o) {
+  const host = o.querySelector('.fp-host'); host.classList.add('pfw');
+  let fin = null; const t0 = performance.now(), dur = 38 + Math.random() * 8;
+  const g = FP.g = platEngine(host, { id: 'fp' + Date.now(), n: 10 }, { man: 'r', names: false, snd: pfSnd,
+    onFall: () => fpToast('😵 وقعت! رجعت ورا شوية'), onHurt: () => fpToast('🪲 اقفز فوق الخنفسة!'),
+    onFinish: t => { if (fin) return; fin = t; g.final(t); end(t) } });
+  FP.tm.push(setInterval(() => { if (fin) return; g.sync({ L: 1, b: { sz: 1, p: Math.min(1, (performance.now() - t0) / 1000 / dur) } });
+    const p = g.pos('r'), e = document.getElementById('fpInfo'); if (p && e) e.textContent = `⭐ ${p.stars} · ${Math.round(p.f * 100)}%` }, 100));
+  const ctl = o.querySelector('#fpCtl');
+  ctl.innerHTML = `<div class="fp-leg"><span style="color:#86efac">● أنت فوق</span><span style="color:#d8b4fe">● الكمبيوتر تحت</span></div><button class="fp-big" id="fpJump" type="button">⬆️ اقفز</button>`;
+  const btn = ctl.querySelector('#fpJump'), jump = e => { if (e) e.preventDefault(); if (!fin) { g.jump(); btn.classList.add('on'); setTimeout(() => btn.classList.remove('on'), 120) } };
+  btn.onpointerdown = jump; host.onpointerdown = jump;
+  const key = e => { if (e.code === 'Space' || e.code === 'ArrowUp') { if (!document.getElementById('fpOv')) return document.removeEventListener('keydown', key); jump(e) } }; document.addEventListener('keydown', key);
+  function end(t) { setTimeout(() => { if (FP.g !== g) return; const p = g.pos('r'); confetti();
+    fpMsg(t === 'r' ? `<b style="font-size:26px">🏆 كسبت الكمبيوتر!</b><p>جمعت ⭐ ${p ? p.stars : 0} نجمة</p>` : `<b style="font-size:24px">🤖 الكمبيوتر وصل الأول</b><p>المرة الجاية تكسبه! جمعت ⭐ ${p ? p.stars : 0}</p>`, '<button class="btn pri" id="fpAgain" type="button">🔁 العب تاني</button>');
+    const a = document.getElementById('fpAgain'); if (a) a.onclick = () => fpOpen('plat') }, 1600) }
+}
+/* ---------- «تحدي الجزيرة»: walk with the joystick, fire paint at the nearest rival in front of you; 3 hits = fully coloured; 2 minutes ---------- */
+function fpFort(o) {
+  const host = o.querySelector('.fp-host'), DUR = 120; let t0 = performance.now(), over = false;
+  try { ftSkin(true) } catch (e) {}
+  const g = FP.g = ftEngine(host, { id: 'fp' + Date.now(), n: 10, team: {} }, { play: true, lite: true,
+    onScore: (t, me) => { if (me) fpToast('😂 اتلوّنت! روح اغسل وارجع') } });
+  const ctl = o.querySelector('#fpCtl'); ctl.classList.add('fp-row');
+  ctl.innerHTML = `<div class="fp-joy" id="fpJoy"><i></i></div><button class="fp-fire" id="fpFire" type="button">🎨<small>اضرب</small></button>`;
+  const joy = ctl.querySelector('#fpJoy'), knob = joy.querySelector('i'); let jid = null;
+  const setJ = e => { const r = joy.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, R = r.width / 2; let dx = (e.clientX - cx) / R, dy = (e.clientY - cy) / R; const m = Math.hypot(dx, dy); if (m > 1) { dx /= m; dy /= m } knob.style.transform = `translate(${dx * R * .55}px,${dy * R * .55}px)`; g.move(dx, dy) };
+  joy.onpointerdown = e => { e.preventDefault(); jid = e.pointerId; joy.setPointerCapture(jid); setJ(e) };
+  joy.onpointermove = e => { if (e.pointerId === jid) setJ(e) };
+  joy.onpointerup = joy.onpointercancel = e => { if (e.pointerId !== jid) return; jid = null; knob.style.transform = ''; g.move(0, 0) };
+  const fire = e => { if (e) e.preventDefault(); if (over) return; const r = g.fire(); const b = ctl.querySelector('#fpFire'); if (b && r) { b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 120) } };
+  ctl.querySelector('#fpFire').onpointerdown = fire;
+  const K = new Set(), kv = () => { const x = (K.has('ArrowRight') || K.has('KeyD') ? 1 : 0) - (K.has('ArrowLeft') || K.has('KeyA') ? 1 : 0), z = (K.has('ArrowDown') || K.has('KeyS') ? 1 : 0) - (K.has('ArrowUp') || K.has('KeyW') ? 1 : 0); g.move(x, z) };
+  const kd = e => { if (!document.getElementById('fpOv')) { document.removeEventListener('keydown', kd); document.removeEventListener('keyup', ku); return } if (e.code === 'Space') return fire(e); if (/Arrow|Key[WASD]/.test(e.code)) { e.preventDefault(); K.add(e.code); kv() } };
+  const ku = e => { K.delete(e.code); kv() }; document.addEventListener('keydown', kd); document.addEventListener('keyup', ku);
+  FP.tm.push(setInterval(() => { if (over || FP.g !== g) return; const el = (performance.now() - t0) / 1000, left = Math.max(0, DUR - el), sc = g.score(), e = document.getElementById('fpInfo');
+    if (e) e.textContent = `⏱ ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')} · 🟢 ${sc.r} - ${sc.b} 🔵`;
+    g.clock(Math.min(1, el / DUR) * .6); g.tower(sc.r === sc.b ? null : sc.r > sc.b ? 'r' : 'b');
+    if (left <= 0) { over = true; const w = sc.r === sc.b ? 'd' : sc.r > sc.b ? 'r' : 'b'; g.final(w); setTimeout(() => { if (FP.g !== g) return;
+      fpMsg(`<b style="font-size:26px">${w === 'r' ? '🏆 فريقك كسب!' : w === 'b' ? '🤖 الفريق الأزرق كسب' : '🤝 تعادل!'}</b><p>🟢 ${sc.r} - ${sc.b} 🔵</p>`, '<button class="btn pri" id="fpAgain" type="button">🔁 العب تاني</button>');
+      const a = document.getElementById('fpAgain'); if (a) a.onclick = () => fpOpen('fort') }, 3200) } }, 250));
+}
 document.addEventListener('click', e => { const b = e.target.closest('#fpGo'); if (b && RACE.sq) fpOpen(RACE.sq.vis) });
 '''
 
@@ -74,6 +117,12 @@ body.fpon .fbslot,body.fpon .bkslot{display:none!important}
 #fpOv .fp-msg[hidden]{display:none}#fpOv .fp-msg p{margin:6px 0 0;font-size:16px}
 #fpOv .fp-toast{position:absolute;top:70px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.6);padding:8px 16px;border-radius:99px;font:800 15px/1.2 var(--f-body,system-ui);font-style:normal;z-index:6;animation:fpT 1.8s ease both;white-space:nowrap}
 @keyframes fpT{0%{opacity:0;transform:translate(-50%,-8px)}12%,80%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
+#fpOv .fp-leg{display:flex;gap:16px;font:800 13px/1 var(--f-body,system-ui)}
+#fpOv .fp-ctl.fp-row{flex-direction:row;justify-content:space-between;direction:ltr}
+#fpOv .fp-joy{position:relative;width:128px;height:128px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.25);touch-action:none}
+#fpOv .fp-joy i{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 4px 12px rgba(0,0,0,.35)}
+#fpOv .fp-fire{width:112px;height:112px;border-radius:50%;border:0;background:radial-gradient(circle at 40% 35%,#4ade80,#16a34a);color:#fff;font-size:38px;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 6px 0 #0f6b30;touch-action:none;cursor:pointer}
+#fpOv .fp-fire small{font:900 14px/1 var(--f-body,system-ui);margin-top:2px}#fpOv .fp-fire.on{transform:translateY(4px);box-shadow:0 2px 0 #0f6b30}
 #fpOv .fp-err{padding:40px;text-align:center}
 .fp-go{margin-top:14px;font-size:17px;padding:12px 22px}
 '''
