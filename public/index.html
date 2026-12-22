@@ -2552,6 +2552,26 @@ html[lang="en"] #qzBuild>.top::after{content:"How to play"}
   #qzBuild>.top>.lim{border:0;padding:0;margin:0}
   #qzBuild>.top::after{flex:1 0 100%}
 }
+
+/* ---------- free play overlay ---------- */
+body.fpon .fbslot,body.fpon .bkslot{display:none!important}
+#fpOv{position:fixed;inset:0;z-index:9000;background:#0d1530;display:flex;flex-direction:column;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
+#fpOv .fp-top{display:flex;align-items:center;gap:10px;padding:10px 14px;background:rgba(0,0,0,.35);font-size:15px}
+#fpOv .fp-top b{flex:1}#fpOv #fpInfo{font-weight:800;background:rgba(255,255,255,.14);padding:4px 12px;border-radius:99px}
+#fpOv .fp-x{width:38px;height:38px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:18px;cursor:pointer}
+#fpOv .fp-host{position:relative;flex:1;min-height:0}#fpOv .fp-host canvas{display:block;width:100%!important;height:100%!important}
+#fpOv .fp-ctl{padding:12px 14px calc(14px + env(safe-area-inset-bottom));background:rgba(0,0,0,.35);display:flex;flex-direction:column;gap:10px;align-items:center}
+#fpOv .fp-meter{position:relative;width:min(520px,100%);height:18px;border-radius:99px;background:rgba(255,255,255,.18);overflow:hidden;direction:ltr}
+#fpOv .fp-meter .z{position:absolute;top:0;bottom:0;background:#22c55e;border-radius:99px;box-shadow:0 0 12px #22c55e}
+#fpOv .fp-meter .n{position:absolute;top:-3px;bottom:-3px;width:6px;margin-left:-3px;left:0;background:#fff;border-radius:3px;box-shadow:0 0 8px #fff}
+#fpOv .fp-big{width:min(520px,100%);padding:16px;border:0;border-radius:18px;background:linear-gradient(#ffd54a,#f59e0b);color:#3b2300;font:900 18px/1.2 var(--f-body,system-ui);box-shadow:0 6px 0 #b45309;cursor:pointer;touch-action:none}
+#fpOv .fp-big.on{transform:translateY(4px);box-shadow:0 2px 0 #b45309;filter:brightness(1.08)}
+#fpOv .fp-msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(10,15,40,.55);text-align:center;z-index:5;padding:20px}
+#fpOv .fp-msg[hidden]{display:none}#fpOv .fp-msg p{margin:6px 0 0;font-size:16px}
+#fpOv .fp-toast{position:absolute;top:70px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.6);padding:8px 16px;border-radius:99px;font:800 15px/1.2 var(--f-body,system-ui);font-style:normal;z-index:6;animation:fpT 1.8s ease both;white-space:nowrap}
+@keyframes fpT{0%{opacity:0;transform:translate(-50%,-8px)}12%,80%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
+#fpOv .fp-err{padding:40px;text-align:center}
+.fp-go{margin-top:14px;font-size:17px;padding:12px 22px}
 </style>
 </head>
 <body>
@@ -5105,7 +5125,7 @@ function drawRaceS() {
   else if (i >= n) key = 'done';
   else key = 'q' + i;
   if (el.dataset.k === key) { const t = el.querySelector('.rtop'); if (t) t.outerHTML = top; return }
-  el.dataset.k = key; clearInterval(RACE.tick); if (sq.vis === 'foot') queueMicrotask(() => footMount(el, sq)); if (sq.vis === 'car') queueMicrotask(() => carMount(el, sq)); if (sq.vis === 'bask') queueMicrotask(() => bbMount(el, sq)); if (sq.mode === 'tug' && !sq.vis) queueMicrotask(() => tg3MountS(el, sq)); if (sq.vis === 'swim') queueMicrotask(() => swMount(el, sq)); if (sq.vis === 'fort') queueMicrotask(() => ftMount(el, sq)); if (sq.vis === 'obby') queueMicrotask(() => obMount(el, sq)); if (sq.vis === 'plat') queueMicrotask(() => pfMount(el, sq));
+  el.dataset.k = key; if (key !== 'done' && FP.vis) fpClose(); clearInterval(RACE.tick); if (sq.vis === 'foot') queueMicrotask(() => footMount(el, sq)); if (sq.vis === 'car') queueMicrotask(() => carMount(el, sq)); if (sq.vis === 'bask') queueMicrotask(() => bbMount(el, sq)); if (sq.mode === 'tug' && !sq.vis) queueMicrotask(() => tg3MountS(el, sq)); if (sq.vis === 'swim') queueMicrotask(() => swMount(el, sq)); if (sq.vis === 'fort') queueMicrotask(() => ftMount(el, sq)); if (sq.vis === 'obby') queueMicrotask(() => obMount(el, sq)); if (sq.vis === 'plat') queueMicrotask(() => pfMount(el, sq));
   if (key === 'start') {
     el.innerHTML = top + `<div class="center rgs">${sq.mode === 'tug' ? tugHello(sq) : sq.vis === 'car' ? carHello(sq) : sq.vis === 'swim' ? swHello(sq) : sq.vis === 'obby' ? obHello(sq) : `<h1>🏁 استعد!</h1><p>${n} أسئلة · جاوب بسرعة واجمع نقاط أكثر</p>`}${sq.vis === 'foot' || sq.vis === 'car' || sq.vis === 'bask' || sq.vis === 'swim' || sq.vis === 'fort' || sq.vis === 'obby' || sq.vis === 'plat' ? '' : `<p><b>🎮 اختر طريقة اللعب</b></p>${rgCards()}`}<button class="rbtn big" id="rsGo">ابدأ 🚀</button></div>`;
     rgBind(el);
@@ -5116,7 +5136,7 @@ function drawRaceS() {
     const dots = Array.from({ length: n }, (_, j) => `<i class="${mine[j] ? (mine[j].ok ? 'y' : 'n') : ''}"></i>`).join('');
     el.innerHTML = top + footSlot(sq) + carSlot(sq) + bbSlot(sq) + tgSlot(sq) + swSlot(sq) + ftSlot(sq) + obSlot(sq) + pfSlot(sq) + `<div class="center">${sq.mode === 'tug' && key === 'end' ? tugResult(sq) : ''}${key === 'end' && sq.vis === 'swim' ? swEndHTML(sq) : key === 'end' && sq.vis === 'car' ? carEndHTML(sq) : key === 'end' ? `<h1>${me < 3 || sq.vis !== 'obby' ? medal(me) : '🏅'}</h1><p style="font-size:24px">${me >= 0 ? `ترتيبك ${me + 1} من ${tot.length}` : ''}</p>` : '<h1>خلصت! 🎉</h1>'}
       <p style="font-size:30px;font-weight:800">⭐ ${my.pts.toLocaleString()} نقطة</p><p>${my.ok} / ${n} إجابات صحيحة</p><div class="dots">${dots}</div>
-      ${key === 'done' ? '<p>انتظر حتى ينهي المعلم الكويز</p>' : ''}</div>`;
+      ${key === 'done' ? '<p>انتظر حتى ينهي المعلم الكويز</p>' + fpBtn(sq) : ''}</div>`;
     if (key === 'end' && me >= 0 && me < 3 && sq.mode !== 'tug' && sq.vis !== 'car' && sq.vis !== 'swim') { confetti(); SFX.applause() }
     return;
   }
@@ -11325,7 +11345,7 @@ function obbyEngine(host, sq, opt = {}) {
     if (mv && mv.t === 'adv') {
       if (mv.j < 0 || mv.k >= 1) {
         if (mv.j >= 0 && mv.hop.pad) { mv.hop.pad.userData.kick = 1 }
-        mv.j++; if (mv.j >= mv.hops.length) { a.at++; a.mv = null; a.land = 1; arrive(a); return idle(a, dt) }
+        mv.j++; if (mv.j >= mv.hops.length) { if (mv.single) { a.mv = null; a.land = 1; if (mv.last) { a.at++; a.hold = null; a.hj = 0; arrive(a) } else { a.hold = mv.hop.f; a.hj = (a.hj || 0) + 1 } return idle(a, dt) } a.at++; a.mv = null; a.land = 1; arrive(a); return idle(a, dt) }
         const h = mv.hops[mv.j]; mv.hop = h; mv.from = r.position.clone(); mv.to = h.f(); mv.k = 0; mv.dur = hopDur(h, mv.from.distanceTo(mv.to), mv.sup);
         const dx = mv.to.x - mv.from.x, dz = mv.to.z - mv.from.z; if (Math.abs(dx) + Math.abs(dz) > .05) mv.yaw = Math.atan2(-dx, -dz);
         if (a.me && opt.onHop) opt.onHop(h.big ? 'big' : h.run ? 'run' : 'hop');
@@ -11346,13 +11366,13 @@ function obbyEngine(host, sq, opt = {}) {
       if (k < .45) { const u = k / .45; r.position.set(lerp(mv.from.x, mv.to.x, u), lerp(mv.from.y, mv.to.y, u) + 1.1 * 4 * u * (1 - u), lerp(mv.from.z, mv.to.z, u)); m.arms.forEach(x => { x.rotation.x = -2.4 }) }
       else { r.position.y -= dt * (6 + (k - .45) * 22); m.spin.rotation.x += dt * 6; m.spin.rotation.z += dt * 3; m.arms.forEach((x, s) => { x.rotation.x = -2.8 + Math.sin(k * 30 + s * 3) * .6 }) }
       m.blob.visible = k < .45;
-      if (k > 1.35) { a.mv = null; r.position.copy(ground(a.at, a)); m.spin.rotation.set(0, 0, 0); m.blob.visible = true; a.pop = 1; a.blink = .9; poof(r.position.clone().add(new T3.Vector3(0, .6, 0))) }
+      if (k > 1.35) { a.mv = null; a.hold = null; a.hj = 0; r.position.copy(ground(a.at, a)); m.spin.rotation.set(0, 0, 0); m.blob.visible = true; a.pop = 1; a.blink = .9; poof(r.position.clone().add(new T3.Vector3(0, .6, 0))) }
       return;
     }
     idle(a, dt);
   }
   function idle(a, dt) {
-    const m = a.m, r = m.root, tt = tNow * 3 + a.ph, g = ground(a.at, a);
+    const m = a.m, r = m.root, tt = tNow * 3 + a.ph, g = a.hold ? a.hold() : ground(a.at, a);
     r.position.x += (g.x - r.position.x) * Math.min(1, dt * 6); r.position.z += (g.z - r.position.z) * Math.min(1, dt * 6);
     const ch = a.cheer > 0 || (party && a.at >= N); if (a.cheer > 0) a.cheer -= dt;
     r.position.y = g.y + (ch ? Math.abs(Math.sin(tt * 1.6)) * .55 : 0);
@@ -11453,6 +11473,13 @@ function obbyEngine(host, sq, opt = {}) {
       const to = clamp(cp, 0, N); if (to <= a.want) return; a.want = to; a.q.push({ t: 'adv', sup: kind === 'super' });
     },
     party() { party = true; partyT = 0 },
+    /* free play (after the quiz, just for fun): the player jumps one hop at a time with the power he chose */
+    jumpInfo(sid) { const a = P.get(sid); if (!a || a.mv || a.at >= N) return null; const hops = plan(a), j = Math.min(a.hj || 0, hops.length - 1), h = hops[j], f = a.m.root.position, t = h.f(), need = Math.hypot(t.x - f.x, t.z - f.z) + Math.abs(t.y - f.y) * .5; return { need, tol: .55 + need * .12, at: a.at, j, n: N } },
+    jump(sid, pw) {
+      const a = P.get(sid), J = this.jumpInfo(sid); if (!J) return null; const hops = plan(a), j = Math.min(a.hj || 0, hops.length - 1), h = hops[j], from = a.m.root.position.clone(), to = h.f(), err = Math.abs(pw - J.need);
+      if (err <= J.tol) { a.mv = { t: 'adv', hops: [h], j: -1, sup: err < J.tol * .3, single: 1, last: j === hops.length - 1 }; return { ok: true, perfect: err < J.tol * .3 } }
+      const d = new T3.Vector3(to.x - from.x, 0, to.z - from.z).normalize(), land = from.clone().addScaledVector(d, Math.max(.6, pw)); a.mv = { t: 'fall', k: 0, from, to: land, ph: 0 }; return { ok: false, short: pw < J.need };
+    },
     stop() { alive = false; cancelAnimationFrame(raf); ro.disconnect(); if (tagBox) tagBox.innerHTML = ''; scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { if (m.map) m.map.dispose(); m.dispose() }) }); R.dispose(); R.domElement.remove() },
     _dbg: { P, cam, scene, R, CP, SEGS },
   };
@@ -11843,6 +11870,57 @@ function platEngine(root, sq, opts) {
   };
   return api;
 }
+
+/* ======================= free play after the quiz (just for fun, against the computer) ======================= */
+const FP = { g: null, tm: [], vis: '', bots: [] };
+const FP_GAMES = { obby: { t: '🧗 مغامرة القفز', go: fpObby } };
+const fpBtn = sq => FP_GAMES[sq.vis] ? `<button class="btn pri fp-go" id="fpGo" type="button">🎮 العب ${FP_GAMES[sq.vis].t.replace(/^\S+\s/, '')} للتسلية</button><p class="muted" style="font-size:13px;margin-top:6px">لحد ما زمايلك يخلصوا — لعب بس، مش هيأثر على نقاطك</p>` : '';
+function fpClose() {
+  FP.tm.forEach(t => { clearInterval(t); clearTimeout(t) }); FP.tm = [];
+  if (FP.g) { try { FP.g.stop() } catch (e) {} FP.g = null }
+  const o = document.getElementById('fpOv'); if (o) o.remove(); document.body.classList.remove('fpon'); FP.vis = '';
+}
+function fpOpen(vis) {
+  fpClose(); const G = FP_GAMES[vis]; if (!G) return; FP.vis = vis;
+  const o = document.createElement('div'); o.id = 'fpOv';
+  o.innerHTML = `<div class="fp-top"><b>${G.t} · للتسلية</b><span id="fpInfo"></span><button class="fp-x" id="fpX" type="button" aria-label="إغلاق">✕</button></div><div class="fp-host"></div><div class="fp-msg" id="fpMsg" hidden></div><div class="fp-ctl" id="fpCtl"></div>`;
+  document.body.appendChild(o); document.body.classList.add('fpon'); o.querySelector('#fpX').onclick = fpClose;
+  audio(); loadThree().then(() => { if (FP.vis === vis && document.getElementById('fpOv') === o) G.go(o) }).catch(() => { o.querySelector('.fp-host').innerHTML = '<p class="fp-err">تعذّر تحميل اللعبة — تحقق من الإنترنت</p>' });
+}
+function fpMsg(html, btns) { const m = document.getElementById('fpMsg'); if (!m) return; m.hidden = !html; m.innerHTML = html ? `<div>${html}</div>${btns || ''}` : '' }
+function fpToast(t) { const o = document.getElementById('fpOv'); if (!o) return; const i = document.createElement('i'); i.className = 'fp-toast'; i.textContent = t; o.appendChild(i); setTimeout(() => i.remove(), 1800) }
+
+/* ---------- «مغامرة القفز»: hold the button, let go when the needle is in the green, reach the trophy before the computer ---------- */
+function fpObby(o) {
+  const host = o.querySelector('.fp-host'), N = 8, ME = 'me';
+  host.innerHTML = '<div class="ob-tags"></div>';
+  const order = [], bots = [{ sid: 'b1', name: '🤖 سريع', col: '#4cc9f0' }, { sid: 'b2', name: '🤖 نطّاط', col: '#ff6b6b' }, { sid: 'b3', name: '🤖 هادي', col: '#b388ff' }];
+  const g = FP.g = obbyEngine(host, { id: 'fp' + Date.now(), n: N }, { lite: true, tags: host.querySelector('.ob-tags'),
+    onHop: k => { if (k !== 'run') obSnd(k === 'big' ? 'big' : 'hop') }, onFlag: (i, f) => { obSnd(f ? 'fin' : 'flag'); info() },
+    onFinish: sid => { if (order.includes(sid)) return; order.push(sid); const b = bots.find(x => x.sid === sid); if (b) fpToast(`${b.name} وصل للكأس!`); if (sid === ME) done() } });
+  g.sync([{ sid: ME, me: true, col: '#ffd54a', idx: 0, cp: 0 }, ...bots.map((b, i) => ({ sid: b.sid, col: b.col, idx: i + 1, name: b.name, cp: 0 }))]);
+  const info = () => { const J = g.jumpInfo(ME), at = J ? J.at : order.includes(ME) ? N : null, e = document.getElementById('fpInfo'); if (e && at != null) e.textContent = `🚩 ${at} / ${N}` };
+  const ctl = o.querySelector('#fpCtl');
+  ctl.innerHTML = `<div class="fp-meter"><i class="z"></i><i class="n"></i></div><button class="fp-big" id="fpJump" type="button">⬆️ اضغط مطوّلًا وسيب عند الأخضر</button>`;
+  const z = ctl.querySelector('.z'), nd = ctl.querySelector('.n'), btn = ctl.querySelector('#fpJump');
+  let J = null, maxD = 1, hold = 0, t0 = 0, raf = 0, k = 0, hk = '';
+  const aim = () => { J = g.jumpInfo(ME); if (!J) { z.style.width = '0'; return } const key = J.at + ':' + J.j; if (key !== hk) { hk = key; maxD = J.need * (1.55 + Math.random() * .55) } maxD = Math.max(maxD, (J.need + J.tol) * 1.08); z.style.left = ((J.need - J.tol) / maxD * 100) + '%'; z.style.width = (2 * J.tol / maxD * 100) + '%' };
+  const tick = () => { if (!hold) return; k = 1 - Math.abs(((performance.now() - t0) / 1000 * 1.25) % 2 - 1); nd.style.left = (k * 100) + '%'; raf = requestAnimationFrame(tick) };
+  btn.onpointerdown = e => { e.preventDefault(); if (hold || order.includes(ME)) return; aim(); if (!J) return; hold = 1; t0 = performance.now(); btn.classList.add('on'); tick() };
+  const up = () => { if (!hold) return; hold = 0; cancelAnimationFrame(raf); btn.classList.remove('on'); const r = g.jump(ME, k * maxD); if (!r) return;
+    if (!r.ok) { setTimeout(() => obSnd('fall'), 350); fpToast(r.short ? '💨 قصيرة! رجعت للعلم' : '💨 طويلة أوي! رجعت للعلم') } else if (r.perfect) fpToast('⚡ قفزة مثالية!') ; setTimeout(info, 900) };
+  btn.onpointerup = up; btn.onpointerleave = up; btn.onpointercancel = up;
+  // the computer players: most of their jumps land, some fall
+  const next = {}; bots.forEach((b, i) => next[b.sid] = performance.now() + 1500 + i * 400);
+  FP.tm.push(setInterval(() => { if (!hold) aim() }, 120));   // the green zone follows the moving islands
+  FP.tm.push(setInterval(() => { const now = performance.now(); for (const b of bots) { if (now < next[b.sid] || order.includes(b.sid)) continue; const I = g.jumpInfo(b.sid); if (!I) continue;
+    const okj = Math.random() < (b.sid === 'b1' ? .8 : b.sid === 'b2' ? .72 : .66); g.jump(b.sid, okj ? I.need + (Math.random() - .5) * I.tol : I.need + (Math.random() < .5 ? -1 : 1) * (I.tol + .7)); next[b.sid] = now + 1100 + Math.random() * 1300 } }, 200));
+  function done() { const pl = order.indexOf(ME) + 1, e = document.getElementById('fpInfo'); if (e) e.textContent = `🚩 ${N} / ${N}`; z.style.width = '0'; g.party(); obSnd('fin'); confetti();
+    fpMsg(`<b style="font-size:26px">${pl === 1 ? '🏆 المركز الأول!' : pl === 2 ? '🥈 المركز التاني' : pl === 3 ? '🥉 المركز التالت' : '🏁 وصلت!'}</b><p>وصلت للكأس ${pl === 1 ? 'قبل الكمبيوتر 💪' : ''}</p>`, '<button class="btn pri" id="fpAgain" type="button">🔁 العب تاني</button>');
+    const a = document.getElementById('fpAgain'); if (a) a.onclick = () => fpOpen('obby') }
+  info();
+}
+document.addEventListener('click', e => { const b = e.target.closest('#fpGo'); if (b && RACE.sq) fpOpen(RACE.sq.vis) });
 
 /* ======================= STUDENT ======================= */
 const S = { code: null, sid: null, meta: {}, tMap: new Map(), mine: new Map(), marks: new Map(), bg: { type: 'plain', img: null }, unsubs: [], board: null, tool: null, seen: false, ready: false };
@@ -13898,7 +13976,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '3f9536bd23';
+const BUILD = 'a9bdc874e9';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();

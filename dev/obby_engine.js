@@ -175,7 +175,7 @@ function obbyEngine(host, sq, opt = {}) {
     if (mv && mv.t === 'adv') {
       if (mv.j < 0 || mv.k >= 1) {
         if (mv.j >= 0 && mv.hop.pad) { mv.hop.pad.userData.kick = 1 }
-        mv.j++; if (mv.j >= mv.hops.length) { a.at++; a.mv = null; a.land = 1; arrive(a); return idle(a, dt) }
+        mv.j++; if (mv.j >= mv.hops.length) { if (mv.single) { a.mv = null; a.land = 1; if (mv.last) { a.at++; a.hold = null; a.hj = 0; arrive(a) } else { a.hold = mv.hop.f; a.hj = (a.hj || 0) + 1 } return idle(a, dt) } a.at++; a.mv = null; a.land = 1; arrive(a); return idle(a, dt) }
         const h = mv.hops[mv.j]; mv.hop = h; mv.from = r.position.clone(); mv.to = h.f(); mv.k = 0; mv.dur = hopDur(h, mv.from.distanceTo(mv.to), mv.sup);
         const dx = mv.to.x - mv.from.x, dz = mv.to.z - mv.from.z; if (Math.abs(dx) + Math.abs(dz) > .05) mv.yaw = Math.atan2(-dx, -dz);
         if (a.me && opt.onHop) opt.onHop(h.big ? 'big' : h.run ? 'run' : 'hop');
@@ -196,13 +196,13 @@ function obbyEngine(host, sq, opt = {}) {
       if (k < .45) { const u = k / .45; r.position.set(lerp(mv.from.x, mv.to.x, u), lerp(mv.from.y, mv.to.y, u) + 1.1 * 4 * u * (1 - u), lerp(mv.from.z, mv.to.z, u)); m.arms.forEach(x => { x.rotation.x = -2.4 }) }
       else { r.position.y -= dt * (6 + (k - .45) * 22); m.spin.rotation.x += dt * 6; m.spin.rotation.z += dt * 3; m.arms.forEach((x, s) => { x.rotation.x = -2.8 + Math.sin(k * 30 + s * 3) * .6 }) }
       m.blob.visible = k < .45;
-      if (k > 1.35) { a.mv = null; r.position.copy(ground(a.at, a)); m.spin.rotation.set(0, 0, 0); m.blob.visible = true; a.pop = 1; a.blink = .9; poof(r.position.clone().add(new T3.Vector3(0, .6, 0))) }
+      if (k > 1.35) { a.mv = null; a.hold = null; a.hj = 0; r.position.copy(ground(a.at, a)); m.spin.rotation.set(0, 0, 0); m.blob.visible = true; a.pop = 1; a.blink = .9; poof(r.position.clone().add(new T3.Vector3(0, .6, 0))) }
       return;
     }
     idle(a, dt);
   }
   function idle(a, dt) {
-    const m = a.m, r = m.root, tt = tNow * 3 + a.ph, g = ground(a.at, a);
+    const m = a.m, r = m.root, tt = tNow * 3 + a.ph, g = a.hold ? a.hold() : ground(a.at, a);
     r.position.x += (g.x - r.position.x) * Math.min(1, dt * 6); r.position.z += (g.z - r.position.z) * Math.min(1, dt * 6);
     const ch = a.cheer > 0 || (party && a.at >= N); if (a.cheer > 0) a.cheer -= dt;
     r.position.y = g.y + (ch ? Math.abs(Math.sin(tt * 1.6)) * .55 : 0);
@@ -303,6 +303,13 @@ function obbyEngine(host, sq, opt = {}) {
       const to = clamp(cp, 0, N); if (to <= a.want) return; a.want = to; a.q.push({ t: 'adv', sup: kind === 'super' });
     },
     party() { party = true; partyT = 0 },
+    /* free play (after the quiz, just for fun): the player jumps one hop at a time with the power he chose */
+    jumpInfo(sid) { const a = P.get(sid); if (!a || a.mv || a.at >= N) return null; const hops = plan(a), j = Math.min(a.hj || 0, hops.length - 1), h = hops[j], f = a.m.root.position, t = h.f(), need = Math.hypot(t.x - f.x, t.z - f.z) + Math.abs(t.y - f.y) * .5; return { need, tol: .55 + need * .12, at: a.at, j, n: N } },
+    jump(sid, pw) {
+      const a = P.get(sid), J = this.jumpInfo(sid); if (!J) return null; const hops = plan(a), j = Math.min(a.hj || 0, hops.length - 1), h = hops[j], from = a.m.root.position.clone(), to = h.f(), err = Math.abs(pw - J.need);
+      if (err <= J.tol) { a.mv = { t: 'adv', hops: [h], j: -1, sup: err < J.tol * .3, single: 1, last: j === hops.length - 1 }; return { ok: true, perfect: err < J.tol * .3 } }
+      const d = new T3.Vector3(to.x - from.x, 0, to.z - from.z).normalize(), land = from.clone().addScaledVector(d, Math.max(.6, pw)); a.mv = { t: 'fall', k: 0, from, to: land, ph: 0 }; return { ok: false, short: pw < J.need };
+    },
     stop() { alive = false; cancelAnimationFrame(raf); ro.disconnect(); if (tagBox) tagBox.innerHTML = ''; scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => { if (m.map) m.map.dispose(); m.dispose() }) }); R.dispose(); R.domElement.remove() },
     _dbg: { P, cam, scene, R, CP, SEGS },
   };
