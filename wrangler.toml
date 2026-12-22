@@ -16,6 +16,8 @@ tag = "v1"
 new_sqlite_classes = ["Room"]
 
 [vars]
+# live voice only for the teachers the admin switches on, under a monthly cap (BoardPro has no gate)
+VOICE_GATE = "1"
 # ضع هنا معرّف مشروع Firebase الجديد (Project ID)
 FIREBASE_PROJECT_ID = "boardplus-eb6b1"
 # معلمو «صقر» يفتحوا BoardPlus من جوه صقر بنفس حسابهم

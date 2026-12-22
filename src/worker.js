@@ -136,9 +136,21 @@ const FILE_MAX = 40 * 1024 * 1024, ROOM_FILES_MAX = 150 * 1024 * 1024, FILE_CHUN
 /* ---------------- live voice (BoardPro): a thin proxy to Cloudflare Realtime (SFU) ----------------
    Works only where the RTC_APP_ID / RTC_APP_SECRET secrets are set; the app secret never reaches the browser. */
 const RTC_API = 'https://rtc.live.cloudflare.com/v1/apps/';
+const roomGet = async (env, room, path, adm) => (await (await roomStub(env, room).fetch(new Request('https://room/get?path=' + encodeURIComponent(path), { headers: new Headers({ 'X-Room': room, 'X-Admin': adm ? '1' : '' }) }))).json().catch(() => ({}))).v;
+const vMonth = () => new Date().toISOString().slice(0, 7);
+// BoardPlus (VOICE_GATE): live voice only for the teachers the admin switched on, and only under the monthly cap (GB, default 800)
+async function voiceGate(env, code) {
+  if (!env.VOICE_GATE) return { ok: true };
+  if (!/^\d{6}$/.test(code || '')) return { ok: false, why: 'off' };
+  const owner = await roomGet(env, 's:' + code, 'meta/owner'); if (!owner) return { ok: false, why: 'off' };
+  if ((await roomGet(env, 'd', `teachers/${owner}/voice`, true)) !== true) return { ok: false, why: 'off' };
+  const cap = +(await roomGet(env, 'd', 'settings/voiceCap', true)) || 800, used = +(await roomGet(env, 'd', `stats/voice/${vMonth()}/b`, true)) || 0;
+  if (used >= cap * 1e9) return { ok: false, why: 'cap' };
+  return { ok: true, owner };
+}
 async function voice(req, url, env) {
   const on = !!(env.RTC_APP_ID && env.RTC_APP_SECRET), op = url.pathname.slice('/api/voice/'.length);
-  if (op === 'cfg') return json({ on });
+  if (op === 'cfg') { if (!on) return json({ on }); const g = env.VOICE_GATE ? await voiceGate(env, url.searchParams.get('code')) : { ok: true }; return json({ on: g.ok, why: g.why || '', gate: !!env.VOICE_GATE }) }
   if (!on) return json({ error: 'off' }, 404);
   const call = async (method, p, body) => {
     const r = await fetch(RTC_API + env.RTC_APP_ID + p, { method, headers: { authorization: 'Bearer ' + env.RTC_APP_SECRET, 'content-type': 'application/json' }, body: body == null ? undefined : JSON.stringify(body) });
@@ -146,6 +158,7 @@ async function voice(req, url, env) {
   };
   if (op === 'new' && req.method === 'POST') {                        // a voice connection for someone in an open class
     const code = url.searchParams.get('code') || ''; if (!/^\d{6}$/.test(code)) return json({ error: 'bad' }, 400);
+    { const g = await voiceGate(env, code); if (!g.ok) return json({ error: g.why === 'cap' ? 'cap' : 'not allowed' }, 403) }
     const g = await (await roomStub(env, 's:' + code).fetch(new Request('https://room/get?path=meta/active', { headers: new Headers({ 'X-Room': 's:' + code }) }))).json().catch(() => ({}));
     if (g.v !== true) return json({ error: 'no session' }, 404);
     const r = await fetch(RTC_API + env.RTC_APP_ID + '/sessions/new', { method: 'POST', headers: { authorization: 'Bearer ' + env.RTC_APP_SECRET } });
@@ -159,6 +172,13 @@ async function voice(req, url, env) {
       } catch (e) {}
     }
     return json(out);
+  }
+  if (op === 'use' && req.method === 'POST') {
+    const code = url.searchParams.get('code') || ''; if (!/^\d{6}$/.test(code)) return json({ error: 'bad' }, 400);
+    const b = Math.max(0, Math.min(30e6, Math.floor(+((await req.json().catch(() => ({}))).b) || 0))); if (!b) return json({ ok: true });
+    const owner = await roomGet(env, 's:' + code, 'meta/owner'); if (!owner) return json({ ok: true });
+    await roomStub(env, 'd').fetch(new Request('https://room/vuse', { method: 'POST', headers: new Headers({ 'X-Room': 'd' }), body: JSON.stringify({ uid: owner, b, m: vMonth() }) }));
+    return json({ ok: true });
   }
   const sid = url.searchParams.get('sid') || ''; if (!/^[A-Za-z0-9_-]{8,100}$/.test(sid)) return json({ error: 'bad' }, 400);
   const txt = await req.text(); if (txt.length > 200000) return json({ error: 'big' }, 413);
@@ -421,7 +441,7 @@ export class Room extends DurableObject {
   canWrite(a, s, v) {
     const k = this.kind;
     if (k === 'g' || k === 'b') return true;           // games are open; banks are gated when the socket opens
-    if (k === 'd') return !!a.adm || (s[0] === 'teachers' && s[1] === a.uid && s.length === 3 && ((['name', 'live', 'lang'].includes(s[2]) && JSON.stringify(v || '').length < 2000) || (s[2] === 'photo' && (v == null || (typeof v === 'string' && v.length < 150000 && /^(data:image\/(jpeg|png|webp);base64,|https:\/\/)/.test(v)))) || (s[2] === 'photoSet' && (v == null || v === true))));
+    if (k === 'd') return !!a.adm || (s[0] === 'teachers' && s[1] === a.uid && s.length === 3 && ((['name', 'live', 'lang', 'uihide'].includes(s[2]) && JSON.stringify(v || '').length < 2000) || (s[2] === 'photo' && (v == null || (typeof v === 'string' && v.length < 150000 && /^(data:image\/(jpeg|png|webp);base64,|https:\/\/)/.test(v)))) || (s[2] === 'photoSet' && (v == null || v === true))));
     if (a.role === 't') return true;                   // the session's teacher
     if (getIn(this.tree, ['meta', 'active']) !== true) return false;
     if (s[0] === 'roster' && s.length >= 2) {
@@ -602,6 +622,11 @@ export class Room extends DurableObject {
       const tj = getIn(this.tree, ['teachers', uid, 'joins']), base = tj == null ? (+getIn(this.tree, ['teachers', uid, 'students']) || 0) : tj;
       let sj = getIn(this.tree, ['stats', 'joins']); if (sj == null) sj = Object.values(getIn(this.tree, ['teachers']) || {}).reduce((a, t) => a + (+(t && t.students) || 0), 0);
       this.apply({ internal: true }, [[['teachers', uid, 'joins'], base + n], [['stats', 'joins'], sj + n], [['stats', 'jdays', day], (getIn(this.tree, ['stats', 'jdays', day]) || 0) + n]]);
+      return json({ ok: true });
+    }
+    if (url.pathname === '/vuse' && req.method === 'POST' && this.kind === 'd') {   // directory: live-voice bytes this month (total and per teacher)
+      const q = await req.json().catch(() => ({})), b = Math.max(0, Math.min(30e6, Math.floor(+q.b) || 0)), m = /^\d{4}-\d{2}$/.test(q.m) ? q.m : '', uid = String(q.uid || '').slice(0, 128);
+      if (b && m && uid && !/[.#$\[\]/]/.test(uid)) this.apply({ internal: true }, [[['stats', 'voice', m, 'b'], (+getIn(this.tree, ['stats', 'voice', m, 'b']) || 0) + b], [['stats', 'voice', m, 't', uid], (+getIn(this.tree, ['stats', 'voice', m, 't', uid]) || 0) + b]]);
       return json({ ok: true });
     }
     if (url.pathname === '/stat' && req.method === 'POST') {            // directory: count a new session
