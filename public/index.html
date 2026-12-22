@@ -2583,6 +2583,16 @@ body.fpon .fbslot,body.fpon .bkslot{display:none!important}
 #fpOv .fp-st{background:radial-gradient(circle at 40% 35%,#38bdf8,#0369a1);box-shadow:0 6px 0 #0c4a6e}#fpOv .fp-hint{font:800 13px/1.3 var(--f-body,system-ui);opacity:.8;text-align:center;flex:1}
 #fpOv .fp-err{padding:40px;text-align:center}
 .fp-go{margin-top:14px;font-size:17px;padding:12px 22px}
+
+/* ---------- the question review on the students' screens ---------- */
+.rqv-s{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;background:#fbfcff;color:#16233d;direction:rtl}
+.rqv-top{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#eef2ff;border-bottom:1px solid #dbe2f3;font-size:15px}
+.rqv-live{background:#ef4444;color:#fff;font-weight:800;padding:4px 12px;border-radius:99px;animation:rqvP 1.6s ease-in-out infinite}@keyframes rqvP{50%{opacity:.75}}
+.rqv-fit{position:relative;flex:1;min-height:0;overflow:hidden}
+.rqv-m{position:absolute;transform-origin:0 0}
+.rqv-m .rqb{display:grid;box-sizing:border-box}
+.rqv-m .rqv-cv{pointer-events:none;cursor:default}
+.rq-live{background:#ef4444;color:#fff;font-weight:800;font-size:12.5px;padding:3px 10px;border-radius:99px;margin-inline-start:6px;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -5066,7 +5076,7 @@ async function endRace() {
 }
 function closeRace() {
   pfStop(); pfStopS(); obStop(); obStopS(); ftStop(); ftStopS(); ftSkin(false); tg3Stop(); tg3StopS(); footStop(); carStop(); carStopS(); swStop(); swStopS(); bbStop(); bbStopS(); { const e = document.getElementById('raceT'); if (e && e.classList.contains('fbfull')) { e.classList.remove('fbfull'); try { document.fullscreenElement && document.exitFullscreen() } catch (x) {} } }
-  const b = `sessions/${T.code}`; RACE.open = false; raceEl('raceT').hidden = true;
+  const b = `sessions/${T.code}`; RACE.open = false; raceEl('raceT').hidden = true; DB.remove(`${b}/rqv`).catch(() => {});
   if (RACE.sq && RACE.sq.st === 'end') ['sq', 'sqi', 'sqk', 'sqa'].forEach(p => DB.remove(`${b}/${p}`));
   drawRaceFab();
 }
@@ -6151,7 +6161,7 @@ function anHTML(sq, a) {
 }
 const RQ = { key: null, imgs: new Map(), ink: new Map(), pad: { t: 'pen', c: '#e0242f', k: 1 } };
 function tImg(i) { const k = RACE.sq.id + ':' + i; if (!RQ.imgs.has(k)) RQ.imgs.set(k, DB.get(`sessions/${T.code}/sqi/${i}`).catch(() => null)); return RQ.imgs.get(k) }
-function inkPad(box, map) {
+function inkPad(box, map, onInk) {
   const P = RQ.pad, hist = [...map.keys()]; let cur = null;
   const bar = document.createElement('div'); bar.className = 'inkbar rqbar';
   bar.innerHTML = [['pen', 'قلم'], ['cal', 'قلم الخط العربي'], ['er', 'ممسحة']].map(([t, n]) => `<button data-pt="${t}" title="${n}">${svgI(t)}</button>`).join('') + '<i class="isep"></i>'
@@ -6164,17 +6174,60 @@ function inkPad(box, map) {
   const paint = () => { const x = cv.getContext('2d'), d = cv.width / Math.max(1, cv.getBoundingClientRect().width); x.clearRect(0, 0, cv.width, cv.height); map.forEach(s => drawStroke(x, s, d)) };
   const pt = e => { const r = cv.getBoundingClientRect(); return [Math.round(e.clientX - r.left), Math.round(e.clientY - r.top)] };
   cv.addEventListener('pointerdown', e => { if (cur) return; e.preventDefault(); cv.setPointerCapture(e.pointerId); const id = 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-    cur = { id, s: { t: P.t, c: P.c, w: (P.t === 'er' ? 16 : 4) * P.k, p: pt(e) } }; map.set(id, cur.s); paint() });
-  cv.addEventListener('pointermove', e => { if (!cur) return; (e.getCoalescedEvents ? e.getCoalescedEvents() : [e]).forEach(ev => cur.s.p.push(...pt(ev))); paint() });
-  ['pointerup', 'pointercancel'].forEach(t => cv.addEventListener(t, () => { if (cur) { hist.push(cur.id); cur = null } }));
+    cur = { id, s: { t: P.t, c: P.c, w: (P.t === 'er' ? 16 : 4) * P.k, p: pt(e) } }; map.set(id, cur.s); paint(); onInk && onInk(id, cur.s) });
+  cv.addEventListener('pointermove', e => { if (!cur) return; (e.getCoalescedEvents ? e.getCoalescedEvents() : [e]).forEach(ev => cur.s.p.push(...pt(ev))); paint(); onInk && onInk(cur.id, cur.s) });
+  ['pointerup', 'pointercancel'].forEach(t => cv.addEventListener(t, () => { if (cur) { onInk && onInk(cur.id, cur.s); hist.push(cur.id); cur = null } }));
   bar.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.pt) P.t = b.dataset.pt; else if (b.dataset.pc) { P.c = b.dataset.pc; if (P.t === 'er') P.t = 'pen' } else if (b.dataset.pk) P.k = +b.dataset.pk;
-    else if (b.dataset.pa === 'undo') { const id = hist.pop(); if (id) { map.delete(id); paint() } } else if (b.dataset.pa === 'clear') { map.clear(); hist.length = 0; paint() }
+    else if (b.dataset.pa === 'undo') { const id = hist.pop(); if (id) { map.delete(id); paint(); onInk && onInk(id, null) } } else if (b.dataset.pa === 'clear') { map.clear(); hist.length = 0; paint(); onInk && onInk(null) }
     sync();
   };
   const ro = new ResizeObserver(size); ro.observe(cv); sync(); size();
   return { stop: () => ro.disconnect() };
+}
+/* ======================= the question review, live on the students' screens ======================= */
+const RQV = { t: 0, ink: {}, pend: new Map(), sendT: 0, el: null, last: null };
+function rqvLay(v) {   // the teacher's exact layout, so the students' copy can be rebuilt at the same size
+  const b = v.querySelector('.rqb'), o = v.querySelector('.rqopts'), q = v.querySelector('.rqo'); if (!b || !o) return null; const cb = getComputedStyle(b), r = b.getBoundingClientRect();
+  const pick = (el, ks) => { if (!el) return {}; const c = getComputedStyle(el), x = {}; ks.forEach(k => x[k] = c[k]); return x };
+  return { W: Math.round(r.width), H: Math.round(r.height), lay: { c: cb.gridTemplateColumns, r: cb.gridTemplateRows, pd: cb.padding, g: cb.gap, o: pick(o, ['display', 'flexDirection', 'flexWrap', 'gridTemplateColumns', 'gap', 'justifyContent']), q: pick(q, ['display', 'gridTemplateColumns', 'padding', 'gap', 'textAlign', 'flex', 'minWidth', 'fontSize']) } };
+}
+function rqvPub(v, i, extra) {
+  if (ROLE !== 't' || !T.code || T.watch || !RACE.sq) return; const L = rqvLay(v); if (!L || !L.W) return;
+  const head = v.querySelector('.rqh b') ? v.querySelector('.rqh b').outerHTML : '';
+  const d = { id: RACE.sq.id, i, ...L, opts: v.querySelector('.rqopts').innerHTML, head, at: DB.ts(), ...(extra || {}) };
+  (extra && extra.ink ? DB.set(`sessions/${T.code}/rqv`, d) : DB.update(`sessions/${T.code}/rqv`, d)).catch(() => {});   // a plain update keeps the writing
+}
+function rqvInk(id, s) {   // one stroke (or its removal; id null = clear all)
+  if (ROLE !== 't' || !T.code || T.watch) return;
+  if (id === null) { RQV.pend.clear(); DB.set(`sessions/${T.code}/rqv/ink`, null).catch(() => {}); return }
+  RQV.pend.set(id, s ? { ...s, p: s.p.slice() } : null);
+  if (!RQV.sendT) RQV.sendT = setTimeout(() => { RQV.sendT = 0; const up = {}; RQV.pend.forEach((v, k) => up[k] = v); RQV.pend.clear(); DB.update(`sessions/${T.code}/rqv/ink`, up).catch(() => {}) }, 90);
+}
+function rqvOff() { if (ROLE === 't' && T.code && !T.watch) DB.remove(`sessions/${T.code}/rqv`).catch(() => {}) }
+/* the student */
+function rqvShow(d) {
+  RQV.last = d; const host = document.body, sq = RACE.sq;
+  if (!d || !sq || d.id !== sq.id || !host) { if (RQV.el) { RQV.el.remove(); RQV.el = null } return }
+  if (typeof FP !== 'undefined' && FP.on) fpClose();   // the teacher's explanation comes before free play
+  let el = RQV.el; if (!el || !el.isConnected) {
+    el = RQV.el = document.createElement('div'); el.className = 'rqv-s';
+    el.innerHTML = `<div class="rqv-top"><span class="rqv-live">📡 المعلم بيشرح</span><span class="rqv-h"></span></div><div class="rqv-fit"><div class="rqv-m"><div class="rqb"><div class="rqimg"><img alt=""></div><div class="rqopts"></div><canvas class="rqcv rqv-cv"></canvas></div></div></div>`;
+    host.appendChild(el); new ResizeObserver(() => rqvFit()).observe(el.querySelector('.rqv-fit'));
+  }
+  const m = el.querySelector('.rqv-m'), b = el.querySelector('.rqb'), o = el.querySelector('.rqopts');
+  m.style.width = d.W + 'px'; m.style.height = d.H + 'px';
+  const L = d.lay || {}; Object.assign(b.style, { gridTemplateColumns: L.c || '', gridTemplateRows: L.r || '', padding: L.pd || '', gap: L.g || '', height: '100%' }); Object.assign(o.style, L.o || {});
+  el.querySelector('.rqv-h').innerHTML = d.head || ''; o.innerHTML = d.opts || ''; o.querySelectorAll('.rqo').forEach(x => Object.assign(x.style, L.q || {}));
+  if (el.dataset.i !== String(d.i)) { el.dataset.i = String(d.i); const im = el.querySelector('img'); im.removeAttribute('src'); DB.get(`sessions/${S.code}/sqi/${d.i}`).catch(() => null).then(src => { if (src && RQV.el === el && el.dataset.i === String(d.i)) im.src = src }) }
+  rqvFit(); rqvDraw();
+}
+function rqvFit() { const el = RQV.el, d = RQV.last; if (!el || !d) return; const f = el.querySelector('.rqv-fit'), r = f.getBoundingClientRect(), s = Math.min(r.width / d.W, r.height / d.H) || 1; const m = el.querySelector('.rqv-m'); m.style.transform = `scale(${s})`; m.style.left = ((r.width - d.W * s) / 2) + 'px'; m.style.top = ((r.height - d.H * s) / 2) + 'px'; rqvDraw() }
+function rqvDraw() {
+  const el = RQV.el, d = RQV.last; if (!el || !d) return; const cv = el.querySelector('.rqv-cv'), q = Math.min(3, (devicePixelRatio || 1) * (el.querySelector('.rqv-fit').getBoundingClientRect().width / d.W || 1) + .5);
+  const w = Math.round(d.W * q), h = Math.round(d.H * q); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h }
+  const x = cv.getContext('2d'); x.clearRect(0, 0, w, h); Object.keys(d.ink || {}).sort().forEach(k => { try { drawStroke(x, d.ink[k], q) } catch (e) {} });
 }
 async function rqOpen(i, order) {
   const sq = RACE.sq; if (!sq || !(sq.n > 0)) return; order = order && order.length ? order : [...Array(sq.n).keys()]; if (!order.includes(i)) i = order[0];
@@ -6185,14 +6238,15 @@ async function rqOpen(i, order) {
   const opts = () => { const x = qStats(sq, RACE.a)[i] || { ok: 0, no: 0, c: {} }, t = x.ok + x.no;
     return KIND_OPTS(kind).map(c => { const k = x.c[c] || 0, a = reveal && c === ans; return `<div class="rqo${a ? ' ans' : ''}"><b>${optLabel(c, kind)}</b><span class="bar"><i style="width:${t ? k / t * 100 : 0}%"></i></span><small>${k}</small>${a ? '<em>✓ الإجابة الصحيحة</em>' : ''}</div>` }).join('') };
   const head = () => { const x = qStats(sq, RACE.a)[i] || { ok: 0, no: 0 }, t = x.ok + x.no;
-    return `<b>📐 السؤال ${i + 1} من ${sq.n}</b><span class="rqs ok">✓ ${x.ok} صحيحة</span><span class="rqs no">✗ ${x.no} خاطئة</span><span class="rqs">${t ? Math.round(x.ok / t * 100) + '% من الإجابات صحيحة' : 'لم يُجب أحد بعد'}</span><span class="grow"></span>
+    return `<b>📐 السؤال ${i + 1} من ${sq.n}</b><span class="rq-live" title="الطلاب شايفين السؤال والكتابة عليه">📡 معروض للطلاب</span><span class="rqs ok">✓ ${x.ok} صحيحة</span><span class="rqs no">✗ ${x.no} خاطئة</span><span class="rqs">${t ? Math.round(x.ok / t * 100) + '% من الإجابات صحيحة' : 'لم يُجب أحد بعد'}</span><span class="grow"></span>
       <button class="rbtn pri" data-a="rev">${reveal ? '🙈 إخفاء الإجابة' : '👁 إظهار الإجابة'}</button><button class="rbtn" data-a="prev" ${pos <= 0 ? 'disabled' : ''}>→ السابق</button><button class="rbtn" data-a="next" ${pos >= order.length - 1 ? 'disabled' : ''}>التالي ←</button><button class="rbtn red" data-a="x">✕ إغلاق</button>` };
   v.innerHTML = `<div class="rqh">${head()}</div><div class="rqb"><div class="rqimg"><img alt="سؤال ${i + 1}"></div><div class="rqopts">${opts()}</div></div>`;
   tImg(i).then(src => { const im = v.querySelector('img'); if (src && im) im.src = src });
-  const k = sq.id + ':' + i; if (!RQ.ink.has(k)) RQ.ink.set(k, new Map()); v._pad = inkPad(v.querySelector('.rqb'), RQ.ink.get(k));
-  v._upd = () => { v.querySelector('.rqh').innerHTML = head(); v.querySelector('.rqopts').innerHTML = opts() };
+  const k = sq.id + ':' + i; if (!RQ.ink.has(k)) RQ.ink.set(k, new Map()); v._pad = inkPad(v.querySelector('.rqb'), RQ.ink.get(k), rqvInk);
+  v._upd = () => { v.querySelector('.rqh').innerHTML = head(); v.querySelector('.rqopts').innerHTML = opts(); rqvPub(v, i) };
+  { const ink = {}; RQ.ink.get(k).forEach((s, id) => ink[id] = s); requestAnimationFrame(() => rqvPub(v, i, { ink })); let rt = 0; const ro = new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => { if (v.isConnected) rqvPub(v, i, { ink: Object.fromEntries(RQ.ink.get(k)) }) }, 250) }); ro.observe(v.querySelector('.rqb')); v._ro = ro }
   v.querySelector('.rqh').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
-    if (a === 'x') { v._pad.stop(); v.remove(); RACE.rv = null } else if (a === 'rev') { reveal = !reveal; v._upd() } else if (a === 'prev' && pos > 0) { rqOpen(order[pos - 1], order) } else if (a === 'next' && pos < order.length - 1) { rqOpen(order[pos + 1], order) } };
+    if (a === 'x') { v._pad.stop(); v._ro && v._ro.disconnect(); v.remove(); RACE.rv = null; rqvOff() } else if (a === 'rev') { reveal = !reveal; v._upd() } else if (a === 'prev' && pos > 0) { rqOpen(order[pos - 1], order) } else if (a === 'next' && pos < order.length - 1) { rqOpen(order[pos + 1], order) } };
 }
 document.addEventListener('click', e => {
   const q = e.target.closest('#raceT [data-rq]'); if (q && !q.closest('.rq-view')) { rqOpen(+q.dataset.rq, q.closest('.anhard') ? hardOrder(RACE.sq, RACE.a) : null); return }
@@ -12191,6 +12245,7 @@ async function studentJoin(code, name) {
   const b = `sessions/${code}`;
   S.unsubs.push(DB.connected(ok => { setConn($('#sConn'), ok); if (ok && !S.kicked) { DB.update(rp, { online: true, name: S.name }); DB.onDisconnect(rp, { online: false }) } }));
   S.unsubs.push(DB.onValue(b + '/pick', pickedMe));
+  S.unsubs.push(DB.onValue(b + '/rqv', v => { try { rqvShow(v) } catch (e) { console.error(e) } }));
   S.unsubs.push(DB.onValue(b + '/feel', feelAsk));
   S.unsubs.push(DB.onValue(b + '/laser', v => { if (v && v.t && DB.now() - v.t < 4000) { if (v.p) laserAdd($('#sBoard'), 's' + v.s, v.p); else laserAt($('#sBoard'), v.x, v.y) } }));
   S.unsubs.push(DB.onValue(b + '/meta', mt => {
@@ -14205,7 +14260,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = 'fedf94a94f';
+const BUILD = '85a702fa26';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
