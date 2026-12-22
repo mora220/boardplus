@@ -233,9 +233,6 @@ def apply(s, r1):
     # with ?dbg in the address, the 3D failure line also shows the error (for checking a device)
     s = r1(s, "el.querySelector('.fb-load').textContent = 'تعذّر تشغيل الملعب ثلاثي الأبعاد على هذا الجهاز' }",
            "el.querySelector('.fb-load').textContent = 'تعذّر تشغيل الملعب ثلاثي الأبعاد على هذا الجهاز' + (/dbg/.test(location.search) ? ' — ' + (e && e.message) : '') }")
-    # the new name (original): كورة التيربو
-    s = r1(s, '''<button class="btn" id="qCar" title="روكيت ليق: فريقان بالسيارات والكرة العملاقة، بنفس قواعد مباراة كرة القدم">🚀 <span>روكيت ليق</span></button>''',
-           '''<button class="btn" id="qCar" title="كورة التيربو: فريقان بالسيارات والكرة العملاقة، بنفس قواعد مباراة كرة القدم">🚀 <span>كورة التيربو</span></button>''')
-    s = r1(s, "'🚀 روكيت ليق!'", "'🚀 كورة التيربو!'")
+    # the name stays «روكيت ليق» (the teacher's choice, Dec 22 2026)
     s = r1(s, "'🚀 نيترو! تمريرة ناجحة'", "'🚀 تيربو! تمريرة ناجحة'")
     return s

@@ -2782,7 +2782,7 @@ html[lang="en"] #qzBuild>.top::after{content:"How to play"}
     <button class="btn" id="qRace" title="مغامرة القفز: كل طالب يحل بسرعته، وكل إجابة صحيحة تقفز به بين جزر السحاب">🧗 <span>مغامرة القفز</span></button>
     <button class="btn" id="qTug" title="شد الحبل: فريقان، وكل إجابة صحيحة تشد الحبل لفريقك">🪢 <span>شد الحبل</span></button>
     <button class="btn" id="qFoot" title="مباراة كرة قدم: فريقان، والإجابات الصحيحة تصنع الهجمات والأهداف">⚽ <span>مباراة كرة قدم</span></button>
-    <button class="btn" id="qCar" title="كورة التيربو: فريقان بالسيارات والكرة العملاقة، بنفس قواعد مباراة كرة القدم">🚀 <span>كورة التيربو</span></button>
+    <button class="btn" id="qCar" title="روكيت ليق: فريقان بالسيارات والكرة العملاقة، بنفس قواعد مباراة كرة القدم">🚀 <span>روكيت ليق</span></button>
     <button class="btn" id="qSwim" title="سباق سباحة: الكل ضد الكل، الأكثر إجابات صحيحة ثم الأسرع">🏊 <span>سباق سباحة</span></button>
     <button class="btn" id="qFort" title="تحدي الجزيرة: فريقان يتسابقان على جزيرة، كل إجابة صحيحة = كرة ألوان تلوّن لاعب من الفريق الآخر">🏝️ <span>تحدي الجزيرة</span></button>
     <button class="btn" id="qBask" title="مباراة كرة سلة: فريقان، كل ٥ إجابات متتالية من الفريق رمية: الخمسة صح = ثلاثية، ٣ أو ٤ صح = سلة بنقطتين">🏀 <span>مباراة كرة سلة</span></button>
@@ -7574,7 +7574,7 @@ function footGoalPop(sq, g, tm) {
 }
 function footHello(sq) {
   const tm = (sq.team || {})[S.sid];
-  return `<div class="tghi"><h1>${sq.rl ? '🚀 كورة التيربو!' : '⚽ مباراة كرة قدم!'}</h1>${tm ? `<div class="tm ${tm}">أنت تلعب مع ${TEAMS[tm].n} ${TEAMS[tm].e}</div><p>كل إجابة صحيحة = هجمة لفريقك ${sq.rl ? '🚀' : '⚽'} وكل ${sq.rl ? '٧' : '١٠'} إجابات متتالية من كل فريق: الأعلى في الإجابات الصح يسجّل هدف، ولو متساويين: أول مرة للأسرع وبعدها بالتناوب ${sq.rl ? '🚀' : '⚽<br>وكل فريق له ضربة جزاء ⚽ واحدة في وقت مفاجئ!'}</p>` : '<div class="tm x">⏳ المعلم يوزّعك على فريق…</div>'}</div>`;
+  return `<div class="tghi"><h1>${sq.rl ? '🚀 روكيت ليق!' : '⚽ مباراة كرة قدم!'}</h1>${tm ? `<div class="tm ${tm}">أنت تلعب مع ${TEAMS[tm].n} ${TEAMS[tm].e}</div><p>كل إجابة صحيحة = هجمة لفريقك ${sq.rl ? '🚀' : '⚽'} وكل ${sq.rl ? '٧' : '١٠'} إجابات متتالية من كل فريق: الأعلى في الإجابات الصح يسجّل هدف، ولو متساويين: أول مرة للأسرع وبعدها بالتناوب ${sq.rl ? '🚀' : '⚽<br>وكل فريق له ضربة جزاء ⚽ واحدة في وقت مفاجئ!'}</p>` : '<div class="tm x">⏳ المعلم يوزّعك على فريق…</div>'}</div>`;
 }
 function footResult(sq) {
   const tm = (sq.team || {})[S.sid], w = sq.win; if (!w) return ''; const g = footGoals(sq, tugState(sq, RACE.a));
@@ -13677,7 +13677,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '0c77a4ef02';
+const BUILD = '568abd97a0';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
