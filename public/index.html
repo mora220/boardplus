@@ -7376,6 +7376,7 @@ function footEngine(host, sq, opt = {}) {
         y = 4 * 1.9 * c * (1 - c); ang = ee * TBF.T; if (n % 3 === 0) TBF.ax.set(0, 0, 1); else TBF.ax.set(n % 3 === 1 ? 1 : -1, 0, 0); if (c > .92) sq2 = Math.sin((c - .92) / .08 * Math.PI) * .07 }
       if (ln > .6) roll = Math.min(2.6, (ln - .6) * 3.2);
       else roll = Math.max(-.12, Math.min(.12, ((u.lx - p.x) * fz - (u.lz - p.z) * fx) * 2));
+      if (p.trk) { const q = p.trk; y = q.y / 1.35; pit = q.pit; roll = q.roll; ang = q.ang; TBF.ax.set(0, 0, -1); u.ar = 0; dx = dz = 0; sq2 = 0; u.kick = -9; u.air = 0; u.flame.visible = u.fl2.visible = !!q.boost; if (q.boost) { u.flame.scale.set(1, .8 + Math.random() * .9, 1); u.fl2.scale.set(1.7, 1 + Math.random() * .7, 1.7) } }
       TBF.e.set(roll + u.ar, 0, pit, 'ZYX'); u.body.quaternion.setFromEuler(TBF.e); if (ang) { TBF.q.setFromAxisAngle(TBF.ax, ang); u.body.quaternion.multiply(TBF.q) }
       TBF.v.copy(TBF.c).applyQuaternion(u.body.quaternion);                             // spin round the car's middle, not its wheels
       u.body.position.set(TBF.c.x - TBF.v.x + dx, TBF.c.y - TBF.v.y + y - sq2 * .5, TBF.c.z - TBF.v.z + dz); u.body.scale.set(1 + sq2 * .4, 1 - sq2, 1 + sq2 * .4);
@@ -7531,6 +7532,7 @@ function footEngine(host, sq, opt = {}) {
   function kick(to, dur, h, after) { if (B.owner) B.owner.kickT = now(); B.fl = { x0: B.x, z0: B.z, x1: to.x, z1: to.z, t: 0, dur, h, after }; B.owner = null; sfxKick() }
   function giveTo(p) { const dx = p.x - B.x, dz = p.z - B.z, d = Math.hypot(dx, dz); if (d < 1.2) { B.owner = p; B.fl = null; return } kick({ x: p.x, z: p.z }, clamp(d / 22, .35, 1.4), d > 25 ? 3 : .3, () => { B.owner = p }) }
   function kickoff(t) {
+    if (G.trick) { G.trick.p.trk = null; G.trick = null }
     P.forEach(p => { p.x = p.hx * .92; p.z = p.hz; if (p.role !== 'gk') p.x = clamp(p.x, p.t === 'r' ? -X : 1.5, p.t === 'r' ? -1.5 : X) });
     B.x = 0; B.z = 0; B.y = .22; B.fl = null; const f = P.find(p => p.t === t && p.role === 'fw'); f.x = -f.dir * .6; f.z = 0; B.owner = f; G.phase = 'play'; G.next = now() + 1.2; if (sq.rl) rlBeeps(); else FX.whistle(.45);
   }
@@ -7561,8 +7563,85 @@ function footEngine(host, sq, opt = {}) {
     const pool = ahead.length && Math.random() < .6 ? ahead : mates, q = pool[(Math.random() * pool.length) | 0];
     if (q && Math.hypot(q.x - p.x, q.z - p.z) < 38) giveTo(q); G.next = now() + rnd(1.2, 2.4);
   }
+  // Rocket-League mechanics: scripted aerial plays (car keys: [t, along, height, pitch, roll, flip]; ball keys: [t, mode, a, b])
+  const keeperOf = t => P.find(q => q.t === t && q.role === 'gk') || P.filter(q => q.t === t && q.role !== 'ref').sort((a, b) => Math.abs(a.x - ownGoalX(t)) - Math.abs(b.x - ownGoalX(t)))[0];
+  const TAU = Math.PI * 2;
+  const TRK = [
+    { id: 'air', en: 'AIR DRIBBLE', ar: 'مراوغة هوائية', L: 26, kc: 2.7, end: 3.9, boost: [[.55, 2.75]], tch: [1.05, 1.6, 2.15],
+      car: [[0, 0, 0, 0, 0, 0], [.4, 4, 0, .05, 0, 0], [.7, 6.5, .9, .35, 0, 0], [1.2, 9.5, 2.6, .55, 0, 0], [1.8, 13, 3.8, .5, .3, 0], [2.3, 16.5, 4.4, .45, -.2, 0], [2.7, 19, 4.6, .3, 0, .9], [2.95, 20.5, 4.2, 0, 0, 3.6], [3.2, 21.5, 3, 0, 0, TAU], [3.8, 23, 0, 0, 0, TAU], [3.9, 23.3, 0, 0, 0, TAU]],
+      ball: [[0, 'g'], [.4, 'g'], [.75, 'n'], [2.7, 'n']] },
+    { id: 'musty', en: 'MUSTY FLICK', ar: 'موستي فليك', L: 18, kc: 1.5, end: 2.5, boost: [[.15, 1.1]], tch: [.15],
+      car: [[0, 0, 0, 0, 0, 0], [.45, 4.5, 0, 0, 0, 0], [1.1, 11, 0, 0, 0, 0], [1.3, 12.6, 1.4, .4, 0, 0], [1.5, 13.6, 2.3, .3, 0, -1.9], [1.75, 14.2, 2.4, 0, 0, -4.4], [2, 14.8, 1.6, 0, 0, -TAU], [2.4, 15.6, 0, 0, 0, -TAU], [2.5, 15.8, 0, 0, 0, -TAU]],
+      ball: [[0, 'g'], [.12, 'g'], [.5, 'r', 0, 0], [1.15, 'r', 0, 0], [1.5, 'r', .5, -.4]], arc: 3, fly: .8 },
+    { id: 'dbl', en: 'DOUBLE TOUCH', ar: 'لمسة مزدوجة', L: 26, kc: 2.15, end: 3.4, boost: [[.1, .45], [1.3, 2.2]], tch: [.45, 1.25],
+      car: [[0, 0, 0, 0, 0, 0], [.45, 4.5, 0, .05, 0, 0], [.7, 6.2, 1.2, 0, 0, 2.4], [.95, 7.4, 1, 0, 0, TAU], [1.15, 8.4, 0, 0, 0, TAU], [1.35, 9.6, .6, .45, 0, TAU], [1.8, 13.5, 3.6, .6, 0, TAU], [2.15, 16.5, 5.4, .45, 0, TAU + .4], [2.4, 18, 5.2, 0, 0, TAU + 2.6], [2.65, 18.8, 4.2, 0, 0, 2 * TAU], [3.3, 20, 0, 0, 0, 2 * TAU], [3.4, 20.2, 0, 0, 0, 2 * TAU]],
+      ball: [[0, 'g'], [.45, 'g'], [1.25, 'w', 1.4, 9.5], [2.15, 'n']] },
+    { id: 'reset', en: 'JUMP RESET', ar: 'جمب ريسِت', L: 26, kc: 2.55, end: 3.7, boost: [[.5, 1.6], [2.05, 2.5]], tch: [.45], rs: 1.65,
+      car: [[0, 0, 0, 0, 0, 0], [.45, 4.5, 0, .05, 0, 0], [.8, 6.5, 1.5, .9, 0, 0], [1.3, 9.5, 4.5, 1.1, 1.6, 0], [1.65, 11.8, 6.4, .2, Math.PI, 0], [2, 13.2, 6, .1, 4.8, 0], [2.3, 14.5, 5.4, .25, TAU, 0], [2.55, 15.6, 5, .1, TAU, 1.6], [2.8, 16.6, 4.6, 0, TAU, 4.4], [3, 17.2, 3.8, 0, TAU, TAU], [3.6, 18.4, 0, 0, TAU, TAU], [3.7, 18.6, 0, 0, TAU, TAU]],
+      ball: [[0, 'g'], [.45, 'g'], [1.15, 'p', 11, 9], [1.65, 'u'], [2.55, 'n']] },
+    { id: 'pump', en: 'AIR PUMP', ar: 'إير بامب', L: 24, kc: 1.75, end: 2.95, boost: [[.45, 1.75]], pump: 1, tch: [.4],
+      car: [[0, 0, 0, 0, 0, 0], [.4, 4, 0, .05, 0, 0], [.6, 5.4, .6, .5, 0, 0], [1, 8.5, 2.6, .7, 3.5, 0], [1.4, 11.5, 4.4, .65, 7.5, 0], [1.75, 14, 5.6, .5, 4 * Math.PI, .4], [2, 15.4, 5.4, 0, 4 * Math.PI, 3.4], [2.25, 16.3, 4.6, 0, 4 * Math.PI, TAU], [2.85, 17.6, 0, 0, 4 * Math.PI, TAU], [2.95, 17.8, 0, 0, 4 * Math.PI, TAU]],
+      ball: [[0, 'g'], [.4, 'g'], [1.1, 'p', 13, 8.2], [1.75, 'n']] }];
+  function trkHerm(keys, k, c) {                                            // smooth curve through the keys (channel c)
+    const n = keys.length; if (k <= keys[0][0]) return keys[0][c]; if (k >= keys[n - 1][0]) return keys[n - 1][c];
+    let i = 0; while (keys[i + 1][0] < k) i++; const a = keys[i], b = keys[i + 1], h = b[0] - a[0], u = (k - a[0]) / h;
+    const tg = j => { const p0 = keys[Math.max(0, j - 1)], p1 = keys[Math.min(n - 1, j + 1)]; return (p1[c] - p0[c]) / (p1[0] - p0[0]) };
+    const m0 = tg(i), m1 = tg(i + 1), u2 = u * u, u3 = u2 * u;
+    return (2 * u3 - 3 * u2 + 1) * a[c] + (u3 - 2 * u2 + u) * h * m0 + (-2 * u3 + 3 * u2) * b[c] + (u3 - u2) * h * m1;
+  }
+  function trkCar(T, k) { const K = T.tr.car, cs = trkHerm(K, k, 1) * T.sc, cy = Math.max(0, trkHerm(K, k, 2));
+    return { x: T.S.x + T.hx * cs, z: T.S.z + T.hz * cs, y: .97 + cy, cy, pit: trkHerm(K, k, 3), roll: trkHerm(K, k, 4), ang: trkHerm(K, k, 5) } }
+  function trkBallAt(T, key, c) { const m = key[1];
+    if (m === 'g') return { x: c.x + T.hx * 3.3, y: 1.25, z: c.z + T.hz * 3.3 };
+    if (m === 'n') { const cp = Math.cos(c.pit), sp = Math.sin(c.pit), f = 3.3 * cp - .25 * sp; return { x: c.x + T.hx * f, y: c.y + 3.3 * sp + .25 * cp, z: c.z + T.hz * f } }
+    if (m === 'r') return { x: c.x + T.hx * (key[3] || 0), y: c.y + 2 + (key[2] || 0), z: c.z + T.hz * (key[3] || 0) };
+    if (m === 'u') return { x: c.x, y: c.y + 2.25, z: c.z };
+    if (m === 'p') return { x: T.S.x + T.hx * key[2] * T.sc, y: key[3], z: T.S.z + T.hz * key[2] * T.sc };
+    const s0 = T.L + 1.5 - key[2]; return { x: T.S.x + T.hx * s0, y: key[3], z: T.S.z + T.hz * s0 };      // 'w': the back wall above the goal
+  }
+  function trkLabel(T) {
+    const col = TEAMS[T.p.t] ? TEAMS[T.p.t].c : '#20e3ff', d = document.createElement('div');
+    d.style.cssText = `position:absolute;left:50%;top:13%;transform:translateX(-50%) scale(.6);opacity:0;transition:transform .25s cubic-bezier(.3,1.6,.5,1),opacity .25s;padding:8px 22px;border-radius:14px;background:rgba(8,12,28,.78);color:#fff;font:900 clamp(16px,3.2vw,26px)/1.15 system-ui,sans-serif;letter-spacing:2px;border:2px solid ${col};box-shadow:0 0 22px ${col};z-index:40;pointer-events:none;text-align:center;font-style:italic`;
+    d.innerHTML = `<span dir="ltr" style="unicode-bidi:isolate">${T.tr.en}!</span>` + (LANG === 'en' ? '' : `<small style="display:block;font-size:.55em;letter-spacing:0;font-style:normal;opacity:.9">${T.tr.ar}</small>`);
+    host.appendChild(d); requestAnimationFrame(() => { d.style.opacity = 1; d.style.transform = 'translateX(-50%) scale(1)' }); setTimeout(() => { d.style.opacity = 0 }, 2300); setTimeout(() => d.remove(), 2700);
+  }
+  function trkStart(p, scores) {
+    const d = p.dir, gx = oppGoalX(p.t), side = Math.random() < .5 ? -1 : 1, tz = side * rnd(.6, 2.6), ty = rnd(.7, 2.1);
+    const S = { x: p.x - Math.sin(p.face) * 2.95, z: p.z - Math.cos(p.face) * 2.95 }, gpx = gx - d * 1.5, gpz = tz * .5;
+    let hx = gpx - S.x, hz = gpz - S.z; const L = Math.hypot(hx, hz) || 1; hx /= L; hz /= L;
+    const pool = TRK.filter(x => x.id !== G.lastTrk), tr = (G.forceTrk && TRK.find(x => x.id === G.forceTrk)) || pool[(Math.random() * pool.length) | 0]; G.lastTrk = tr.id;
+    const T = { tr, p, S, hx, hz, L, sc: clamp(L / tr.L, .55, 1.25), k: 0, scores, tz, ty, gx, d, keeper: keeperOf(p.t === 'r' ? 'b' : 'r'), tch: 0, lc: null };
+    G.trick = T; G.phase = 'shot'; G.ts = 1; G.attack = { t: p.t, p, until: now() + 99 }; B.owner = null; B.fl = null; p.trk = { y: 0, pit: 0, roll: 0, ang: 0, boost: false };
+    trkLabel(T); footCom(`${G.scorer[p.t] || TEAMS[p.t].n}: ${tr.ar}!`); roar(.12, 2.5);
+  }
+  function trkStep(dt) {
+    const T = G.trick, tr = T.tr, p = T.p; T.k += dt; const k = T.k, c = trkCar(T, Math.min(k, tr.end));
+    // the car
+    p.face = Math.atan2(T.hx, T.hz); const nx = c.x + T.hx * 2.95, nz = c.z + T.hz * 2.95; if (T.lc && dt > 0) { p.vx = (nx - p.x) / dt; p.vz = (nz - p.z) / dt } p.x = nx; p.z = nz; T.lc = 1;
+    let bo = tr.boost.some(([a, b]) => k >= a && k < b); if (bo && tr.pump) bo = Math.floor(k / .14) % 2 === 0;
+    p.trk = { y: c.cy, pit: c.pit, roll: c.roll, ang: c.ang, boost: bo };
+    if (tr.pump && bo !== T.pb) { T.pb = bo; if (bo) rlWhoosh(.05) }
+    while (T.tch < tr.tch.length && k >= tr.tch[T.tch]) { T.tch++; sfxKick() }
+    if (tr.rs && !T.rsd && k >= tr.rs) { T.rsd = 1; for (let i = 0; i < 26; i++) { const a = i / 26 * TAU; rlPart(c.x + Math.cos(a) * 2.4, c.y + 1.2, c.z + Math.sin(a) * 2.4, Math.cos(a) * 3, rnd(-.5, 1.5), Math.sin(a) * 3, TBF.trail || (TBF.trail = new T3.Color(0xffffff)), rnd(.5, .8), rnd(.5, .9), 0) } try { SFX.tone(1568, 0, .16, .12, 'triangle'); SFX.tone(2093, .07, .25, .1, 'triangle') } catch (e) {} }
+    // the ball: carried / bounced along the keys, then the shot
+    let w;
+    if (k < tr.kc) { const K = tr.ball; let i = 0; while (i < K.length - 2 && K[i + 1][0] <= k) i++; const a = K[i], b = K[i + 1], u = clamp((k - a[0]) / (b[0] - a[0]), 0, 1), e = u * u * (3 - 2 * u);
+      const pa = trkBallAt(T, a, c), pb = trkBallAt(T, b, c), lift = (a[1] === 'p' || a[1] === 'w' || b[1] === 'p' || b[1] === 'w') ? Math.sin(u * Math.PI) * 1.2 : 0;
+      w = { x: pa.x + (pb.x - pa.x) * e, y: pa.y + (pb.y - pa.y) * e + lift, z: pa.z + (pb.z - pa.z) * e } }
+    else { if (!T.shot) { const c0 = trkCar(T, tr.kc), b0 = trkBallAt(T, tr.ball[tr.ball.length - 1], c0), kp = T.keeper;
+        const to = T.scores ? { x: T.gx + T.d * .9, y: T.ty + 1.03, z: T.tz } : { x: kp.x, y: 1.9, z: kp.z };
+        T.shot = { b0, to, t: 0, dur: tr.fly || (T.scores ? .6 : .7), arc: tr.arc || .8 }; sfxKick(); rlWhoosh(.16); RL2.shake = Math.max(RL2.shake || 0, .5);
+        for (let i = 0; i < 16; i++) rlPart(b0.x, b0.y, b0.z, rnd(-4, 4), rnd(-2, 4), rnd(-4, 4), i % 2 ? (TBF.trail || (TBF.trail = new T3.Color(0xffffff))) : rlc(rlTeam(p.t)), rnd(.3, .5), rnd(.6, 1.1), 0);
+        G.ts = .4; setTimeout(() => { if (G.trick === T && G.phase === 'shot') G.ts = 1 }, 650); if (!T.scores && kp) kp.kickT = now() + .25 }
+      const sh = T.shot; if (!sh.done) { sh.t += dt; const u = Math.min(1, sh.t / sh.dur);
+        w = { x: sh.b0.x + (sh.to.x - sh.b0.x) * u, y: sh.b0.y + (sh.to.y - sh.b0.y) * u + Math.sin(u * Math.PI) * sh.arc, z: sh.b0.z + (sh.to.z - sh.b0.z) * u };
+        if (u >= 1) { sh.done = 1; if (T.scores) goal(p.t, T.tz); else { const kp = T.keeper; B.owner = kp; B.y = .22; G.phase = 'play'; G.ts = 1; G.next = now() + 1.2; G.attack.until = now() - 2; footCom(`تصدٍّ رائع من ${TEAMS[kp.t].n}!`); roar(.1, 1.5); sfxKick() } } } }
+    if (w) { B.x = w.x; B.z = w.z; B.y = w.y - 1.03; ball.rotation.x += dt * 7; ball.rotation.z += dt * 3 }
+    if (k >= tr.end && (!T.shot || T.shot.done)) { p.trk = null; G.trick = null; if (G.phase === 'shot') G.attack.until = now() - 1.5 }
+  }
   function shoot(p, scores) {
-    const gx = oppGoalX(p.t), side = Math.random() < .5 ? -1 : 1, keeper = P.find(q => q.t !== p.t && q.role === 'gk');
+    if (sq.rl && !(PLAY && p === ME) && (scores || Math.random() < .55)) return trkStart(p, scores);
+    const gx = oppGoalX(p.t), side = Math.random() < .5 ? -1 : 1, keeper = keeperOf(p.t === 'r' ? 'b' : 'r');
     if (scores) {
       G.phase = 'shot'; G.ts = .32; G.attack = { t: p.t, p, until: now() + 1.4 }; footCom(`${G.scorer[p.t] || TEAMS[p.t].n} يسدد…`);
       const tz = side * rnd(1.8, 3.2), ty = rnd(.6, 2);
@@ -7591,6 +7670,7 @@ function footEngine(host, sq, opt = {}) {
     // ball flight / dribble
     if (B.fl) { const f = B.fl; f.t += dt / f.dur; const k0 = Math.min(1, f.t), k = 1 - Math.pow(1 - k0, 1.45); B.x = f.x0 + (f.x1 - f.x0) * k; B.z = f.z0 + (f.z1 - f.z0) * k; B.y = .22 + Math.sin(k0 * Math.PI) * f.h; if (k0 >= 1) f.t = 1; if (k >= 1) { B.fl = null; B.y = .22; const a = f.after; f.after = null; a && a() } }
     else if (B.owner) { const o = B.owner, r = .5 + Math.max(0, Math.sin(o.m.ph)) * .35 * Math.min(1, Math.hypot(o.vx, o.vz) / 5), tx = o.x + Math.sin(o.face) * r, tz = o.z + Math.cos(o.face) * r, d = Math.hypot(tx - B.x, tz - B.z), k = d > 2 ? Math.min(1, dt * 7) : Math.min(1, dt * 18); B.x += (tx - B.x) * k; B.z += (tz - B.z) * k; B.y = .22 }
+    if (G.trick) trkStep(dt);
     if (G.phase === 'shot' && G.attack && t > G.attack.until + 1.5) { G.phase = 'play'; G.ts = 1 }
     if (PLAY && ME && G.phase === 'play' && B.owner !== ME) { const bd = Math.hypot(ME.x - B.x, ME.z - B.z);
       if (!B.owner && (!B.fl || (B.y < 1.3 && !G.attack)) && bd < 1.3) { B.fl = null; B.owner = ME; B.y = .22 }
@@ -7602,9 +7682,10 @@ function footEngine(host, sq, opt = {}) {
       for (const p of P) if (p.t !== o.t && p.role !== 'gk' && p.role !== 'ref' && Math.hypot(p.x - o.x, p.z - o.z) < 1.25 && !mine && Math.random() < dt * (G.want[p.t] > G.shown[p.t] ? 4 : G.push[p.t] > 0 ? 3 : .55)) { B.owner = p; G.next = t + rnd(.5, 1.2); footCom(`${TEAMS[p.t].n} يقطع الكرة!`); sfxKick(); break }
     }
     // players
-    const bx = B.x, bz = B.z, own = B.owner ? B.owner.t : (B.fl ? null : null);
+    const bx = B.x, bz = B.z, own = B.owner ? B.owner.t : G.trick ? G.trick.p.t : null;
     const presser = {}; ['r', 'b'].forEach(tt => { if (own && own !== tt) { const c = P.filter(p => p.t === tt && p.role !== 'gk').sort((a, b) => ((a.x - bx) ** 2 + (a.z - bz) ** 2) - ((b.x - bx) ** 2 + (b.z - bz) ** 2)); presser[tt] = c.slice(0, 2) } });
     for (const p of P) {
+      if (p.trk) continue;
       let tx, tz, sp = 5.2;
       if (PLAY && p === ME && (G.phase === 'play' || G.phase === 'shot')) { const mg = Math.hypot(CTRL.x, CTRL.z); tx = clamp(p.x + CTRL.x * 4, -X + 1, X - 1); tz = clamp(p.z + CTRL.z * 4, -Z + 1, Z - 1); sp = mg > .15 ? (sq.rl ? 9.5 : 7.6) * Math.min(1, mg) : 0 }
       else if (p.role === 'ref') { const r = refTarget(p); tx = r.x; tz = r.z; sp = r.sp }
