@@ -6525,6 +6525,12 @@ function footNames() {                                                         /
     setTimeout(() => { FB.rnF = null }, 3000); const sq = RACE.sq; if (!sq || sq.vis !== 'foot') return; for (const [k] of Object.entries(sq.team || {})) if (!FB.rn.has(k)) FB.rn.set(k, '');
     const g = footGoals(sq); if (g.wait) return; if (!FB.s) footGoalPop(sq, g, (sq.team || {})[S.sid]); footStuSync(sq) });
 }
+function scorerPick(mem, stat, cnt, nm) {   // stat[sid] = { ok, dt } (dt = total seconds of the right answers); cnt[sid] = goals so far
+  const el = mem.filter(x => stat[x] && stat[x].ok > 0); if (!el.length) return '';
+  const low = Math.min(...el.map(x => cnt[x] || 0)), av = x => stat[x].dt / stat[x].ok;
+  const c = el.filter(x => (cnt[x] || 0) === low).sort((x, y) => stat[y].ok - stat[x].ok || av(x) - av(y) || String((nm && nm(x)) || '').localeCompare(String((nm && nm(y)) || ''), 'ar') || (x < y ? -1 : 1))[0];
+  cnt[c] = (cnt[c] || 0) + 1; return c;
+}
 function footGoals(sq) {
   const team = sq.team || {}, a = RACE.a || {}, end = sq.st === 'end', N = sq.rl ? 7 : 10;
   let role = ''; try { role = ROLE } catch (e) {}
@@ -6540,10 +6546,9 @@ function footGoals(sq) {
     const st = list => { const o = {}; for (const x of list) { const g = o[x.sid] || (o[x.sid] = { ok: 0, dt: 0, n: 0 }); g.n++; g.dt += x.dt; if (x.ok) g.ok++ } return o };
     const pick = (w, blk) => {
       const mem = Object.keys(team).filter(x => team[x] === w); if (!mem.length) return '';
-      const gs = st(blk || []), all = st(L[w]), Z = { ok: 0, dt: 0, n: 0 }, g = (o, x) => o[x] || Z, av = (o, x) => g(o, x).n ? g(o, x).dt / g(o, x).n : 1e9;
-      const low = Math.min(...mem.map(x => cnt[x] || 0)), turn = mem.filter(x => (cnt[x] || 0) === low);
-      const c = turn.sort((x, y) => g(gs, y).ok - g(gs, x).ok || g(all, y).ok - g(all, x).ok || av(all, x) - av(all, y) || key(x).localeCompare(key(y), 'ar') || (x < y ? -1 : 1))[0];
-      cnt[c] = (cnt[c] || 0) + 1; return c;
+      const upto = blk && blk.length ? Math.max(...blk.map(x => x.at)) : Infinity, stat = {};
+      for (const x of L[w]) { if (x.at > upto || !x.ok) continue; const g = stat[x.sid] || (stat[x.sid] = { ok: 0, dt: 0 }); g.ok++; g.dt += x.dt }
+      return scorerPick(mem, stat, cnt, key);
     };
     const before = JSON.stringify(F);
     for (let guard = 0; guard < 200; guard++) {
@@ -9078,14 +9083,14 @@ const BK = { id: null, g: null, seen: null, asg: new Set(), s: null, sid: null, 
 function bbPts(sq, a) {
   // every 5 answers in a row from a team = one shot on the basket, judged by the average of the five:
   // all 5 right = a three-pointer (3 points), 3 or 4 right = a basket (2 points), fewer = a miss;
-  // the shot goes, in turn, to the team's most accurate and fastest students. ev['sid:j'] = { pts: -1 waiting | 0 miss | 2 | 3, by: shooter }
+  // the shot goes, in turn with no repeats, to the team's students with the most right answers so far, then the fastest (never one with no right answer). ev['sid:j'] = { pts: -1 waiting | 0 miss | 2 | 3, by: shooter }
   const team = sq.team || {}, out = { r: 0, b: 0, per: {}, ev: {} }, all = [];
   for (const [sid, t] of Object.entries(team)) {
     const m = (a || {})[sid] || {}; out.per[sid] = {};
     for (let j = 0; j < (sq.n || 0); j++) { const v = m[j]; if (!v) continue; out.per[sid][j] = 0; all.push({ sid, t, j, v }) }
   }
   all.sort((x, y) => (x.v.at || 0) - (y.v.at || 0));
-  const S = { r: { g: [], n: 0, acc: {} }, b: { g: [], n: 0, acc: {} } };
+  const S = { r: { g: [], n: 0, acc: {}, cnt: {} }, b: { g: [], n: 0, acc: {}, cnt: {} } };
   for (const e of all) {
     const st = S[e.t]; if (!st) continue; const k = e.sid + ':' + e.j, me = st.acc[e.sid] || (st.acc[e.sid] = { ok: 0, n: 0, dt: 0 });
     me.n++; if (e.v.ok) { me.ok++; me.dt += +e.v.dt || 0 }
@@ -9094,7 +9099,7 @@ function bbPts(sq, a) {
     const ids = Object.keys(st.acc), avg = id => st.acc[id].ok ? st.acc[id].dt / st.acc[id].ok : 1e9;
     const accu = ids.slice().sort((x, y) => (st.acc[y].ok / st.acc[y].n) - (st.acc[x].ok / st.acc[x].n) || st.acc[y].ok - st.acc[x].ok || avg(x) - avg(y))[0];
     const fast = ids.filter(id => st.acc[id].ok).sort((x, y) => avg(x) - avg(y))[0] || accu;
-    out[e.t] += made; out.ev[k] = { pts: made, by: st.n % 2 ? accu : fast };
+    out[e.t] += made; out.ev[k] = { pts: made, by: scorerPick(ids, st.acc, st.cnt) };
   }
   out.grp = { r: S.r.g.length, b: S.b.g.length };
   return out;
@@ -13672,7 +13677,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '77409b3753';
+const BUILD = '0c77a4ef02';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
