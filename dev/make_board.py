@@ -615,6 +615,8 @@ import feat_rqshare
 s = feat_rqshare.apply(s, _r1)
 import feat_math
 s = feat_math.apply(s, _r1)
+import feat_uiset
+s = feat_uiset.apply(s, _r1)
 
 # sanity: no leftovers
 for bad in ['__AVATAR__', 'ADMIN_HASH', 'ADMIN_EMAIL', 'emailOf(', 'createUser(', 'AVATAR_SRC', 'quizragab.html', "'teacher/q"]:

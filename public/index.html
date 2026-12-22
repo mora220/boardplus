@@ -2593,6 +2593,18 @@ body.fpon .fbslot,body.fpon .bkslot{display:none!important}
 .rqv-m .rqb{display:grid;box-sizing:border-box}
 .rqv-m .rqv-cv{pointer-events:none;cursor:default}
 .rq-live{background:#ef4444;color:#fff;font-weight:800;font-size:12.5px;padding:3px 10px;border-radius:99px;margin-inline-start:6px;white-space:nowrap}
+
+/* ---------- ⚙️ board settings ---------- */
+.uis-dlg{width:min(720px,94vw);max-width:94vw;max-height:90vh;overflow:auto}
+.uis-h{font-weight:800;font-size:14px;margin:12px 2px 8px;color:var(--muted,#5b6478)}
+.uis-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.uis-t{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1.5px solid var(--line,#e3e7f0);border-radius:12px;cursor:pointer;background:var(--surface,#fff);user-select:none;transition:opacity .15s,border-color .15s}
+.uis-t input{position:absolute;opacity:0;pointer-events:none}
+.uis-t .uis-i{width:26px;height:26px;display:grid;place-items:center;flex:none}.uis-t .uis-i svg,.uis-t .uis-i .ic3{width:22px;height:22px}
+.uis-t .uis-n{flex:1;font-size:13px;font-weight:700;line-height:1.25}
+.uis-t .uis-sw{width:30px;height:18px;border-radius:99px;background:#22c55e;position:relative;flex:none}.uis-t .uis-sw::after{content:"";position:absolute;top:2px;right:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:right .15s}
+.uis-t.off{opacity:.55;border-style:dashed}.uis-t.off .uis-sw{background:#cbd2df}.uis-t.off .uis-sw::after{right:14px}
+.uis-t:has(input:focus-visible){outline:2px solid var(--accent,#6c4ce6);outline-offset:2px}
 </style>
 </head>
 <body>
@@ -2740,6 +2752,7 @@ body.fpon .fbslot,body.fpon .bkslot{display:none!important}
     <button class="btn" id="tMic" type="button" title="الصوت: المايكات" hidden><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg><span class="hide-md">الصوت</span></button>
     <button class="btn" id="tEnd" title="إنهاء الحصة للجميع بدون فتح حصة جديدة"><svg class="ico"><use href="#i-x"/></svg><span class="hide-md">إنهاء الحصة</span></button>
     <button class="btn" id="tNew" title="جلسة جديدة"><svg class="ico"><use href="#i-plus"/></svg><span class="hide-md">حصة جديدة</span></button></div>
+    <button class="btn icon" id="tUiSet" type="button" title="إعدادات السبورة: اختار الأزرار والأدوات اللي تظهر" aria-label="إعدادات السبورة"><svg class="ico"><use href="#i-gear"/></svg></button>
     <button class="btn langbtn" id="tLang" type="button"></button>
     <button class="btn icon" id="tOut" title="خروج" aria-label="خروج"><svg class="ico"><use href="#i-out"/></svg></button>
     <div class="mtabs" style="width:100%"><button class="btn on" id="mtBoard">سبورتي</button><button class="btn" id="mtStud">الطلاب <span class="count" id="mtCount">0</span></button></div>
@@ -2938,6 +2951,7 @@ body.fpon .fbslot,body.fpon .bkslot{display:none!important}
     <symbol id="i-ell" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="8.5" ry="6.5"/></symbol>
     <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></symbol>
     <symbol id="i-math" viewBox="0 0 24 24"><path d="M4 7.5h16"/><path d="M9 7.5c0 4-.5 8-2 11"/><path d="M15 7.5v8.5c0 1.6 1 2.5 3 2.5"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/></symbol>
     <symbol id="i-dict" viewBox="0 0 24 24"><rect x="14" y="2.5" width="5" height="9" rx="2.5"/><path d="M11.5 9.5a5 5 0 0 0 10 0M16.5 14.5V17M2.5 7h8M2.5 11h7M2.5 15h9M2.5 19h12"/></symbol><symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8.5 21h7"/></symbol>
     <symbol id="i-cam" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/></symbol>
@@ -3509,6 +3523,40 @@ const ico3 = (k, cls = '') => `<span class="ic3 ${cls}" style="--c:${ICOC[k] || 
   run(); document.addEventListener('DOMContentLoaded', run); setTimeout(run, 1500);
 })();
 
+/* ======================= ⚙️ choose the buttons and tools that show ======================= */
+const UIH = { set: new Set(), st: null };
+const UIH_TOP = [['tQuiz', 'كويز سريع'], ['tLB', 'لوحة الصدارة'], ['tTimerBtn', 'مؤقت للحل'], ['tLock', 'قفل سبورات الطلاب'], ['tPick', 'اختيار طالب'], ['tFeel', 'كيف فهمتم؟'], ['tPal', 'ألوان الموقع'], ['tMic', 'الصوت: المايكات'], ['tEnd', 'إنهاء الحصة'], ['tNew', 'حصة جديدة'], ['tCls', 'الفصل / دخول حر'], ['tConn', 'حالة الاتصال'], ['tLang', 'اللغة'], ['tQR', 'رمز QR'], ['tCopy', 'نسخ رابط الدخول']];
+function uihCss() {
+  const sel = [...UIH.set].map(k => { const [a, b] = k.split(':'); return a === 'top' ? `#${b}` : a === 't' ? `#tTools [data-t="${b}"]` : a === 'i' ? `#tTools [data-i="${b}"]` : a === 'pal' ? '#tTools .palwrap' : '' }).filter(Boolean);
+  if (!UIH.st) { UIH.st = document.createElement('style'); UIH.st.id = 'uiHide'; document.head.appendChild(UIH.st) }
+  UIH.st.textContent = sel.length ? sel.join(',') + '{display:none!important}' : '';
+}
+function uihSave() { const a = [...UIH.set]; try { ls.set('rb_uihide', JSON.stringify(a)) } catch (e) {} if (typeof ME !== 'undefined' && ME && ME.uid) DB.set(`teachers/${ME.uid}/uihide`, a.length ? a : null).catch(() => {}); uihCss() }
+function uihInit() {
+  try { UIH.set = new Set(JSON.parse(ls.get('rb_uihide') || '[]')) } catch (e) {} uihCss();
+  if (typeof ME !== 'undefined' && ME && ME.uid) DB.get(`teachers/${ME.uid}/uihide`).then(v => { if (Array.isArray(v)) { UIH.set = new Set(v); try { ls.set('rb_uihide', JSON.stringify(v)) } catch (e) {} uihCss() } }).catch(() => {});
+}
+function uihItems() {   // what the board toolbar holds right now
+  const out = [], seen = new Set(), nm = b => String(b.getAttribute('title') || '').split(/[:(]/)[0].trim();
+  document.querySelectorAll('#tTools [data-ld], #tTools [data-t], #tTools [data-x], #tTools .palbtn').forEach(b => {
+    const k = b.dataset.t ? 't:' + b.dataset.t : b.dataset.i ? 'i:' + b.dataset.i : b.classList.contains('palbtn') ? 'pal:' : ''; if (!k || seen.has(k)) return; seen.add(k);
+    out.push([k, nm(b) || k, b.innerHTML]) });
+  return out;
+}
+function openUiSet() {
+  const tile = (k, n, ic) => `<label class="uis-t${UIH.set.has(k) ? ' off' : ''}"><input type="checkbox" data-k="${k}" ${UIH.set.has(k) ? '' : 'checked'}><span class="uis-i">${ic}</span><span class="uis-n">${esc(n)}</span><i class="uis-sw"></i></label>`;
+  const top = UIH_TOP.filter(([id]) => document.getElementById(id)).map(([id, n]) => { const b = document.getElementById(id), svg = b.querySelector('svg, .ic3'); return tile('top:' + id, n, svg ? svg.outerHTML : '•') }).join('');
+  const tools = uihItems().map(([k, n, ic]) => tile(k, n, ic)).join('');
+  modal(`<h3 class="aih">${svgI('gear')}إعدادات السبورة</h3><p class="muted" style="margin:0 0 10px;font-size:13px">اختار الأزرار والأدوات اللي تظهر عندك. اللي تقفله يختفي من الشاشة ويرجع وقت ما تحب.</p>
+    <div class="uis-h">أزرار الشريط اللي فوق</div><div class="uis-g">${top}</div>
+    <div class="uis-h">أدوات السبورة</div><div class="uis-g">${tools}</div>
+    <div class="row"><button class="btn" id="uisAll" type="button">↺ إرجاع الكل</button><span class="grow"></span><button class="btn pri" data-close>تم</button></div>`, v => {
+    v.querySelector('.dlg').classList.add('uis-dlg');
+    v.addEventListener('change', e => { const c = e.target.closest('[data-k]'); if (!c) return; const k = c.dataset.k; if (c.checked) UIH.set.delete(k); else UIH.set.add(k); c.closest('.uis-t').classList.toggle('off', !c.checked); uihSave() });
+    v.querySelector('#uisAll').onclick = () => { UIH.set.clear(); uihSave(); v.querySelectorAll('[data-k]').forEach(c => { c.checked = true; c.closest('.uis-t').classList.remove('off') }) };
+  });
+}
+
 /* ======================= toolbar ======================= */
 function makeToolbar(el, { tools, colors, stamps, extras = [], lead = [] }) {
   const st = { t: tools[0], c: colors[0], w: 6, k: 'ok', z: 44 }; const ZS = [20, 26, 32, 38, 44, 54, 64, 80, 100, 130, 170, 220];
@@ -3752,6 +3800,7 @@ function initTeacherUI() {
     ]
   });
   { const sp = document.createElement('span'); sp.className = 'sep'; $('#tTools').append(sp, $('#tPager')) }
+  uihInit(); { const g = $('#tUiSet'); if (g) g.onclick = openUiSet }
   tBoard = new Board($('#tBoard'), { layers: ['bg', 't'], target: 't', tool: tTool.get, onLasso: tLasso, onLaser: sendLaser, sink: { write: (id, s) => DB.set(`${base()}/tStrokes/${id}`, s), remove: id => DB.remove(`${base()}/tStrokes/${id}`) } });
   tBoard.set('bg', T.bg); tBoard.set('t', T.tMap);
   T.showP = showPanel($('#tBoard').parentElement, true);
@@ -14277,7 +14326,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '7ee7c8b88f';
+const BUILD = '90f133c6f0';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
