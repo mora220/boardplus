@@ -2937,6 +2937,7 @@ body.fpon .fbslot,body.fpon .bkslot{display:none!important}
     <symbol id="i-rect" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1.5"/></symbol>
     <symbol id="i-ell" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="8.5" ry="6.5"/></symbol>
     <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></symbol>
+    <symbol id="i-math" viewBox="0 0 24 24"><path d="M4 7.5h16"/><path d="M9 7.5c0 4-.5 8-2 11"/><path d="M15 7.5v8.5c0 1.6 1 2.5 3 2.5"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/></symbol>
     <symbol id="i-dict" viewBox="0 0 24 24"><rect x="14" y="2.5" width="5" height="9" rx="2.5"/><path d="M11.5 9.5a5 5 0 0 0 10 0M16.5 14.5V17M2.5 7h8M2.5 11h7M2.5 15h9M2.5 19h12"/></symbol><symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8.5 21h7"/></symbol>
     <symbol id="i-cam" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3z"/></symbol>
@@ -3217,7 +3218,20 @@ function trace(ctx, p, k) {
   ctx.lineTo(p[p.length - 2] * k, p[p.length - 1] * k);
 }
 const isAr = s => /[؀-ۿ]/.test(s);
+/* ======================= math tools (from BoardMath), loaded on demand ======================= */
+const MXL = { p: null };
+function mxLoad() {
+  if (window.MX && window.MX.openDock) return Promise.resolve(window.MX); if (MXL.p) return MXL.p;
+  const css = fetch('math/mx.css').then(r => r.text()).then(t => { const st = document.createElement('style'); st.id = 'mxcss'; st.textContent = t; document.head.appendChild(st) });   // as text: works whatever type the server gives the file
+  const one = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.body.appendChild(s) });
+  MXL.p = ['expr', 'fm', 'draw', 'ui', 'ed', 'more', 'more-ed', 'calc'].reduce((p, n) => p.then(() => one(`math/mx-${n}.js`)), css)
+    .then(() => { try { [typeof tBoard !== 'undefined' ? tBoard : null, typeof S !== 'undefined' ? S.board : null].forEach(b => b && b.mark && b.mark()) } catch (e) {} window.dispatchEvent(new Event('resize')); return window.MX })
+    .catch(e => { MXL.p = null; toast('تعذّر تحميل أدوات الرياضيات — تحقق من الإنترنت', true); throw e });
+  return MXL.p;
+}
+function mxOpen(b, who) { mxLoad().then(MX => MX && MX.openDock(b, who)).catch(() => {}) }
 function drawStroke(ctx, s, k) {
+  if (s.t === 'mx') { if (window.MX && MX.draw) return MX.draw(ctx, s, k); mxLoad().catch(() => {}); return }
   if (!s || !s.t) return;
   if (s.t === 'media') return drawMedia(ctx, s, k);
   ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -3280,7 +3294,7 @@ function drawStamp(ctx, s, k) {
     ctx.fillStyle = '#e07b16'; ctx.font = `700 ${z * .9}px "Readex Pro",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(EN ? '?' : '؟', x, y);
   }
 }
-function paintMap(ctx, map, k) { if (!map) return; [...map.keys()].sort().forEach(id => drawStroke(ctx, map.get(id), k)) }
+function paintMap(ctx, map, k) { if (!map) return; const hid = window.MXHIDE; [...map.keys()].sort().forEach(id => { if (hid && hid.size && hid.has(id)) return; drawStroke(ctx, map.get(id), k) }) }
 function bgRect(img, tr) {
   if (tr && tr.w > 0) return { x: tr.x, y: tr.y, w: tr.w, h: tr.w * img.height / img.width };
   const r = Math.min(W / img.width, H / img.height), w = img.width * r, h = img.height * r; return { x: (W - w) / 2, y: (H - h) / 2, w, h };
@@ -3733,6 +3747,7 @@ function initTeacherUI() {
       { icon: 'dict', label: 'تحدّث: حوّل كلامك لكتابة على السبورة', color: '#16a34a', onClick: () => boardDictate(tBoard, tTool, '#tTools [data-i="dict"]') },
       { icon: 'show', label: 'عرض للطلاب: صورة سؤال، صوت، فيديو، رابط، باوربوينت', color: '#0e9f6e', onClick: openShow },
       { icon: 'full', label: 'ملء الشاشة', onClick: () => toggleFull() },
+      { icon: 'math', label: 'أدوات الرياضيات', color: '#7b3fc4', onClick: b => mxOpen(b, 't') },
       { icon: 'trash', label: 'مسح سبورتي', color: 'var(--red)', onClick: async () => { const k = window.__showInk; if (k && k.alive() && k.map.size) return k.clear(); clearMyBoard(base()) } }
     ]
   });
@@ -12217,6 +12232,7 @@ function initStudentUI() {
       { icon: 'dict', label: 'تحدّث: حوّل كلامك لكتابة على سبورتك', color: '#16a34a', onClick: () => boardDictate(S.board, S.tool, '#sTools [data-i="dict"]') },
       { icon: 'mic', label: 'تسجيل صوت', color: '#2f5bd3', onClick: () => recordMedia('a') },
       { icon: 'cam', label: 'تسجيل فيديو', color: '#7b3fc4', onClick: () => recordMedia('v') },
+      { icon: 'math', label: 'أدوات الرياضيات', color: '#7b3fc4', onClick: b => mxOpen(b, 's') },
       { icon: 'trash', label: 'مسح حلي', color: 'var(--red)', onClick: async () => { if (await ask('مسح حلك؟', 'سيُمسح كل ما كتبته على سبورتك. تصحيح المعلم يبقى.', 'مسح')) { DB.remove(`sessions/${S.code}/sb/${S.sid}`); DB.remove(`sessions/${S.code}/media/${S.sid}`); S.board.clearHist() } } }
     ]
   });
@@ -12691,6 +12707,7 @@ function onlineCount() { return [...T.st.values()].filter(s => s.info.online).le
 
 /* ---- teacher: cut part of a student's board ---- */
 function strokeBox(s) {
+  if (s.t === 'mx') return window.MX ? MX.box(s) : null;
   if (s.t === 'media') return mediaBox(s);
   if (s.t === 'text') { const z = s.z || 40, ln = String(s.s || '').split('\n'); const w = s.wd || Math.max(...ln.map(l => l.length)) * z * .6; return [s.x - 4, s.y, s.x + w + 4, s.y + ln.length * z * 1.3 + 8] }
   if (s.t === 'stamp') { const z = s.z || 80; return [s.x - z, s.y - z / 2, s.x + z, s.y + z / 2] }
@@ -14260,7 +14277,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '85a702fa26';
+const BUILD = '7ee7c8b88f';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
