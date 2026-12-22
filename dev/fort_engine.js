@@ -311,10 +311,10 @@ function ftEngine(host, sq, opt = {}) {
       animAim(p); flinch(p); if (tNow - p.st > 1.5) { p.state = 'walk'; pickTarget(p) }
     } else if (p.state === 'hit') {   // just covered in paint: a stagger and a look down at the paint
       const k = tNow - p.st; animIdle(p); p.m.body.rotation.x = .3 + Math.sin(Math.min(1, k) * Math.PI) * .25; p.m.head.rotation.x = .55; p.m.arms[0].s0.rotation.set(-.6, 0, .5); p.m.arms[0].el.rotation.x = -.8;
-      if (k > 1.3) { p.state = 'out'; p.st = tNow; const w = WASH[p.t]; p.tx = w.x; p.tz = w.z }
+      if (k > 1.3) { p.state = 'out'; p.st = tNow; const w = WASH[p.t]; p.tx = w.x; p.tz = w.z; p.osp = Math.max(3, Math.hypot(w.x - p.x, w.z - p.z) / 5.6) }   // the whole wash trip lasts 10 s at most: 1.3 s stagger + ≤5.9 s walk + 2.8 s shower
     } else if (p.state === 'out') {
-      const w = WASH[p.t], d = walkTo(p, w.x, w.z, 3, dt); animOut(p);
-      if (d < .35) { p.state = 'wash'; p.st = tNow; p.x = w.x; p.z = w.z; w.on = (w.on || 0) + 1; water(2.6, .22) }
+      const w = WASH[p.t], d = walkTo(p, w.x, w.z, p.osp || 3, dt); animOut(p);
+      if (d < .35 || tNow - p.st > 5.9) { p.state = 'wash'; p.st = tNow; p.x = w.x; p.z = w.z; w.on = (w.on || 0) + 1; water(2.6, .22) }
     } else if (p.state === 'wash') {   // the shower rinses the paint off bit by bit
       const k = (tNow - p.st) / 2.8, w = WASH[p.t]; animIdle(p); p.face += dt * 1.6; const m = p.m; m.arms[0].s0.rotation.set(-2.6 + Math.sin(tNow * 9) * .3, 0, .4); m.arms[0].el.rotation.x = -1.6; m.arms[1].s0.rotation.set(-.4, 0, -.2); m.head.rotation.x = -.35;
       if (Math.random() < dt * 40) { const o = new T3.Mesh(pg, Math.random() < .35 && p.by ? dropM[p.by] : waterM); o.position.set(w.head.x + rnd(-.25, .25), w.head.y, w.head.z + rnd(-.25, .1)); o.scale.set(.5, 1.6, .5); scene.add(o); parts.push({ o, vx: 0, vy: -4, vz: 0, life: .62, g: 6 }) }
