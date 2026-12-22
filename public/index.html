@@ -7376,7 +7376,7 @@ function footEngine(host, sq, opt = {}) {
         y = 4 * 1.9 * c * (1 - c); ang = ee * TBF.T; if (n % 3 === 0) TBF.ax.set(0, 0, 1); else TBF.ax.set(n % 3 === 1 ? 1 : -1, 0, 0); if (c > .92) sq2 = Math.sin((c - .92) / .08 * Math.PI) * .07 }
       if (ln > .6) roll = Math.min(2.6, (ln - .6) * 3.2);
       else roll = Math.max(-.12, Math.min(.12, ((u.lx - p.x) * fz - (u.lz - p.z) * fx) * 2));
-      if (p.trk) { const q = p.trk; y = q.y / 1.35; pit = q.pit; roll = q.roll; ang = q.ang; TBF.ax.set(0, 0, -1); u.ar = 0; dx = dz = 0; sq2 = 0; u.kick = -9; u.air = 0; u.flame.visible = u.fl2.visible = !!q.boost; if (q.boost) { u.flame.scale.set(1, .8 + Math.random() * .9, 1); u.fl2.scale.set(1.7, 1 + Math.random() * .7, 1.7) } }
+      if (p.trk) { const q = p.trk; y = q.y / 1.35; pit = q.pit; roll = q.roll; ang = q.ang; if (q.ax) TBF.ax.set(q.ax[0], q.ax[1], q.ax[2]).normalize(); else TBF.ax.set(0, 0, -1); u.ar = 0; dx = dz = 0; sq2 = 0; u.kick = -9; u.air = 0; u.flame.visible = u.fl2.visible = !!q.boost; if (q.boost) { u.flame.scale.set(1, .8 + Math.random() * .9, 1); u.fl2.scale.set(1.7, 1 + Math.random() * .7, 1.7) } }
       TBF.e.set(roll + u.ar, 0, pit, 'ZYX'); u.body.quaternion.setFromEuler(TBF.e); if (ang) { TBF.q.setFromAxisAngle(TBF.ax, ang); u.body.quaternion.multiply(TBF.q) }
       TBF.v.copy(TBF.c).applyQuaternion(u.body.quaternion);                             // spin round the car's middle, not its wheels
       u.body.position.set(TBF.c.x - TBF.v.x + dx, TBF.c.y - TBF.v.y + y - sq2 * .5, TBF.c.z - TBF.v.z + dz); u.body.scale.set(1 + sq2 * .4, 1 - sq2, 1 + sq2 * .4);
@@ -7581,7 +7581,22 @@ function footEngine(host, sq, opt = {}) {
       ball: [[0, 'g'], [.45, 'g'], [1.15, 'p', 11, 9], [1.65, 'u'], [2.55, 'n']] },
     { id: 'pump', en: 'AIR PUMP', ar: 'إير بامب', L: 24, kc: 1.75, end: 2.95, boost: [[.45, 1.75]], pump: 1, tch: [.4],
       car: [[0, 0, 0, 0, 0, 0], [.4, 4, 0, .05, 0, 0], [.6, 5.4, .6, .5, 0, 0], [1, 8.5, 2.6, .7, 3.5, 0], [1.4, 11.5, 4.4, .65, 7.5, 0], [1.75, 14, 5.6, .5, 4 * Math.PI, .4], [2, 15.4, 5.4, 0, 4 * Math.PI, 3.4], [2.25, 16.3, 4.6, 0, 4 * Math.PI, TAU], [2.85, 17.6, 0, 0, 4 * Math.PI, TAU], [2.95, 17.8, 0, 0, 4 * Math.PI, TAU]],
-      ball: [[0, 'g'], [.4, 'g'], [1.1, 'p', 13, 8.2], [1.75, 'n']] }];
+      ball: [[0, 'g'], [.4, 'g'], [1.1, 'p', 13, 8.2], [1.75, 'n']] },
+    { id: 'ceil', en: 'CEILING SHOT', ar: 'تسديدة السقف', L: 26, kc: 2.9, end: 4, boost: [[.4, 1.6], [2.4, 2.9]], tch: [.5],
+      car: [[0, 0, 0, 0, 0, 0], [.5, 5, 0, .1, 0, 0], [1, 8, 4, 1.2, 0, 0], [1.5, 10, 9.5, .6, 2.2, 0], [1.9, 12, 11, 0, Math.PI, 0], [2.3, 14, 9.5, -.3, Math.PI, 0], [2.6, 16, 7, -.2, TAU, 0], [2.9, 17.5, 5.5, 0, TAU, 1.2], [3.15, 18.6, 4.6, 0, TAU, 4.2], [3.4, 19.3, 3.4, 0, TAU, TAU], [3.9, 20.5, 0, 0, TAU, TAU], [4, 20.7, 0, 0, TAU, TAU]],
+      ball: [[0, 'g'], [.5, 'g'], [1.9, 'p', 15.5, 9.5], [2.9, 'n']] },
+    { id: 'breezi', en: 'BREEZI FLICK', ar: 'بريزي فليك', L: 20, kc: 1.95, end: 3, boost: [[.15, 1]], tch: [.15], arc: 2, fly: .75,
+      car: [[0, 0, 0, 0, 0, 0], [.45, 4.5, 0, 0, 0, 0], [1, 10, 0, 0, 0, 0], [1.2, 11.4, 1.4, .3, 1.5, 0], [1.5, 12.6, 2.6, .35, 6, 0], [1.8, 13.6, 3, .3, 10.5, 0], [1.95, 14.1, 3, .2, 4 * Math.PI, .9], [2.2, 14.8, 2.6, 0, 4 * Math.PI, 3.6], [2.45, 15.3, 1.8, 0, 4 * Math.PI, TAU], [2.9, 16, 0, 0, 4 * Math.PI, TAU], [3, 16.2, 0, 0, 4 * Math.PI, TAU]],
+      ball: [[0, 'g'], [.12, 'g'], [.5, 'r', 0, 0], [1, 'r', 0, 0], [1.95, 'r', .7, .4]] },
+    { id: 'psycho', en: 'PSYCHO', ar: 'سايكو', L: 26, kc: 2.3, end: 3.5, boost: [[.1, .45], [1.35, 2.25]], tch: [.45, 1.3],
+      car: [[0, 0, 0, 0, 0, 0], [.45, 4.5, 0, .05, 0, 0], [.7, 6.2, 1.2, 0, 0, 2.4], [.95, 7.4, 1, 0, 0, TAU], [1.15, 8.4, 0, 0, 0, TAU], [1.4, 10, 1.2, .7, 0, TAU], [1.9, 14, 5, .8, 0, TAU], [2.15, 15.8, 6.4, .9, 0, TAU - 1.2], [2.3, 16.4, 6.8, .6, 0, TAU - 2.6], [2.55, 17, 6.2, 0, 0, TAU - 4.6], [2.8, 17.4, 5, 0, 0, 0], [3.4, 18.2, 0, 0, 0, 0], [3.5, 18.3, 0, 0, 0, 0]],
+      ball: [[0, 'g'], [.45, 'g'], [1.3, 'w', 1.4, 10.5], [2.3, 'r', .4, 0]] },
+    { id: 'speed', en: 'SPEED FLIP', ar: 'سبيد فليب', L: 22, kc: 1.2, end: 2.2, boost: [[0, 1.3]], tch: [.15], ax: [.72, 0, -.7], fly: .45, arc: .3,
+      car: [[0, 0, 0, 0, 0, 0], [.3, 3.5, 0, 0, 0, 0], [.45, 5.5, .5, .1, 0, .6], [.75, 9, .9, 0, 0, 3.6], [1, 12, .4, 0, 0, TAU], [1.2, 14.5, 0, 0, 0, TAU], [1.6, 17, 0, 0, 0, TAU], [2.2, 19.5, 0, 0, 0, TAU]],
+      ball: [[0, 'g'], [.15, 'g'], [.9, 'p', 16.6, 1.25], [1.2, 'g']] },
+    { id: 'wave', en: 'WAVEDASH', ar: 'ويف داش', L: 22, kc: 1.5, end: 2.5, boost: [[.8, 1.3]], tch: [.3], fx: [[.75, 'spark']], fly: .5, arc: .6,
+      car: [[0, 0, 0, 0, 0, 0], [.3, 3, 0, 0, 0, 0], [.45, 4.2, 1, .25, -.2, 0], [.65, 5.8, .4, -.25, .2, 0], [.75, 7, 0, 0, 0, 0], [1.2, 12, 0, 0, 0, 0], [1.35, 13.4, .6, 0, 0, .8], [1.5, 14.2, .9, 0, 0, 2.2], [1.75, 15.2, .8, 0, 0, 4.8], [1.95, 15.8, .2, 0, 0, TAU], [2.5, 17.5, 0, 0, 0, TAU]],
+      ball: [[0, 'g'], [.3, 'g'], [1, 'p', 15.2, 1.25], [1.5, 'g']] }];
   function trkHerm(keys, k, c) {                                            // smooth curve through the keys (channel c)
     const n = keys.length; if (k <= keys[0][0]) return keys[0][c]; if (k >= keys[n - 1][0]) return keys[n - 1][c];
     let i = 0; while (keys[i + 1][0] < k) i++; const a = keys[i], b = keys[i + 1], h = b[0] - a[0], u = (k - a[0]) / h;
@@ -7619,7 +7634,8 @@ function footEngine(host, sq, opt = {}) {
     // the car
     p.face = Math.atan2(T.hx, T.hz); const nx = c.x + T.hx * 2.95, nz = c.z + T.hz * 2.95; if (T.lc && dt > 0) { p.vx = (nx - p.x) / dt; p.vz = (nz - p.z) / dt } p.x = nx; p.z = nz; T.lc = 1;
     let bo = tr.boost.some(([a, b]) => k >= a && k < b); if (bo && tr.pump) bo = Math.floor(k / .14) % 2 === 0;
-    p.trk = { y: c.cy, pit: c.pit, roll: c.roll, ang: c.ang, boost: bo };
+    p.trk = { y: c.cy, pit: c.pit, roll: c.roll, ang: c.ang, boost: bo, ax: tr.ax };
+    if (tr.fx) tr.fx.forEach((f, j) => { if (k >= f[0] && !(T.fxd = T.fxd || {})[j]) { T.fxd[j] = 1; for (let i = 0; i < 22; i++) rlPart(c.x - T.hx * rnd(.5, 2.5) + rnd(-1.2, 1.2), .25, c.z - T.hz * rnd(.5, 2.5) + rnd(-1.2, 1.2), -T.hx * rnd(2, 6) + rnd(-2, 2), rnd(1, 4), -T.hz * rnd(2, 6) + rnd(-2, 2), i % 3 ? new T3.Color(0xffb347) : new T3.Color(0xffffff), rnd(.25, .5), rnd(.3, .6), 9); rlWhoosh(.1) } });
     if (tr.pump && bo !== T.pb) { T.pb = bo; if (bo) rlWhoosh(.05) }
     while (T.tch < tr.tch.length && k >= tr.tch[T.tch]) { T.tch++; sfxKick() }
     if (tr.rs && !T.rsd && k >= tr.rs) { T.rsd = 1; for (let i = 0; i < 26; i++) { const a = i / 26 * TAU; rlPart(c.x + Math.cos(a) * 2.4, c.y + 1.2, c.z + Math.sin(a) * 2.4, Math.cos(a) * 3, rnd(-.5, 1.5), Math.sin(a) * 3, TBF.trail || (TBF.trail = new T3.Color(0xffffff)), rnd(.5, .8), rnd(.5, .9), 0) } try { SFX.tone(1568, 0, .16, .12, 'triangle'); SFX.tone(2093, .07, .25, .1, 'triangle') } catch (e) {} }
