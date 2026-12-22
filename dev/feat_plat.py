@@ -193,7 +193,7 @@ def apply(s, rep):
     s = rep(s, "(RACE.sq && RACE.sq.vis === 'fort' ? '❌ الكرة طاشت' :", "(RACE.sq && RACE.sq.vis === 'plat' ? '💫 اتزحلق! ركّز في اللي بعده' : RACE.sq && RACE.sq.vis === 'fort' ? '❌ الكرة طاشت' :")
     s = rep(s, "FX.react(v, el); obAnswer(v);", "FX.react(v, el); obAnswer(v); pfAnswer(v);")
     # the analysis under the game colours each student's dot by his team
-    s = rep(s, "c: tm === 'r' ? '#e63946' : tm === 'b' ? '#2f6fe0' : '' };", "c: tm === 'r' ? (sq.vis === 'plat' ? '#16a34a' : '#e63946') : tm === 'b' ? (sq.vis === 'plat' ? '#8b3fd9' : '#2f6fe0') : '' };")
+    s = rep(s, "c: tm === 'r' ? '#e63946' : tm === 'b' ? '#2f6fe0' : '' };", "c: tm === 'r' ? (sq.vis === 'plat' ? '#16a34a' : TEAMS.r.c) : tm === 'b' ? (sq.vis === 'plat' ? '#8b3fd9' : '#2f6fe0') : '' };")
     # the players list names the teams green and purple in this game
     s = rep(s, '<h4><i style="background:${TEAMS[t].c}"></i>${esc(TEAMS[t].n)}', '<h4><i style="background:${(sq.vis === \'plat\' ? PFT : TEAMS)[t].c}"></i>${esc((sq.vis === \'plat\' ? PFT : TEAMS)[t].n)}')
     return s
