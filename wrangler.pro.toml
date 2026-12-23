@@ -20,3 +20,10 @@ new_sqlite_classes = ["Room"]
 FIREBASE_PROJECT_ID = "boardplus-eb6b1"
 SAQR_PROJECT_ID = "saqr-daf86"
 # Secrets من لوحة Cloudflare (لا تكتبها هنا): ADMIN_EMAILS و RTC_APP_ID و RTC_APP_SECRET (تطبيق Realtime للصوت)
+
+[observability]
+enabled = true
+head_sampling_rate = 1
+
+[observability.logs]
+invocation_logs = true

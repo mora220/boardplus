@@ -23,3 +23,10 @@ FIREBASE_PROJECT_ID = "boardplus-eb6b1"
 # معلمو «صقر» يفتحوا BoardPlus من جوه صقر بنفس حسابهم
 SAQR_PROJECT_ID = "saqr-daf86"
 # ADMIN_EMAILS يُضاف كـ Secret من لوحة Cloudflare، لا تكتبه هنا
+
+[observability]
+enabled = true
+head_sampling_rate = 1
+
+[observability.logs]
+invocation_logs = true
