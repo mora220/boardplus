@@ -23,6 +23,7 @@
     const out = [];
     try { if (ROLE === 't' && tBoard && tBoard.map && T.code && !T.watch) out.push(['t', tBoard]) } catch (e) { }
     try { if (ROLE === 's' && S.board && S.board.map && S.code) out.push(['s', S.board]) } catch (e) { }
+    if (MX.playBoards) out.push(...MX.playBoards());
     return out;
   }
 
@@ -134,6 +135,7 @@
     }
     const b = MX.box(o); Object.assign(sf.style, { left: b[0] / BW() * 100 + '%', top: b[1] / BH() * 100 + '%', width: (b[2] - b[0]) / BW() * 100 + '%', height: (b[3] - b[1]) / BH() * 100 + '%' });
   }
+  MX.toLocal = toLocal; MX.liveApi = api;
   function knobs(el, who, board, id, o) {
     const L = LIVE[o.k]; if (L && L.surface && o.p) surface(el, who, board, id, o, L);
     if (!L || !L.knobs || !o.p) return;
@@ -182,7 +184,7 @@
       ${MX.FLIP.has(o.k) ? `<span class="mxlseg" title="اتجاه الكتابة"><button data-l="dir:rtl" class="${dir === 'rtl' ? 'on' : ''}" title="من اليمين لليسار">⇠ ع</button><button data-l="dir:ltr" class="${dir !== 'rtl' ? 'on' : ''}" title="من اليسار لليمين">E ⇢</button></span>` : ''}
       <button class="mxlx" data-l="x" title="إغلاق">✕</button></div>`;
     let body = ''; try { body = L && L.ui ? L.ui(o, P.A) : '' } catch (e) { console.warn('mx live', e) }
-    const foot = `<div class="mxlf">${MX.kinds[o.k] && MX.kinds[o.k].edit ? '<button data-l="edit">✎ تعديل البيانات</button>' : ''}<button data-l="move">✋ تحريك وتكبير</button></div>`;
+    const foot = `<div class="mxlf">${MX.kinds[o.k] && MX.kinds[o.k].edit ? '<button data-l="edit">✎ تعديل البيانات</button>' : ''}<button data-l="move">✋ تحريك وتكبير</button>${MX.TASKS && MX.TASKS[o.k === 'mani' ? (o.d || {}).set : o.k] ? '<button data-l="task">🎯 تحديات</button>' : ''}</div>`;
     P.el.innerHTML = head + (body ? `<div class="mxlb">${body}</div>` : `<div class="mxlb"><p class="mxlnote">${L ? '' : 'اختر شكل الأرقام والاتجاه، أو عدّل بيانات الأداة.'}</p></div>`) + foot;
     P.sig = JSON.stringify(o);
     tapLayer(o, L);
@@ -237,6 +239,7 @@
     if (a.startsWith('dg:')) return A.replace(Object.assign({}, o, { dg: a.slice(3) }));
     if (a.startsWith('nt:')) return A.replace(Object.assign({}, o, { nt: a.slice(3) }));
     if (a.startsWith('dir:')) return A.replace(Object.assign({}, o, { dir: a.slice(4) }));
+    if (a === 'task') { const who = P.who, k = o.k === 'mani' ? (o.d || {}).set : o.k; close(); return MX.openTasks(who, k) }
     if (a === 'move') { const id = P.id, who = P.who; close(); return MX.manipId && MX.manipId(who, id) }
     if (a === 'edit') { const k = MX.kinds[o.k]; if (k && k.edit) { MX.edNt = o.nt || 'en'; k.edit(o, nv => { MX.edNt = null; A.replace(Object.assign({}, nv, { dg: o.dg, dir: o.dir, nt: o.nt })) }) } return }
     const L = LIVE[o.k]; if (L && L.act) { if (A.busy) return; try { L.act(a, o, A, b) } catch (er) { console.warn('mx live', er) } }
@@ -745,6 +748,7 @@
   .mxlv{position:absolute;inset:0;pointer-events:none;z-index:6}
   .mxlvb{position:absolute;z-index:4;transform:translate(-45%,-55%);pointer-events:auto;width:30px;height:30px;border-radius:50%;border:2px solid #fff;background:#7b3fc4;color:#fff;font-size:15px;line-height:1;display:grid;place-items:center;box-shadow:0 3px 10px rgba(60,30,120,.35);cursor:pointer;opacity:.82;padding:0}
   .mxlvb:hover,.mxlvb.on{opacity:1;transform:translate(-45%,-55%) scale(1.12);background:#e07b16}
+  .mxdt0{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid rgba(0,0,0,.25);margin-inline-end:5px;vertical-align:-1px}
   .mxfi{vertical-align:middle;max-width:100%}
   .mxsurf{position:absolute;z-index:1;pointer-events:auto;cursor:grab;touch-action:none;border-radius:16px}
   .mxkn{position:absolute;z-index:3;pointer-events:auto;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;background:var(--kc);border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35);cursor:grab;opacity:.78;touch-action:none;transition:transform .12s,opacity .12s}

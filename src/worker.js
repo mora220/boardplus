@@ -459,6 +459,10 @@ export class Room extends DurableObject {
       if (s.length === 3) return s[2] === 'm' && typeof v === 'boolean';
       return typeof v === 'object' && JSON.stringify(v).length < 300 && Object.keys(v).every(k => ['s', 'tr', 'm', 'n'].includes(k));
     }
+    if (s[0] === 'mxr' && s.length === 2) {                          // math challenge: a student reports his own progress in the running set
+      const q = getIn(this.tree, ['mxq']) || {};
+      return q.st === 'run' && getIn(this.tree, ['roster', s[1]]) != null && !!v && typeof v === 'object' && v.id === q.id && typeof v.r === 'string' && /^[1h0]{0,20}$/.test(v.r) && v.r.length <= (+q.n || 0) && Object.keys(v).every(k => ['id', 'r', 't'].includes(k)) && (v.t == null || typeof v.t === 'number');
+    }
     if (s[0] === 'sb' && s.length >= 2) return getIn(this.tree, ['roster', s[1]]) != null && JSON.stringify(v || '').length < 400000;
     if (s[0] === 'media' && s.length >= 2 && s.length <= 4) {          // student voice / video notes: media/<sid>/<mid>/<c0..c9|m|n|d>
       if (getIn(this.tree, ['roster', s[1]]) == null) return false;

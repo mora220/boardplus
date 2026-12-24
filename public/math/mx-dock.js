@@ -82,7 +82,7 @@
     const T = MX.TILES.filter(t => !(t[0] === 'calc' && who === 's')), by = k => T.find(t => t[0] === k), okS = k => stage === 'all' || !INFO[k] || INFO[k][0].includes(stage);
     if (query) { const w = norm(query).split(/\s+/).filter(Boolean).map(x => x.replace(/^ال/, '')), L = T.filter(t => { const h = norm(t[2] + ' ' + t[3] + ' ' + ((INFO[t[0]] || [])[1] || '')); return w.every(x => h.includes(x)) }); return L.length ? `<div class="mxg2">${L.map(tile).join('')}</div>` : '<p class="mxnone">لا توجد أداة بهذا الاسم — جرّب كلمة أخرى مثل: كسر، زاوية، احتمال</p>' }
     const rec = LS.get('mx_rec', []).map(by).filter(Boolean);
-    return (rec.length ? `<div class="mxcat">المستخدمة مؤخرًا</div><div class="mxg2 rec">${rec.map(tile).join('')}</div>` : '')
+    return `<button type="button" class="mxchb" data-tasks><b>🎯 تحديات بتصحيح تلقائي</b><span>${who === 't' ? 'أسئلة يحلّها الطلاب بالأدوات — أرسلها للفصل وتابع النتائج مباشرة' : 'تدرّب بأسئلة تحلّها بتحريك الأداة'}</span></button>` + (rec.length ? `<div class="mxcat">المستخدمة مؤخرًا</div><div class="mxg2 rec">${rec.map(tile).join('')}</div>` : '')
       + MX.CATS.map(([t, ks]) => { const L = ks.filter(okS).map(by).filter(Boolean); return L.length ? `<div class="mxcat">${t}</div><div class="mxg2">${L.map(tile).join('')}</div>` : '' }).join('');
   }
   function fill(query) { const b = $('.mxdb', el); b.innerHTML = list(query); b.scrollTop = 0; b.querySelectorAll('canvas[data-th]').forEach(cv => later(S[cv.dataset.th], cv)) }
@@ -113,6 +113,7 @@
       if (e.target.closest('[data-dr]')) { MX.setDir(MX.dirDef === 'rtl' ? 'ltr' : 'rtl'); $('.mxdt', el).innerHTML = head(); fill(''); return }
       const st = e.target.closest('[data-st]'); if (st) { stage = st.dataset.st; LS.set('mx_stage', stage); el.querySelectorAll('[data-st]').forEach(b => b.classList.toggle('on', b === st)); fill(''); return }
       if (e.target.closest('[data-back]')) return fill('');
+      if (e.target.closest('[data-tasks]')) { const w = who; close(); return MX.openTasks(w) }
       const t = e.target.closest('[data-tile]'); if (!t || t.dataset.dragged) return; const k = t.dataset.tile; if (PAGES[k]) return page(k); close(); put(k);
     });
     el.addEventListener('pointerdown', startDrag);
@@ -144,6 +145,7 @@
   .mxst{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}.mxst button{border:0;border-radius:999px;background:#f1f3f9;padding:5px 13px;font:inherit;font-size:13px;font-weight:700;color:#56617a;white-space:nowrap;cursor:pointer}.mxst button.on{background:#17213b;color:#fff}
   .mxdb{overflow:auto;padding:4px 14px 14px;flex:1;overscroll-behavior:contain}
   .mxdb .mxcat{margin:12px 2px 7px}.mxback{border:0;background:#f1f3f9;border-radius:9px;padding:4px 10px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+  .mxchb{width:100%;border:0;border-radius:16px;background:linear-gradient(90deg,#7b3fc4,#4f6ff0);color:#fff;font:inherit;padding:11px 16px;margin-top:10px;display:flex;flex-direction:column;align-items:flex-start;gap:1px;cursor:pointer;text-align:start}.mxchb b{font-size:16px}.mxchb span{font-size:13px;opacity:.92}
   .mxg2{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.mxg2.rec{grid-template-columns:repeat(6,1fr)}
   .mxt{border:1.5px solid #e6eaf3;border-radius:14px;background:#fff;padding:6px 5px 7px;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:grab;font:inherit;transition:transform .12s,border-color .12s,box-shadow .12s;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
   .mxt:hover{border-color:var(--c);box-shadow:0 8px 18px -12px var(--c);transform:translateY(-2px)}.mxt:active{transform:scale(.97)}

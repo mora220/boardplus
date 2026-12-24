@@ -3265,8 +3265,8 @@ function trace(ctx, p, k) {
 }
 const isAr = s => /[؀-ۿ]/.test(s);
 /* ======================= math tools (from BoardMath), loaded on demand ======================= */
-const MXL = { p: null }, MXV = '85a071c7';
-const MXN = ['expr', 'fm', 'draw', 'ui', 'ed', 'more', 'more-ed', 'calc', 'smooth', 'live', 'mani', 'geo', 'dock'];
+const MXL = { p: null }, MXV = '568eed57';
+const MXN = ['expr', 'fm', 'draw', 'ui', 'ed', 'more', 'more-ed', 'calc', 'smooth', 'live', 'mani', 'geo', 'task', 'dock'];
 function mxAhead() { if (MXL.p || MXL.ah) return; MXL.ah = 1; MXN.map(n => `math/mx-${n}.js?v=${MXV}`).concat('math/mx.css?v=' + MXV).forEach(u => { const l = document.createElement('link'); l.rel = 'prefetch'; l.href = u; document.head.appendChild(l) }) }
 setTimeout(function look() { try { if (ROLE === 't' && T.code) return mxAhead() } catch (e) {} setTimeout(look, 15000) }, 9000);
 function mxLoad() {
@@ -3941,6 +3941,8 @@ function attach(code, watch) {
   T.unsubs.push(syncMap(b + '/tStrokes', T.tMap, () => baseChanged()));
   T.unsubs.push(DB.onChild(b + '/roster', { add: addStudent, change: updStudent, remove: dropStudent }));
   T.unsubs.push(DB.onValue(b + '/show', v => T.showP && T.showP(v)));
+  T.unsubs.push(DB.onValue(b + '/mxq', q => { if (!(q && q.st === 'run') && !(window.MX && MX.taskSignal)) return; mxLoad().then(M => { if (ROLE === 't') M.taskSignal('t', q) }).catch(() => {}) }));
+  T.unsubs.push(() => { if (window.MX && MX.taskSignal) MX.taskSignal('t', null) });
   RACE.open = false; T.unsubs.push(...raceSub(b, true));
   T.unsubs.push(DB.onValue(b + '/clist', v => { T.clist = v || null; renderClsChip(); attSync() }));
   T.unsubs.push(DB.onValue(b + '/per', v => { T.per = +v || 0; renderClsChip(); attSync() }));
@@ -12587,6 +12589,8 @@ async function studentJoin(code, name) {
   S.unsubs.push(DB.onValue(`${b}/pts/${sid}`, v => { S.myPts.b = sumVals(v); setPts() }));
   S.unsubs.push(DB.onValue(`${b}/qpts/${sid}`, v => { S.myPts.q = sumVals(v); setPts() }));
   S.unsubs.push(DB.onValue(`${b}/quiz`, stuQuiz));
+  S.unsubs.push(DB.onValue(`${b}/mxq`, async q => { if (!q && !(window.MX && MX.taskSignal)) return; const M = await mxLoad().catch(() => null); if (!M) return; const me = q && q.st === 'run' ? await DB.get(`${b}/mxr/${sid}`).catch(() => null) : null; if (ROLE === 's') M.taskSignal('s', q, me) }));
+  S.unsubs.push(() => { if (window.MX && MX.taskSignal) MX.taskSignal('s', null) });
   S.unsubs.push(DB.onValue(`${b}/game`, stuGame));
   S.unsubs.push(DB.onValue(`${b}/tinfo/lang`, l => { if ((l === 'en' || l === 'ar') && l !== LANG) { ls.set('rb_lang', l); location.reload() } }));
   S.unsubs.push(syncMap(b + '/tStrokes', S.tMap, () => S.board.mark('t'), () => S.board && S.board.mark('t')));
@@ -14589,7 +14593,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '737ae2a2a4';
+const BUILD = 'c47a672c48';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
