@@ -128,5 +128,5 @@
       + B.b('➜', 'السابقة', 'bk', { off: n < 2 }) + B.b('←', 'الخطوة التالية', 'nx', { go: 1, off: n >= t }) + (n < t ? B.b('⇊', 'كل الخطوات', 'al') : B.b('↺', 'من الأول', 'n0', { off: t < 2 })) + B.b('؟', 'الأسباب', 'hr', { on: !d.hr })
       + (r.err ? '' : (/^(eq|ineq|der|sys)$/.test(r.kind) || (k === 'expr' && !d.op) ? B.b('⌒', 'ارسمها', 'gr') : '') + ((r.kind === 'ineq' || r.kind === 'eq') && sol ? B.b('↔', 'خط الأعداد', 'nl') : '') + (balOf(d) ? B.b('⚖', 'الميزان', 'ba') : ''));
   };
-  MX.SAMPLE = Object.assign(MX.SAMPLE || {}, { cas: { make: () => ({ k: 'cas', d: { src: '2x + 3 = 11', n: 1 } }), pic: () => ({ k: 'cas', d: { src: '2x + 3 = 11', n: 3, hr: 1 }, p: [0, 0, 560, 210] }) } });
+  MX.SAMPLE = Object.assign(MX.SAMPLE || {}, { cas: { make: () => ({ k: 'cas', d: { src: '2x + 3 = 11', n: 1 } }), pic: () => ({ k: 'tb', d: { r: 3, c: 1, hr: 0, cells: [['2x + 3 = 11'], ['2x = 8'], ['x = 4']] }, p: [0, 0, 330, 210] }) } });
 })(window);

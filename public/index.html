@@ -3265,7 +3265,7 @@ function trace(ctx, p, k) {
 }
 const isAr = s => /[؀-ۿ]/.test(s);
 /* ======================= math tools (from BoardMath), loaded on demand ======================= */
-const MXL = { p: null }, MXV = 'fe3c4e20';
+const MXL = { p: null }, MXV = 'fa60f27b';
 const MXN = ['expr', 'fm', 'draw', 'ui', 'more', 'calc', 'smooth', 'live', 'hand', 'mani', 'geo', 'alg', 'cas', '3d', 'func', 'bars', 'dock'];
 function mxAhead() { if (MXL.p || MXL.ah) return; MXL.ah = 1; MXN.map(n => `math/mx-${n}.js?v=${MXV}`).concat('math/mx.css?v=' + MXV).forEach(u => { const l = document.createElement('link'); l.rel = 'prefetch'; l.href = u; document.head.appendChild(l) }) }
 setTimeout(function look() { try { if (ROLE === 't' && T.code) return mxAhead() } catch (e) {} setTimeout(look, 15000) }, 9000);
@@ -14590,7 +14590,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = 'acd147e3f2';
+const BUILD = 'e9db249b9e';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
