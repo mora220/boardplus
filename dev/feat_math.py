@@ -10,7 +10,7 @@ function mxLoad() {
   if (window.MX && window.MX.openDock) return Promise.resolve(window.MX); if (MXL.p) return MXL.p;
   const css = fetch('math/mx.css?v=' + MXV).then(r => r.text()).then(t => { const st = document.createElement('style'); st.id = 'mxcss'; st.textContent = t; document.head.appendChild(st) });   // as text: works whatever type the server gives the file
   const one = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.body.appendChild(s) });
-  MXL.p = ['expr', 'fm', 'draw', 'ui', 'ed', 'more', 'more-ed', 'calc', 'live'].reduce((p, n) => p.then(() => one(`math/mx-${n}.js?v=${MXV}`)), css)
+  MXL.p = ['expr', 'fm', 'draw', 'ui', 'ed', 'more', 'more-ed', 'calc', 'live', 'mani'].reduce((p, n) => p.then(() => one(`math/mx-${n}.js?v=${MXV}`)), css)
     .then(() => { try { [typeof tBoard !== 'undefined' ? tBoard : null, typeof S !== 'undefined' ? S.board : null].forEach(b => b && b.mark && b.mark()) } catch (e) {} window.dispatchEvent(new Event('resize')); return window.MX })
     .catch(e => { MXL.p = null; toast('تعذّر تحميل أدوات الرياضيات — تحقق من الإنترنت', true); throw e });
   return MXL.p;

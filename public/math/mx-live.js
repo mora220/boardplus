@@ -87,6 +87,7 @@
       });
       el.querySelectorAll('[data-lv]').forEach(b => { if (!seen.has(b.dataset.lv)) b.remove() });
       el.querySelectorAll('[data-kn]').forEach(b => { if (!seen.has(b.dataset.kn)) b.remove() });
+      el.querySelectorAll('[data-sf]').forEach(b => { if (!seen.has(b.dataset.sf)) b.remove() });
     });
     if (P && (!live.has(P.id) || !P.A.get())) close();
     else if (P) { place(); syncPanel() }
@@ -114,8 +115,24 @@
     if (o.dir === 'rtl' && MX.FLIP.has(o.k)) x = w - x;
     return [x, y, w, h];
   }
+  function surface(el, who, board, id, o, L) {        // a whole tray you drag pieces on (free manipulatives)
+    let sf = el.querySelector(`[data-sf="${CSS.escape(id)}"]`);
+    if (!L.surface(o)) { if (sf) sf.remove(); return }
+    if (!sf) {
+      sf = document.createElement('div'); sf.className = 'mxsurf'; sf.dataset.sf = id; el.appendChild(sf);
+      sf.addEventListener('pointerdown', e => {
+        if (e.button > 0) return; e.preventDefault(); e.stopPropagation(); const ob = board.map.get(id); if (!ob) return; const A = api(board, id, who);
+        const [x, y, w, h] = toLocal(ob, ...board.pt(e)); const g = L.sDown(ob, x, y, w, h); if (!g) return; let moved = false; sf.setPointerCapture(e.pointerId);
+        const mv = ev => { const o2 = board.map.get(id); if (!o2) return; const [x2, y2, w2, h2] = toLocal(o2, ...board.pt(ev)); if (!moved && Math.hypot(x2 - x, y2 - y) < 5) return; moved = true; const pt = L.sMove(o2, g, x2, y2, w2, h2); if (pt) A.setLive(pt) };
+        const up = ev => { sf.removeEventListener('pointermove', mv); sf.removeEventListener('pointerup', up); sf.removeEventListener('pointercancel', up); const o2 = board.map.get(id); if (!o2) return; const [x2, y2, w2, h2] = toLocal(o2, ...board.pt(ev)); L.sUp(o2, g, x2, y2, w2, h2, A, moved); if (P && P.id === id) refresh() };
+        sf.addEventListener('pointermove', mv); sf.addEventListener('pointerup', up); sf.addEventListener('pointercancel', up);
+      });
+    }
+    const b = MX.box(o); Object.assign(sf.style, { left: b[0] / BW() * 100 + '%', top: b[1] / BH() * 100 + '%', width: (b[2] - b[0]) / BW() * 100 + '%', height: (b[3] - b[1]) / BH() * 100 + '%' });
+  }
   function knobs(el, who, board, id, o) {
-    const L = LIVE[o.k]; if (!L || !L.knobs || !o.p) return;
+    const L = LIVE[o.k]; if (L && L.surface && o.p) surface(el, who, board, id, o, L);
+    if (!L || !L.knobs || !o.p) return;
     let K = []; const f = fr(o.p); try { K = L.knobs(o, f[2] - f[0], f[3] - f[1]) || [] } catch (e) { }
     const have = new Map(); el.querySelectorAll(`[data-kn="${CSS.escape(id)}"]`).forEach(b => have.set(b.dataset.k, b));
     K.forEach(k => {
@@ -139,7 +156,7 @@
   /* ---------- the panel ---------- */
   let P = null;                  // { id, who, board, A, el, tapEl, sig }
   const TITLE = { prob: 'احتمالات', clock: 'ساعة', hund: 'لوحة المئة', pv: 'جدول المنازل', fr: 'نماذج الكسور', nl: 'خط الأعداد', bal: 'ميزان المعادلات', area: 'نموذج المساحة', ft: 'شجرة العوامل', uc: 'دائرة الوحدة', ag: 'زاوية', graph: 'رسم الدوال', tf: 'تحويلات هندسية', chart: 'رسم بياني', sh: 'شكل هندسي', venn: 'مخطط فن', vo: 'عملية رأسية', tb: 'جدول' };
-  function titleOf(o) { return TITLE[o.k] || ((MX.kinds[o.k] || {}).label) || ((MX.TILES || []).find(t => t[0] === o.k) || [])[2] || 'أداة رياضية' }
+  function titleOf(o) { if (o.k === 'mani' && MX.MANI) return (MX.MANI[(o.d || {}).set || 'dn'] || {}).title || 'قطع حرة'; return TITLE[o.k] || ((MX.kinds[o.k] || {}).label) || ((MX.TILES || []).find(t => t[0] === o.k) || [])[2] || 'أداة رياضية' }
   function open(who, board, id) {
     if (P && P.id === id) return close();
     close();
@@ -719,9 +736,10 @@
   const css = document.createElement('style'); css.id = 'mxlivecss';
   css.textContent = `
   .mxlv{position:absolute;inset:0;pointer-events:none;z-index:6}
-  .mxlvb{position:absolute;transform:translate(-45%,-55%);pointer-events:auto;width:30px;height:30px;border-radius:50%;border:2px solid #fff;background:#7b3fc4;color:#fff;font-size:15px;line-height:1;display:grid;place-items:center;box-shadow:0 3px 10px rgba(60,30,120,.35);cursor:pointer;opacity:.82;padding:0}
+  .mxlvb{position:absolute;z-index:4;transform:translate(-45%,-55%);pointer-events:auto;width:30px;height:30px;border-radius:50%;border:2px solid #fff;background:#7b3fc4;color:#fff;font-size:15px;line-height:1;display:grid;place-items:center;box-shadow:0 3px 10px rgba(60,30,120,.35);cursor:pointer;opacity:.82;padding:0}
   .mxlvb:hover,.mxlvb.on{opacity:1;transform:translate(-45%,-55%) scale(1.12);background:#e07b16}
-  .mxkn{position:absolute;pointer-events:auto;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;background:var(--kc);border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35);cursor:grab;opacity:.78;touch-action:none;transition:transform .12s,opacity .12s}
+  .mxsurf{position:absolute;z-index:1;pointer-events:auto;cursor:grab;touch-action:none;border-radius:16px}
+  .mxkn{position:absolute;z-index:3;pointer-events:auto;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;background:var(--kc);border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35);cursor:grab;opacity:.78;touch-action:none;transition:transform .12s,opacity .12s}
   .mxkn:hover,.mxkn.drag{opacity:1;transform:scale(1.3)}.mxkn.drag{cursor:grabbing}
   .mxkn.sm{width:18px;height:18px;margin:-9px 0 0 -9px;border-width:2px;opacity:.55}.mxkn.sm.on{opacity:.9}
   .mxltap{position:absolute;z-index:5;border:2px dashed rgba(224,123,22,.7);border-radius:12px;cursor:pointer;background:rgba(224,123,22,.04);touch-action:none}
