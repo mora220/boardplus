@@ -92,6 +92,14 @@
     else if (P) { place(); syncPanel() }
   }
   setInterval(tick, 450);
+  let nearT = 0;
+  document.addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse') return; const now = performance.now(); if (now - nearT < 80) return; nearT = now;
+    mine().forEach(([, board]) => { const el = LAY.get(board); if (!el) return; const r = board.host.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) { el.querySelectorAll('.near').forEach(b => b.classList.remove('near')); return }
+      const bx = (e.clientX - r.left) / r.width * BW(), by = (e.clientY - r.top) / r.height * BH();
+      board.map.forEach((o, id) => { if (!o || o.t !== 'mx') return; let q; try { q = MX.box(o) } catch (er) { return } const on = q && bx > q[0] - 30 && bx < q[2] + 30 && by > q[1] - 30 && by < q[3] + 30; el.querySelectorAll(`[data-lv="${CSS.escape(id)}"],[data-kn="${CSS.escape(id)}"]`).forEach(b => b.classList.toggle('near', !!on)) });
+    });
+  }, { passive: true });
 
 
   /* ---------- handles: drag the tool's own parts on the board (clock hands, angle ray, points, fraction parts, corners) ---------- */
@@ -166,6 +174,8 @@
     if (!P) return; const o = P.A.get(); if (!o) return; const host = P.board.host.getBoundingClientRect(), el = P.el;
     let b; try { b = MX.box(o) } catch (e) { return }
     const sx = host.width / BW(), sy = host.height / BH(), L = host.left + b[0] * sx, R = host.left + b[2] * sx, T0 = host.top + b[1] * sy, B = host.top + b[3] * sy;
+    if (innerWidth < 640) { el.classList.add('sheet'); el.style.width = ''; el.style.left = '0px'; el.style.top = 'auto'; if (P.tapEl) Object.assign(P.tapEl.style, { left: b[0] / BW() * 100 + '%', top: b[1] / BH() * 100 + '%', width: (b[2] - b[0]) / BW() * 100 + '%', height: (b[3] - b[1]) / BH() * 100 + '%' }); return }
+    el.classList.remove('sheet');
     const w = Math.min(360, innerWidth - 16), h = el.offsetHeight || 300; el.style.width = w + 'px';
     let x, y;
     if (innerWidth - R - 12 >= w) { x = R + 10; y = T0 }                       // beside the object, right
@@ -717,9 +727,9 @@
   .mxlc{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:1}
   .mxlb button:not(.mxlseg button){border:1px solid #dfe3ee;background:#f8f9fc;border-radius:10px;padding:7px 11px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;color:#1d2640}
   .mxlb button:not(.mxlseg button):hover{background:#efe9fb;border-color:#c9b6f0}
-  .mxlb button.big{background:#7b3fc4;color:#fff;border-color:#7b3fc4;font-size:16px;padding:9px 16px}
-  .mxlb button.big:hover{background:#6a32ad}
-  .mxlb button.red{color:#c0392b}
+  .mxlb button.big:not(.mxlseg button){background:#7b3fc4;color:#fff;border-color:#7b3fc4;font-size:16px;padding:9px 16px}
+  .mxlb button.big:not(.mxlseg button):hover{background:#6a32ad}
+  .mxlb button.red:not(.mxlseg button){color:#c0392b}
   .mxlgo{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
   .mxlrow2{display:flex;gap:6px;flex-wrap:wrap}
   .mxlv1{min-width:34px;text-align:center;font-size:18px}
@@ -734,7 +744,11 @@
   .mxlt tr.tot td{font-weight:700;background:#fafbfd}
   .mxlf{display:flex;gap:6px;padding:8px 12px 12px;border-top:1px solid #eef0f6;flex-wrap:wrap}
   .mxlf button{flex:1;border:1px solid #dfe3ee;background:#fff;border-radius:10px;padding:7px 10px;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;color:#3b4763}
-  @media (max-width:600px){.mxlp{border-radius:16px 16px 0 0}}
+  @media (hover:hover){.mxlvb{opacity:.28}.mxkn{opacity:.4}.mxkn.sm{opacity:.3}.mxkn.sm.on{opacity:.55}}
+  .mxlvb.near{opacity:.85}.mxkn.near{opacity:.85}.mxkn.sm.near{opacity:.7}
+  .mxlvb:hover,.mxkn:hover{opacity:1}
+  .mxlp.sheet{left:0!important;right:0;bottom:0;top:auto!important;width:auto!important;max-height:52vh;border-radius:18px 18px 0 0;padding-bottom:env(safe-area-inset-bottom)}
+  .mxlp.sheet .mxlb button:not(.mxlseg button){padding:9px 12px;font-size:15px}
   `;
   document.head.appendChild(css);
 })(window);
