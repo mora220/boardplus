@@ -218,7 +218,7 @@
   /* =================================================================  FRACTION MODELS  */
   function drawFrac(c, s) {
     const d = s.d || {}, [x0, y0, x1, y1] = fr(s.p), W = x1 - x0, H = y1 - y0, kind = d.kind || 'pie';
-    const n = clamp(d.n | 0 || 4, 1, kind === 'set' ? 40 : 24), k = clamp(d.k | 0, 0, n), fill = alpha(s.c || '#2f5bd3', .55), line = s.c || '#2f5bd3', lw = Math.max(2, s.w || 4);
+    const n = clamp(d.n | 0 || 4, 1, kind === 'set' ? 40 : 24), sel = Array.isArray(d.sel) ? new Set(d.sel.filter(i => i >= 0 && i < n)) : null, k = sel ? sel.size : clamp(d.k | 0, 0, n), on = i => sel ? sel.has(i) : i < k, fill = alpha(s.c || '#2f5bd3', .55), line = s.c || '#2f5bd3', lw = Math.max(2, s.w || 4);
     c.lineWidth = lw; c.strokeStyle = line; c.lineJoin = 'round';
     const lblH = d.lbl === 0 || kind === 'wall' ? 0 : Math.min(H * .28, 80), bh = H - lblH;
     const label = (cx) => { if (lblH) fm(c, `${k}/${n}`, cx, y1 - lblH / 2, Math.min(lblH * .62, 46), INK) };
@@ -226,20 +226,20 @@
       const r = Math.min(W, bh) / 2 - lw, cx = x0 + W / 2, cy = y0 + bh / 2;
       for (let i = 0; i < n; i++) {
         const a0 = -Math.PI / 2 + i * TAU / n, a1 = a0 + TAU / n; c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, r, a0, a1); c.closePath();
-        if (i < k) { c.fillStyle = fill; c.fill() } else { c.fillStyle = '#fff'; c.fill() } c.stroke();
+        if (on(i)) { c.fillStyle = fill; c.fill() } else { c.fillStyle = '#fff'; c.fill() } c.stroke();
       }
       label(cx);
     } else if (kind === 'bar') {
       const w = W - lw * 2, h = Math.min(bh * .8, w / Math.max(2.4, n * .5)), bx = x0 + lw, by = y0 + (bh - h) / 2;
-      for (let i = 0; i < n; i++) { c.fillStyle = i < k ? fill : '#fff'; c.fillRect(bx + w * i / n, by, w / n, h); c.strokeRect(bx + w * i / n, by, w / n, h) }
+      for (let i = 0; i < n; i++) { c.fillStyle = on(i) ? fill : '#fff'; c.fillRect(bx + w * i / n, by, w / n, h); c.strokeRect(bx + w * i / n, by, w / n, h) }
       label(x0 + W / 2);
     } else if (kind === 'grid') {
       const cols = clamp(d.cols | 0 || Math.ceil(Math.sqrt(n)), 1, n), rows = Math.ceil(n / cols), cs = Math.min((W - lw * 2) / cols, bh / rows), gw = cs * cols, gh = cs * rows, bx = x0 + (W - gw) / 2, by = y0 + (bh - gh) / 2;
-      for (let i = 0; i < n; i++) { const cx = i % cols, cy = Math.floor(i / cols); c.fillStyle = i < k ? fill : '#fff'; c.fillRect(bx + cx * cs, by + cy * cs, cs, cs); c.strokeRect(bx + cx * cs, by + cy * cs, cs, cs) }
+      for (let i = 0; i < n; i++) { const cx = i % cols, cy = Math.floor(i / cols); c.fillStyle = on(i) ? fill : '#fff'; c.fillRect(bx + cx * cs, by + cy * cs, cs, cs); c.strokeRect(bx + cx * cs, by + cy * cs, cs, cs) }
       label(x0 + W / 2);
     } else if (kind === 'set') {
       const cols = clamp(d.cols | 0 || Math.ceil(Math.sqrt(n * W / Math.max(1, bh))), 1, n), rows = Math.ceil(n / cols), cs = Math.min(W / cols, bh / rows), r = cs * .38, gw = cs * cols, bx = x0 + (W - gw) / 2, by = y0 + (bh - cs * rows) / 2;
-      for (let i = 0; i < n; i++) { const cx = bx + (i % cols + .5) * cs, cy = by + (Math.floor(i / cols) + .5) * cs; c.beginPath(); c.arc(cx, cy, r, 0, TAU); c.fillStyle = i < k ? fill : '#fff'; c.fill(); c.stroke() }
+      for (let i = 0; i < n; i++) { const cx = bx + (i % cols + .5) * cs, cy = by + (Math.floor(i / cols) + .5) * cs; c.beginPath(); c.arc(cx, cy, r, 0, TAU); c.fillStyle = on(i) ? fill : '#fff'; c.fill(); c.stroke() }
       label(x0 + W / 2);
     } else {   // wall
       const rows = (d.rows && d.rows.length ? d.rows : [1, 2, 3, 4, 5, 6, 8, 10, 12]).slice(0, 14), rh = H / rows.length, left = 70;
@@ -333,6 +333,7 @@
       const mode = d.show || 'r';
       if (mode === 'r') { c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + r * Math.cos(-.5), cy + r * Math.sin(-.5)); c.stroke(); lbl(d.r == null ? 'r' : d.r, cx + r * .5 * Math.cos(-.5) + 2, cy + r * .5 * Math.sin(-.5) - z * .7) }
       else if (mode === 'd') { c.beginPath(); c.moveTo(cx - r, cy); c.lineTo(cx + r, cy); c.stroke(); lbl(d.r == null ? 'd' : d.r, cx + r * .45, cy + z * .85) }
+      if (d.mz && d.rv > 0) { const v = +d.rv, f2 = x => MX.dig(Math.round(x * 100) / 100); txt(c, `C = 2π × ${f2(v)} ≈ ${f2(2 * Math.PI * v)}`, cx, cy + r * .45, z * .62, 'center', '#e07b16', { b: 1 }); txt(c, `A = π × ${f2(v)}² ≈ ${f2(Math.PI * v * v)}`, cx, cy + r * .45 + z * .8, z * .62, 'center', '#7b3fc4', { b: 1 }) }
     } else if (kind === 'semi') {
       c.beginPath(); c.arc(cx, cy + r * .3, r, Math.PI, TAU); c.closePath(); if (d.fill) { c.fillStyle = alpha(d.fill, .45); c.fill() } c.stroke();
       fm(c, d.o == null ? 'O' : d.o, cx, cy + r * .3 + 26, z, col); lbl(d.r, cx, cy + r * .3 - 22);

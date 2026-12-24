@@ -389,23 +389,25 @@
   /* =====================================================================  FRACTION MODELS  */
   LIVE.fr = {
     ui(o, A) {
-      const d = o.d || {}, kind = d.kind || 'pie', n = clamp(d.n | 0 || 4, 1, kind === 'set' ? 40 : 24), k = clamp(d.k | 0, 0, n);
+      const d = o.d || {}, kind = d.kind || 'pie', n = clamp(d.n | 0 || 4, 1, kind === 'set' ? 40 : 24), k = Array.isArray(d.sel) ? d.sel.length : clamp(d.k | 0, 0, n);
       if (kind === 'wall') return `<p class="mxlnote">جدار الكسور يقارن الكسور ببعضها — غيّر نوع النموذج لتلوين الأجزاء.</p>` + row('النموذج', seg([['fk:pie', 'دائرة', 'pie'], ['fk:bar', 'شريط', 'bar'], ['fk:grid', 'شبكة', 'grid'], ['fk:set', 'مجموعة', 'set'], ['fk:wall', 'جدار', 'wall']], kind));
       return `<div class="mxlbig">${A.dig(k)} / ${A.dig(n)}</div>`
         + row('النموذج', seg([['fk:pie', 'دائرة', 'pie'], ['fk:bar', 'شريط', 'bar'], ['fk:grid', 'شبكة', 'grid'], ['fk:set', 'مجموعة', 'set'], ['fk:wall', 'جدار', 'wall']], kind))
         + row('المقام (الأجزاء)', `${btn('fn:-1', '−')}<b class="mxlv1">${A.dig(n)}</b>${btn('fn:1', '+')}`)
         + row('البسط (الملوّن)', `${btn('fkk:-1', '−')}<b class="mxlv1">${A.dig(k)}</b>${btn('fkk:1', '+')}`)
-        + `<div class="mxlrow2">${btn('eq2', 'كسر مكافئ ×' + A.dig(2))}${btn('simp', 'بسّط')}${btn('rnd', '🎲 كسر عشوائي')}</div>`
+        + `<div class="mxlrow2">${btn('eq2', 'كسر مكافئ ×' + A.dig(2))}${btn('simp', 'بسّط')}${btn('rnd', '🎲 كسر عشوائي')}${Array.isArray(d.sel) ? btn('ord', 'رتّب الملوّن') : ''}</div><p class="mxlnote">المس أي جزء على السبورة لتلوينه أو مسحه.</p>`
         + `<p class="mxlnote">${A.dig(k)}/${A.dig(n)} = ${A.dig(Math.round(k / n * 1000) / 10)}% ${k > n ? '' : ''}</p>`;
     },
     act(a, o, A) {
       const d = o.d || {}, kind = d.kind || 'pie', mx = kind === 'set' ? 40 : 24, n = clamp(d.n | 0 || 4, 1, mx), k = clamp(d.k | 0, 0, n);
       if (a.startsWith('fk:')) return A.set({ kind: a.slice(3) });
-      if (a.startsWith('fn:')) { const nn = clamp(n + +a.slice(3), 1, mx); return A.set({ n: nn, k: Math.min(k, nn) }) }
-      if (a.startsWith('fkk:')) return A.set({ k: clamp(k + +a.slice(4), 0, n) });
-      if (a === 'eq2') { if (n * 2 > mx) return say('عدد الأجزاء كبير جدًا'); return A.set({ n: n * 2, k: k * 2 }) }
-      if (a === 'simp') { const g = (x, y) => y ? g(y, x % y) : x, q = g(k, n) || 1; if (q === 1) return say('الكسر في أبسط صورة'); return A.set({ n: n / q, k: k / q }) }
-      if (a === 'rnd') { const nn = 2 + rnd(Math.min(10, mx - 1)); return A.set({ n: nn, k: 1 + rnd(nn) }) }
+      const kk = Array.isArray(d.sel) ? d.sel.length : k;
+      if (a.startsWith('fn:')) { const nn = clamp(n + +a.slice(3), 1, mx); return A.set({ n: nn, k: Math.min(kk, nn), sel: null }) }
+      if (a.startsWith('fkk:')) return A.set({ k: clamp(kk + +a.slice(4), 0, n), sel: null });
+      if (a === 'eq2') { if (n * 2 > mx) return say('عدد الأجزاء كبير جدًا'); return A.set({ n: n * 2, k: kk * 2, sel: null }) }
+      if (a === 'simp') { const g = (x, y) => y ? g(y, x % y) : x, q = g(kk, n) || 1; if (q === 1) return say('الكسر في أبسط صورة'); return A.set({ n: n / q, k: kk / q, sel: null }) }
+      if (a === 'rnd') { const nn = 2 + rnd(Math.min(10, mx - 1)); return A.set({ n: nn, k: 1 + rnd(nn), sel: null }) }
+      if (a === 'ord') return A.set({ sel: null, k: kk });
     }
   };
 
@@ -584,6 +586,10 @@
           + `<div class="mxlrow2">${btn('r3', d.r3 && !d.net ? '↺ الرسم الأصلي' : '🔄 مجسم ثلاثي الأبعاد', d.r3 && !d.net ? '' : 'big')}${btn('spin', '▶ لفّة كاملة')}${k !== 'sph' ? btn('net', d.net ? '🧊 رجّع المجسم' : '🗺 افرد الشبكة') : ''}</div>`
           + (d.r3 && !d.net ? `<div class="mxlrow2">${btn('vx', d.vx ? 'إخفاء الرؤوس' : '🔴 لوّن الرؤوس')}${btn('hd', d.hid === 0 ? 'أظهر الأحرف المخفية' : 'إخفاء الأحرف المخفية')}</div><p class="mxlnote">اسحب المقبض الدائري على السبورة لتدوير المجسم في كل الاتجاهات.</p>` : '')
           + row('مجسم آخر', Object.keys(SOLID).map(x => btn('so:' + x, SOLID[x][3], x === k ? 'big' : '')).join('')); }
+      if (k === 'circ') { const v = +d.rv || 3; return rng('rv', v, .5, 20, .5, 'نصف القطر') + row('اعرض', seg([['cs:r', 'نصف القطر', 'r'], ['cs:d', 'القطر', 'd']], d.show || 'r'))
+          + `<p class="mxlnote" dir="ltr">r = ${A.dig(v)} · d = ${A.dig(2 * v)} · C ≈ ${A.dig(Math.round(2 * Math.PI * v * 100) / 100)} · A ≈ ${A.dig(Math.round(Math.PI * v * v * 100) / 100)}</p>`
+          + `<div class="mxlrow2">${btn('mz', d.mz ? 'إخفاء المحيط والمساحة' : '📏 اكتب المحيط والمساحة على الدائرة')}</div>` }
+      if (k === 'sector') { const ang = clamp(num(d.ang, 70), 1, 359); return rng('ang', ang, 1, 359, 1, 'زاوية القطاع') + `<p class="mxlnote">${A.dig(ang)}° = ${A.dig(Math.round(ang / 360 * 1000) / 10)}% من الدائرة — اسحب المقبض على السبورة.</p>` }
       if (!MX.POLY || !MX.POLY[k]) return `<p class="mxlnote">غيّر الحجم واللون من «تعديل البيانات».</p>`;
       const cv = d.cv || MX.polyStart(o) || [], ang = cv.length ? MX.polyAngles(cv.map(q => [q[0] * 100, q[1] * 100])) : [], sum = Math.round(ang.reduce((a, b) => a + b, 0));
       return `<p class="mxlnote">اسحب الرؤوس البرتقالية على السبورة — القياسات تتغير مباشرة.</p>`
@@ -597,6 +603,8 @@
       if (a === 'r3') return A.set(d.r3 && !d.net ? { r3: null, net: 0 } : { r3: d.r3 || { x: -22, y: 32 }, net: 0 });
       if (a === 'net') return A.set({ net: d.net ? 0 : 1, r3: d.r3 || { x: -22, y: 32 } });
       if (a === 'vx') return A.set({ vx: d.vx ? 0 : 1 });
+      if (a.startsWith('cs:')) return A.set({ show: a.slice(3) });
+      if (a === 'mz') return A.set({ mz: d.mz ? 0 : 1, rv: +d.rv || 3, r: 'r = ' + (+d.rv || 3) });
       if (a === 'hd') return A.set({ hid: d.hid === 0 ? 1 : 0 });
       if (a === 'spin') { const r0 = d.r3 || { x: -22, y: 32 }; A.anim(4000, (t, o0) => Object.assign({}, o0, { d: Object.assign({}, o0.d, { net: 0, r3: { x: r0.x, y: Math.round(r0.y + 360 * t) } }) }), () => A.set({ net: 0, r3: r0 })) }
       if (a.startsWith('rg:')) { const n = +a.slice(3), base = n === 3 ? 'tri-eq' : n === 4 ? 'sq' : d.s; return A.set({ s: MX.POLY[base] ? base : d.s, cv: regular(n), ma: 1 }) }
@@ -690,18 +698,20 @@
     if (n > 16) return out;
     if (kind === 'pie') { const r = Math.min(w, bh) / 2 - lw, cx = w / 2, cy = bh / 2; for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + (i + .5) * 2 * Math.PI / n, rr = n === 1 ? 0 : r * .62; out.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]) } }
     else if (kind === 'bar') { const ww = w - lw * 2, hh = Math.min(bh * .8, ww / Math.max(2.4, n * .5)), by = (bh - hh) / 2; for (let i = 0; i < n; i++) out.push([lw + ww * (i + .5) / n, by + hh / 2]) }
+    else if (kind === 'set') { const cols = clamp(d.cols | 0 || Math.ceil(Math.sqrt(n * w / Math.max(1, bh))), 1, n), rows = Math.ceil(n / cols), cs = Math.min(w / cols, bh / rows), bx = (w - cs * cols) / 2, by = (bh - cs * rows) / 2; for (let i = 0; i < n; i++) out.push([bx + (i % cols + .5) * cs, by + (Math.floor(i / cols) + .5) * cs]) }
     else if (kind === 'grid') { const cols = clamp(d.cols | 0 || Math.ceil(Math.sqrt(n)), 1, n), rows = Math.ceil(n / cols), cs = Math.min((w - lw * 2) / cols, bh / rows), bx = (w - cs * cols) / 2, by = (bh - cs * rows) / 2; for (let i = 0; i < n; i++) out.push([bx + (i % cols + .5) * cs, by + (Math.floor(i / cols) + .5) * cs]) }
     return out;
   }
   Object.assign(LIVE.fr, {
-    knobs(o, w, h) { const k = clamp((o.d || {}).k | 0, 0, 40); return frParts(o, w, h).map(([x, y], i) => ({ id: String(i), x, y, sm: 1, on: i < k, c: i < k ? '#2f5bd3' : '#9aa6bf', tip: 'المس الجزء لتلوين الكسر حتى هنا' })) },
-    knobTap(o, id, A) { const d = o.d || {}, i = +id, k = clamp(d.k | 0, 0, 40); A.set({ k: k === i + 1 ? i : i + 1 }) }
+    knobs(o, w, h) { const d = o.d || {}, k = clamp(d.k | 0, 0, 40), on = i => Array.isArray(d.sel) ? d.sel.includes(i) : i < k; return frParts(o, w, h).map(([x, y], i) => ({ id: String(i), x, y, sm: 1, on: on(i), c: on(i) ? '#2f5bd3' : '#9aa6bf', tip: 'المس الجزء لتلوينه أو مسحه' })) },
+    knobTap(o, id, A) { const d = o.d || {}, i = +id, n = clamp(d.n | 0 || 4, 1, 40), k = clamp(d.k | 0, 0, n), sel = new Set(Array.isArray(d.sel) ? d.sel : [...Array(k).keys()]); sel.has(i) ? sel.delete(i) : sel.add(i); const a = [...sel].sort((x, y) => x - y); A.set({ sel: a, k: a.length }) }
   });
   Object.assign(LIVE.sh, {
     tapOk: () => false,
-    knobs(o, w, h) { const d = o.d || {}; if (SOLID[d.s]) return d.r3 && !d.net ? [{ id: 'rot', x: w * .88, y: h * .88, c: '#7b3fc4', tip: 'اسحب لتدوير المجسم' }] : []; if (!MX.POLY || !MX.POLY[d.s]) return []; const cv = d.cv || MX.polyStart(o) || []; return cv.map((q, i) => ({ id: String(i), x: q[0] * w, y: q[1] * h, tip: 'اسحب الرأس' })) },
+    knobs(o, w, h) { const d = o.d || {}; if (d.s === 'sector') { const r = Math.min(w, h) / 2 - 24, a2 = clamp(num(d.ang, 70), 1, 359) * Math.PI / 360; return [{ id: 'sa', x: w / 2 - r * .3 + r * Math.cos(a2), y: h / 2 + r * Math.sin(a2), tip: 'اسحب لتغيير زاوية القطاع' }] } if (SOLID[d.s]) return d.r3 && !d.net ? [{ id: 'rot', x: w * .88, y: h * .88, c: '#7b3fc4', tip: 'اسحب لتدوير المجسم' }] : []; if (!MX.POLY || !MX.POLY[d.s]) return []; const cv = d.cv || MX.polyStart(o) || []; return cv.map((q, i) => ({ id: String(i), x: q[0] * w, y: q[1] * h, tip: 'اسحب الرأس' })) },
+    slide: (k, v, o) => k === 'rv' ? { rv: v, r: ((o.d || {}).show === 'd' ? 'd = ' + (2 * v) : 'r = ' + v) } : { [k]: v },
     knobGrab(o, id, x, y) { return { x, y, r: Object.assign({ x: -22, y: 32 }, (o.d || {}).r3) } },
-    knobMove(o, id, x, y, w, h, g) { if (id === 'rot') return { r3: { x: Math.round(clamp(g.r.x - (y - g.y) * .6, -89, 89)), y: Math.round(g.r.y + (x - g.x) * .6) } };
+    knobMove(o, id, x, y, w, h, g) { if (id === 'sa') { const r = Math.min(w, h) / 2 - 24, a = Math.atan2(y - h / 2, x - (w / 2 - r * .3)) * 180 / Math.PI; return { ang: clamp(Math.round(Math.abs(a) * 2), 1, 359) } } if (id === 'rot') return { r3: { x: Math.round(clamp(g.r.x - (y - g.y) * .6, -89, 89)), y: Math.round(g.r.y + (x - g.x) * .6) } };
       const d = o.d || {}, cv = (d.cv || MX.polyStart(o) || []).map(q => q.slice()); if (!cv[+id]) return null; cv[+id] = [Math.round(clamp(x / w, .02, .98) * 1000) / 1000, Math.round(clamp(y / h, .02, .98) * 1000) / 1000]; return { cv, ma: d.cv ? (d.ma === 0 ? 0 : 1) : 1 } }
   });
 
