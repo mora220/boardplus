@@ -167,6 +167,15 @@
 
   /* ======================================================================  PLACE VALUE  */
   SZ.pv = d => { const t = String(d.num || '').replace(/[\s,]/g, ''), [a, b] = t.split('.'), n = Math.max(3, Math.ceil((a || '').length / 3) * 3), dd = d.dec === 0 ? 0 : Math.min(3, (b || '').length); return [Math.max(380, (n + dd) * 92 + (dd ? 40 : 0) + 30), d.exp ? 250 : 190] };
+  /* base-ten (Dienes) blocks: unit cubes, rods of ten, flats of a hundred, cubes of a thousand */
+  function cube(c, x, y, sz, col) { const k = sz * .3; c.fillStyle = col; c.fillRect(x, y + k, sz, sz); c.fillStyle = alpha('#ffffff', .35); c.beginPath(); c.moveTo(x, y + k); c.lineTo(x + k, y); c.lineTo(x + sz + k, y); c.lineTo(x + sz, y + k); c.closePath(); c.fill(); c.fillStyle = alpha('#000000', .18); c.beginPath(); c.moveTo(x + sz, y + k); c.lineTo(x + sz + k, y); c.lineTo(x + sz + k, y + sz); c.lineTo(x + sz, y + sz + k); c.closePath(); c.fill(); c.strokeStyle = alpha('#000000', .35); c.lineWidth = 1; c.strokeRect(x, y + k, sz, sz) }
+  function dienes(c, x, y, w, h, place, v) {
+    const COL = ['#f2a33a', '#2f9e6a', '#2f5bd3', '#7b3fc4'][place];
+    if (place === 0) { const u = Math.min(w / 6.2, 18); for (let i = 0; i < v; i++) cube(c, x + w / 2 - 2.6 * u + (i % 5) * u * 1.05, y + 4 + Math.floor(i / 5) * u * 1.4, u * .9, COL) }
+    else if (place === 1) { const u = Math.min((h - 10) / 10.6, w / (v * 1.25 + .5)), rw = u; for (let i = 0; i < v; i++) { const rx = x + (w - (v * rw * 1.25)) / 2 + i * rw * 1.25; for (let j = 0; j < 10; j++) cube(c, rx, y + 4 + j * u, u * .95, COL) } }
+    else if (place === 2) { const sz = Math.min(w * .62, h * .62), u = sz / 10, off = Math.min(6, (h - sz - 8) / Math.max(1, v - 1)); for (let i = 0; i < v; i++) { const fx = x + (w - sz) / 2 - (v - 1) * off / 2 + i * off, fy = y + 6 + (v - 1 - i) * off; c.fillStyle = COL; c.fillRect(fx, fy, sz, sz); c.strokeStyle = alpha('#ffffff', .5); c.lineWidth = 1; for (let j = 1; j < 10; j++) { c.beginPath(); c.moveTo(fx + j * u, fy); c.lineTo(fx + j * u, fy + sz); c.moveTo(fx, fy + j * u); c.lineTo(fx + sz, fy + j * u); c.stroke() } c.strokeStyle = alpha('#000000', .4); c.strokeRect(fx, fy, sz, sz) } }
+    else { const sz = Math.min(w * .5, h * .5), off = Math.min(8, (h - sz * 1.3 - 8) / Math.max(1, v - 1)); for (let i = 0; i < v; i++) cube(c, x + (w - sz * 1.3) / 2 - (v - 1) * off / 2 + i * off, y + 6 + (v - 1 - i) * off, sz, COL) }
+  }
   R.pv = function (c, s) {
     const d = s.d || {}, { x0, y0, W, H } = frame(s), col = s.c || INK, t = String(d.num || '0').replace(/[\s,]/g, ''), [ip, fp = ''] = t.split('.'), n = Math.max(3, Math.ceil(ip.length / 3) * 3), dd = d.dec === 0 ? 0 : Math.min(3, fp.length), tot = n + dd, gap = dd ? 36 : 0, cw = (W - 20 - gap) / tot, X = i => x0 + 10 + i * cw + (i >= n ? gap : 0);
     const G3 = ['الآحاد', 'الآلاف', 'الملايين', 'المليارات'], U3 = ['مئات', 'عشرات', 'آحاد'], D3 = ['أعشار', 'مئوية', 'ألفية'], hy = y0 + 10, h1 = 36, h2 = 38, h3 = 78;
@@ -176,6 +185,7 @@
       const idx = i < n ? ip.length - (n - i) : i - n, ch = i < n ? (idx >= 0 ? ip[idx] : '') : fp[idx] || ''; lab(c, ch, X(i) + cw / 2, hy + h1 + h2 + h3 / 2, 52, 'center', col, true) }
     c.strokeStyle = col; c.lineWidth = lw(s) * .7; c.strokeRect(x0 + 10, hy, W - 20, h1 + h2 + h3); c.beginPath(); for (let i = 1; i < tot; i++) { const xx = X(i) - (i === n && gap ? gap / 2 : 0); c.moveTo(xx, hy + h1); c.lineTo(xx, hy + h1 + h2 + h3) } c.moveTo(x0 + 10, hy + h1 + h2); c.lineTo(x0 + W - 10, hy + h1 + h2); c.stroke();
     if (dd) { c.fillStyle = PAL[0]; c.beginPath(); c.arc(X(n) - gap / 2, hy + h1 + h2 + h3 - 22, 7, 0, TAU); c.fill() }
+    if (d.bk) { const yb = hy + h1 + h2 + h3 + 12, bh = 150; for (let i = 0; i < n; i++) { const place = n - 1 - i; if (place > 3) continue; const idx = ip.length - (n - i), v = idx >= 0 ? +ip[idx] || 0 : 0; if (v) dienes(c, X(i) + 4, yb, cw - 8, bh, place, v) } }
     if (d.exp) { const parts = []; for (let i = 0; i < ip.length; i++) if (ip[i] !== '0') parts.push(ip[i] + '0'.repeat(ip.length - 1 - i)); for (let i = 0; i < fp.length; i++) if (fp[i] !== '0') parts.push('0.' + '0'.repeat(i) + fp[i]); lab(c, 'الصورة الممتدة :', x0 + W - 16, y0 + H - 38, 23, 'right', INK, true); lab(c, parts.join(' + '), x0 + W - 190, y0 + H - 38, 23, 'right', col, true) }
   };
 
@@ -226,6 +236,17 @@
 
   /* ======================================================================  BALANCE SCALE  */
   SZ.bal = () => [680, 460];
+  /* the equation as objects on a pan (PhET's Equality Explorer): purple x boxes, orange unit weights, red −1 balloons */
+  function balItems(c, ex, base, pw, nx, nn, xv) {
+    const items = []; for (let i = 0; i < Math.abs(nx); i++) items.push(nx < 0 ? 'nx' : 'x'); for (let i = 0; i < Math.abs(nn); i++) items.push(nn < 0 ? 'n' : '1');
+    if (!items.length) return; const many = items.length > 12, sz = many ? 26 : 38, gap = 4, per = Math.max(1, Math.floor((pw - 10) / (sz + gap)));
+    items.forEach((t, i) => {
+      const row = Math.floor(i / per), inRow = Math.min(per, items.length - row * per), col = i % per, x = ex - (inRow * (sz + gap) - gap) / 2 + col * (sz + gap), y = base - (row + 1) * (sz + gap);
+      if (t === 'x' || t === 'nx') { c.fillStyle = t === 'x' ? '#7b3fc4' : '#c0392b'; c.beginPath(); c.roundRect ? c.roundRect(x, y, sz, sz, 6) : c.rect(x, y, sz, sz); c.fill(); lab(c, (t === 'nx' ? '−' : '') + (xv != null ? String(xv) : 'x'), x + sz / 2, y + sz / 2, sz * .55, 'center', '#fff', true) }
+      else if (t === '1') { c.fillStyle = '#f2a33a'; c.beginPath(); c.roundRect ? c.roundRect(x + 3, y + 3, sz - 6, sz - 6, 4) : c.rect(x + 3, y + 3, sz - 6, sz - 6); c.fill(); lab(c, '1', x + sz / 2, y + sz / 2, sz * .45, 'center', '#fff', true) }
+      else { c.fillStyle = '#e0242f'; c.beginPath(); c.arc(x + sz / 2, y + sz / 2, sz / 2 - 3, 0, TAU); c.fill(); lab(c, '−1', x + sz / 2, y + sz / 2, sz * .4, 'center', '#fff', true) }
+    });
+  }
   R.bal = function (c, s) {
     const d = s.d || {}, { x0, y0, W, H } = frame(s), col = s.c || INK, cx = x0 + W / 2, py = y0 + 90, L = Math.min(500, W - 120), t = d.t === 'l' ? 1 : d.t === 'r' ? -1 : 0, ang = t * rad(10), dy = Math.sin(ang) * L / 2, dx = Math.cos(ang) * L / 2;
     c.lineCap = 'round'; c.strokeStyle = col; c.fillStyle = col; c.lineWidth = lw(s) + 2;
@@ -234,7 +255,8 @@
     c.strokeStyle = col; c.lineWidth = lw(s) + 3; c.beginPath(); c.moveTo(cx - dx, py - dy); c.lineTo(cx + dx, py + dy); c.stroke();
     [[-1, d.l, -dy], [1, d.r, dy]].forEach(([sg, txt, off], i) => { const ex = cx + sg * dx, ey = py + off, pw = Math.min(190, L * .4), pyy = ey + 150; c.strokeStyle = alpha(col, .7); c.lineWidth = 2.5; c.beginPath(); c.moveTo(ex, ey); c.lineTo(ex - pw / 2, pyy); c.moveTo(ex, ey); c.lineTo(ex + pw / 2, pyy); c.stroke();
       c.fillStyle = alpha(PAL[i ? 0 : 1], .3); c.strokeStyle = PAL[i ? 0 : 1]; c.lineWidth = lw(s); c.beginPath(); c.moveTo(ex - pw / 2 - 8, pyy); c.quadraticCurveTo(ex, pyy + 56, ex + pw / 2 + 8, pyy); c.closePath(); c.fill(); c.stroke();
-      if (txt) fm(c, String(txt), ex, pyy - 30, 38, INK) });
+      const q = d.q; if (q) { balItems(c, ex, pyy - 4, pw, i ? q.rx : q.lx, i ? q.rn : q.ln, d.sx ? q.xv : null); if (txt) fm(c, String(txt), ex, pyy + 66, 28, INK) }
+      else if (txt) fm(c, String(txt), ex, pyy - 30, 38, INK) });
     if (d.t !== 'l' && d.t !== 'r' && d.sign !== 0) lab(c, '=', cx, py - 44, 40, 'center', PAL[3], true); else if (d.sign !== 0) lab(c, d.t === 'l' ? '>' : '<', cx, py - 44, 40, 'center', PAL[0], true);
   };
 

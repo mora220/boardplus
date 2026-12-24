@@ -357,7 +357,7 @@
         + row('العدد', `<input class="mxli" data-in="num" value="${esc(t)}" inputmode="decimal" dir="ltr">`)
         + row('أضف', `${btn('pv:1', '+' + A.dig(1))}${btn('pv:10', '+' + A.dig(10))}${btn('pv:100', '+' + A.dig(100))}${btn('pv:1000', '+' + A.dig(1000))}`)
         + row('اطرح', `${btn('pv:-1', '−' + A.dig(1))}${btn('pv:-10', '−' + A.dig(10))}${btn('pv:-100', '−' + A.dig(100))}${btn('pv:-1000', '−' + A.dig(1000))}`)
-        + `<div class="mxlrow2">${btn('rnd', '🎲 عدد عشوائي')}${btn('x10', '×' + A.dig(10))}${btn('d10', '÷' + A.dig(10))}${btn('exp', d.exp ? 'إخفاء الصورة الموسعة' : 'الصورة الموسعة')}</div>`;
+        + `<div class="mxlrow2">${btn('rnd', '🎲 عدد عشوائي')}${btn('x10', '×' + A.dig(10))}${btn('d10', '÷' + A.dig(10))}${btn('exp', d.exp ? 'إخفاء الصورة الموسعة' : 'الصورة الموسعة')}${btn('bk', d.bk ? 'إخفاء قطع دينز' : '🧱 قطع دينز')}</div>`;
     },
     act(a, o, A) {
       const d = o.d || {}, t = String(d.num || '0'), dec = (t.split('.')[1] || '').length, v = +t || 0;
@@ -367,6 +367,7 @@
       if (a === 'x10') return A.set({ num: String(Math.round(v * 10 * 1e6) / 1e6) });
       if (a === 'd10') return A.set({ num: String(Math.round(v / 10 * 1e6) / 1e6) });
       if (a === 'exp') return A.set({ exp: !d.exp });
+      if (a === 'bk') { const o0 = A.get(), f = fr(o0.p), need = d.bk ? null : (f[3] - f[1]) + 170; return A.set({ bk: !d.bk }, need ? { p: [f[0], f[1], f[2], f[1] + need] } : { p: [f[0], f[1], f[2], f[3] - 170 > f[1] + 120 ? f[3] - 170 : f[3]] }) }
     },
     input(k, val, o, A) { const t = String(val).replace(/[٠-٩]/g, x => '٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/[٫,]/g, '.').replace(/[^\d.]/g, ''); if (t && isFinite(+t)) A.set({ num: t }); else say('اكتب عددًا صحيحًا أو عشريًا', true) }
   };
