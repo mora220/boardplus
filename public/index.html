@@ -2630,6 +2630,12 @@ body.fpon .fbslot,body.fpon .bkslot{display:none!important}
 .kmic{background:#dc2626;color:#fff;box-shadow:0 3px 0 #991b1b}
 .kmic.live{background:#16a34a;color:#fff;box-shadow:0 3px 0 #0f7a37}
 .vcpop .row.moff{background:#fee2e2;color:#991b1b}.vcpop .row.moff small{color:#b91c1c}
+
+.lockveil,body.kid .lockveil{inset:0 0 auto 0;background:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;pointer-events:none;display:flex;justify-content:center;padding-top:8px}
+.lockveil>div,body.kid .lockveil>div{flex-direction:row!important;gap:8px!important;padding:6px 14px!important;border-radius:999px!important;font-size:14px!important;font-weight:700;box-shadow:0 4px 14px rgba(30,30,70,.18)!important;opacity:.95;max-width:92%}
+.lockveil>div img,.lockveil>div canvas,.lockveil>div .kv-bear,.lockveil>div [class*=bear],.lockveil>div [class*=mascot],.lockveil .kveil-a{display:none!important}
+.lockveil>div>svg.ico,body.kid .lockveil>div>svg.ico{display:inline-block!important;width:16px;height:16px}
+body.s-locked #sTools button:not(#kMic),body.s-locked #sTools input,body.s-locked #sTools select{opacity:.35;pointer-events:none;filter:grayscale(.6)}
 </style>
 </head>
 <body>
@@ -12536,7 +12542,7 @@ function initStudentUI() {
   S.board = new Board($('#sBoard'), { layers: ['bg', 't', 's', 'm'], target: 's', tool: S.tool.get, onLasso: (P, done, bd) => { done(); if (!applyLasso(bd, P)) toast('ما في شيء داخل التحديد') }, sink: { write: (id, s) => DB.set(`sessions/${S.code}/sb/${S.sid}/${id}`, s), remove: id => DB.remove(`sessions/${S.code}/sb/${S.sid}/${id}`) } });
   S.board.set('bg', S.bg); S.board.set('t', S.tMap); S.board.set('s', S.mine); S.board.set('m', S.marks);
   S.showP = showPanel($('#sBoard').parentElement, false);
-  const veil = document.createElement('div'); veil.className = 'lockveil'; veil.hidden = true; veil.innerHTML = `<div>${svgI('lock')}السبورة مقفلة الآن، انتظر تصحيح المعلم</div>`; $('#sBoard').appendChild(veil); S.veil = veil; kidVeil(veil);
+  const veil = document.createElement('div'); veil.className = 'lockveil'; veil.hidden = true; veil.innerHTML = `<div>${svgI('lock')}السبورة مقفلة — تابع تصحيح المعلم</div>`; $('#sBoard').appendChild(veil); S.veil = veil; kidVeil(veil);
   $('#sHand').onclick = () => DB.update(`sessions/${S.code}/roster/${S.sid}`, { hand: !S.hand });
   runTimer($('#sTimer'), () => S.meta.timerEnd);
 }
@@ -12565,7 +12571,7 @@ async function studentJoin(code, name) {
     if (!mt || !mt.active) return leave('انتهت الجلسة', 'أنهى المعلم هذه الجلسة. شكرًا لمشاركتك.');
     if (S.meta && S.meta.active && !!S.meta.locked !== !!mt.locked) toast(mt.locked ? '🔒 السبورة مقفلة الآن' : '✏️ تقدر تكتب على سبورتك الآن');
     { const pg = mt.pages && mt.pages.cur, ord = (mt.pages && mt.pages.order) || []; if (S.pgCur && pg && pg !== S.pgCur) { S.board.clearHist(); toast(`📄 انتقل المعلم إلى صفحة ${ord.indexOf(pg) + 1}`) } S.pgCur = pg || S.pgCur || 'p1' }
-    S.meta = mt; S.board.locked = !!mt.locked; S.veil.hidden = !mt.locked;
+    S.meta = mt; S.board.locked = !!mt.locked; S.veil.hidden = !mt.locked; document.body.classList.toggle('s-locked', !!mt.locked);
     if (S.bg.type !== mt.bgType) { S.bg.type = mt.bgType; S.board.mark('bg') }
     { const tr = mt.imgT || null; if (JSON.stringify(tr) !== JSON.stringify(S.bg.tr || null)) { S.bg.tr = tr; S.board.mark('bg') } }
   }));
@@ -14580,7 +14586,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '1c303789de';
+const BUILD = '3235dc0686';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
