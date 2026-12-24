@@ -79,7 +79,7 @@
   const tile = ([k, , n, d, c]) => `<button type="button" class="mxt" data-tile="${k}" style="--c:${c}" title="${esc(d)}">${S[k] ? `<canvas data-th="${k}"></canvas>` : `<i>${(MX.TILES.find(t => t[0] === k) || [])[1]}</i>`}<span>${n}</span></button>`;
   const norm = t => String(t).replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[ًٌٍَُِّْ]/g, '').toLowerCase();
   function list(query) {
-    const T = MX.TILES.filter(t => !(t[0] === 'calc' && who === 's')), by = k => T.find(t => t[0] === k), okS = k => stage === 'all' || !INFO[k] || INFO[k][0].includes(stage);
+    const T = MX.TILES.filter(t => !((t[0] === 'calc' || t[0] === 'cas') && who === 's')), by = k => T.find(t => t[0] === k), okS = k => stage === 'all' || !INFO[k] || INFO[k][0].includes(stage);
     if (query) { const w = norm(query).split(/\s+/).filter(Boolean).map(x => x.replace(/^ال/, '')), L = T.filter(t => { const h = norm(t[2] + ' ' + t[3] + ' ' + ((INFO[t[0]] || [])[1] || '')); return w.every(x => h.includes(x)) }); return L.length ? `<div class="mxg2">${L.map(tile).join('')}</div>` : '<p class="mxnone">لا توجد أداة بهذا الاسم — جرّب كلمة أخرى مثل: كسر، زاوية، احتمال</p>' }
     const rec = LS.get('mx_rec', []).map(by).filter(Boolean);
     return `<button type="button" class="mxchb" data-tasks><b>🎯 تحديات بتصحيح تلقائي</b><span>${who === 't' ? 'أسئلة يحلّها الطلاب بالأدوات — أرسلها للفصل وتابع النتائج مباشرة' : 'تدرّب بأسئلة تحلّها بتحريك الأداة'}</span></button>` + (rec.length ? `<div class="mxcat">المستخدمة مؤخرًا</div><div class="mxg2 rec">${rec.map(tile).join('')}</div>` : '')

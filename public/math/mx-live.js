@@ -162,7 +162,7 @@
   /* ---------- the panel ---------- */
   let P = null;                  // { id, who, board, A, el, tapEl, sig }
   const TITLE = { prob: 'احتمالات', clock: 'ساعة', hund: 'لوحة المئة', pv: 'جدول المنازل', fr: 'نماذج الكسور', nl: 'خط الأعداد', bal: 'ميزان المعادلات', area: 'نموذج المساحة', ft: 'شجرة العوامل', uc: 'دائرة الوحدة', ag: 'زاوية', graph: 'رسم الدوال', tf: 'تحويلات هندسية', chart: 'رسم بياني', sh: 'شكل هندسي', venn: 'مخطط فن', vo: 'عملية رأسية', tb: 'جدول' };
-  const NTK = new Set(['fm', 'graph', 'bal', 'uc', 'sh', 'ag', 'mani', 'tb', 'nl', 'tf', 'area', 'venn', 'seg', 'geo', 'chart']);
+  const NTK = new Set(['fm', 'graph', 'bal', 'uc', 'sh', 'ag', 'mani', 'tb', 'nl', 'tf', 'area', 'venn', 'seg', 'geo', 'chart', 'cas']);
   function titleOf(o) { if (o.k === 'mani' && MX.MANI) return (MX.MANI[(o.d || {}).set || 'dn'] || {}).title || 'قطع حرة'; return TITLE[o.k] || ((MX.kinds[o.k] || {}).label) || ((MX.TILES || []).find(t => t[0] === o.k) || [])[2] || 'أداة رياضية' }
   function open(who, board, id) {
     if (P && P.id === id) return close();

@@ -52,6 +52,10 @@
     bal: { name: 'حل المعادلات', st: 'ms', lv: ['خطوة واحدة', 'خطوتان', 'المجهول في الطرفين'], gen(R, lv, e) {
       const xv = 1 + R(lv === 1 ? 9 : 6), lx = lv === 1 ? 1 : 2 + R(2), rx = lv === 3 ? 1 + R(lx - 1) : 0, ln = 1 + R(6), q = { xv, lx, ln, rx, rn: (lx - rx) * xv + ln }, S = (x, n) => (x ? (x === 1 ? '' : x) + 'x' : '') + (n || !x ? (x ? (n < 0 ? ' - ' + -n : ' + ' + n) : n) : ''), X = MX.sy('x', e.nt);
       return { q: `حل المعادلة ${e.f(`${S(lx, ln)} = ${S(rx, q.rn)}`)}`, o: { k: 'bal', d: { q, l: S(lx, ln), r: S(rx, q.rn), t: 'eq' } }, auto: 1, ok: d => d.q.lx === 1 && d.q.ln === 0 && d.q.rx === 0, sol: { q: { xv, lx: 1, ln: 0, rx: 0, rn: xv }, l: 'x', r: String(xv), t: 'eq' }, hint: `تخلّص من الأعداد أولًا، ثم اقسم على معامل ${X}`, bar: [['b:n:-1', '−' + e.n(1) + ' من الطرفين'], ['b:n:1', '+' + e.n(1)]].concat(lv === 3 ? [['b:x:-1', '−' + X + ' من الطرفين']] : [], lv > 1 ? [['b:d:0', '÷ معامل ' + X]] : []) } } },
+    cas: { name: 'حل بالخطوات', st: 'ms', lv: ['خطوتان', 'أقواس وطرفان', 'تربيعية'], gen(R, lv, e) {
+      const nz = n => { let v; do v = R(2 * n + 1) - n; while (!v); return v }, s = v => v < 0 ? ` - ${-v}` : ` + ${v}`, x = nz(lv === 1 ? 9 : 6); let src;
+      if (lv === 1) { const a = 2 + R(7), b = nz(9); src = `${a}x${s(b)} = ${a * x + b}` } else if (lv === 2) { const a = 2 + R(4), b = nz(5); if (R(2)) { let c = 1 + R(5); if (c === a) c++; src = `${a}(x${s(b)}) = ${c === 1 ? '' : c}x${s(a * (x + b) - c * x || 0)}`.replace(' + 0', '') } else { const m = 2 + R(4), X = x * m; src = `x/${m}${s(b)} = ${x + b}` } } else { let y; do y = nz(6); while (y === -x); src = `x^2${s(-(x + y)).replace(/ ([+-]) 1$/, ' $1 ')}x${s(x * y)} = 0` }
+      return { q: `حل المعادلة ${e.f(src)} واكتب خطواتك`, o: { k: 'cas', d: { src, ms: 'me', tk: 1, my: [] } }, inp: 1, ok: d => { const m = (d.my || [])[(d.my || []).length - 1]; return !!(m && m.ok && m.done) }, slip: d => d.bad > 0, sol: { ms: 'sol', n: 99 }, hint: d => MX.CAS.hintOf(d) } } },
     at: { name: 'تمثيل المقادير', st: 'ms', lv: ['حد وعدد', 'مع السالب', 'تربيعي'], gen(R, lv, e) {
       const c2 = lv === 3 ? 1 + R(2) : 0, sg = () => lv > 1 && R(2) ? -1 : 1, c1 = (1 + R(3)) * sg(), c0 = (1 + R(5)) * sg(), t = (c, s) => { const a = Math.abs(c); return (a === 1 && s ? '' : a) + s }, ex = (c2 ? t(c2, 'x^2') + (c1 < 0 ? ' - ' : ' + ') : c1 < 0 ? '-' : '') + t(c1, 'x') + (c0 < 0 ? ' - ' : ' + ') + Math.abs(c0), it = []; let x = 90; for (let i = 0; i < c2; i++) { it.push({ t: 'ax2', x, y: 120, a: 0 }); x += 130 } x += 0; for (let i = 0; i < Math.abs(c1); i++) { it.push({ t: 'ax', x, y: 120, a: 0, n: c1 < 0 ? 1 : 0 }); x += 52 } for (let i = 0; i < Math.abs(c0); i++) it.push({ t: 'a1', x: x + 20 + (i % 3) * 48, y: 90 + Math.floor(i / 3) * 48, a: 0, n: c0 < 0 ? 1 : 0 });
       return { q: `مثّل المقدار ${e.f(ex)} بالقطع`, o: { k: 'mani', d: { set: 'at', items: [], hd: 0 }, p: [0, 0, 760, 330] }, ok: d => ['ax2', 'ax', 'a1'].every((k, i) => cnt(d.items, k, false) - cnt(d.items, k, true) === [c2, c1, c0][i]), sol: { items: it }, hint: 'القطعة الحمراء سالبة', bar: (lv === 3 ? [['ad:ax2', e.f('x^2', 18)]] : []).concat([['ad:ax', e.f('x', 18)], ['ad:a1', e.n(1)]], lv > 1 ? [['ad:ax-', '🔴 ' + e.f('-x', 18)], ['ad:a1-', '🔴 ' + e.f('-1', 18)]] : []) } } },
@@ -86,7 +90,7 @@
     PL = { c, live, Q, el, board, i: 0, r: '', tr: 0, t0: Date.now(), id: 'q', done: false };
     if (mine && mine.id === c.id && mine.r) { PL.r = String(mine.r); PL.i = Math.min(Q.length, PL.r.length) }
     PL.ro = new ResizeObserver(fit); PL.ro.observe($('.mxqv', el));
-    el.addEventListener('click', onClick); el.addEventListener('input', onSlide); el.addEventListener('change', e => { if (e.target.matches('[data-rg]') && PL) PL.A.endLive() });
+    el.addEventListener('click', onClick); el.addEventListener('input', onSlide); el.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-line]')) { e.preventDefault(); typed() } }); el.addEventListener('change', e => { if (e.target.matches('[data-rg]') && PL) PL.A.endLive() });
     /* tools that are tapped (hundred chart) */
     $('.mxqh', el).addEventListener('pointerdown', e => { if (!PL || PL.done) return; const o = PL.board.map.get('q'), L = o && LIVE[o.k]; if (!L || !L.tap || L.surface || L.knobs || e.target.closest('.mxkn')) return; const [x, y, w, h] = MX.toLocal(o, ...PL.board.pt(e)); L.tap(o, x, y, w, h, PL.A) }, true);
     show(); return PL;
@@ -102,9 +106,10 @@
     const o = Object.assign({ t: 'mx', c: '#15213a', w: 4, nt: p.c.nt, dg: p.c.dg }, clone(q.o)), z = o.p ? [o.p[2], o.p[3]] : MX.sizeOf(o); o.p = [(W - z[0]) / 2, (H - z[1]) / 2, (W + z[0]) / 2, (H + z[1]) / 2].map(Math.round);
     p.board.clearHist(); p.board.set('t', new Map([['q', o]])); p.A = MX.liveApi(p.board, 'q', 'q');
     $('.mxpq', el).innerHTML = `<small>سؤال ${MX.digOf(p.i + 1, p.c.dg)} من ${MX.digOf(p.Q.length, p.c.dg)}</small><div>${q.q}</div>`;
-    $('.mxpb', el).innerHTML = (q.bar || []).map(([a, t]) => `<button type="button" data-act="${a}">${t}</button>`).join('') + (/^mani$/.test(q.o.k) && q.o.d.set !== 'cp' ? '<button type="button" class="ut" data-q="reset">🧹 من الأول</button>' : '') + '<button type="button" class="ut" data-q="undo">↩ تراجع</button>';
+    if (q.inp) $('.mxpb', el).innerHTML = `<div class="mxcin"><label class="mxcq"><input data-line dir="auto"${MX.CAS.IM()} autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" placeholder="السطر التالي" aria-label="السطر التالي"></label><button type="button" class="ut" data-q="undo">↩</button></div>${MX.CAS.keys(p.A, o.d.src, 'data-key')}`;
+    else $('.mxpb', el).innerHTML = (q.bar || []).map(([a, t]) => `<button type="button" data-act="${a}">${t}</button>`).join('') + (/^mani$/.test(q.o.k) && q.o.d.set !== 'cp' ? '<button type="button" class="ut" data-q="reset">🧹 من الأول</button>' : '') + '<button type="button" class="ut" data-q="undo">↩ تراجع</button>';
     $('.mxsl', el).innerHTML = (q.sl || []).length ? (q.top || '') + q.sl.map(([k, n, a, b, s]) => `<label><span>${n}</span><input type="range" dir="ltr" data-rg="${k}" min="${a}" max="${b}" step="${s}" value="${(o.d.par || {})[k.slice(2)] || 0}"><output>${MX.digOf(String((o.d.par || {})[k.slice(2)] || 0), p.c.dg)}</output></label>`).join('') : '';
-    const go = $('.go', el); go.dataset.q = 'ok'; go.textContent = 'تحقّق ✓'; fb(''); dots(); fit(); requestAnimationFrame(fit); if (MX.afterDraw) MX.afterDraw();
+    const go = $('.go', el); go.dataset.q = 'ok'; go.textContent = q.inp ? 'أضف السطر ✓' : 'تحقّق ✓'; fb(''); dots(); fit(); requestAnimationFrame(fit); if (MX.afterDraw) MX.afterDraw();
   }
   const dots = () => PL.el.querySelectorAll('.mxdots i').forEach((d, i) => { d.className = i < PL.r.length ? { 1: 'g', h: 'h', 0: 'b' }[PL.r[i]] : i === PL.i ? 'cur' : '' });
   const beep = L => { try { L.forEach(([f, t, d]) => SFX.tone(f, t, d, .16, 'sine')) } catch (e) { } };
@@ -112,10 +117,10 @@
   function next(d) { const p = PL; p.i++; setTimeout(() => { if (PL === p) show() }, d) }
   function check(auto) {
     const p = PL; if (!p || p.done) return; const o = p.board.map.get('q'); let ok = false; try { ok = !!p.q.ok(o.d) } catch (e) { }
-    if (ok) { if (p.q.exact) p.board.map.set('q', Object.assign({}, o, { d: Object.assign({}, o.d, { lb: null }) })), p.board.mark('t'); mark(p.tr ? 'h' : '1'); p.el.classList.add('good'); fb(['أحسنت! 🎉', 'ممتاز! ⭐', 'رائع! 👏', 'صحيح! ✅'][p.i % 4], 'g'); beep([[660, 0, .12], [880, .1, .16], [1175, .2, .22]]); return next(1150) }
+    if (ok) { if (p.q.exact) p.board.map.set('q', Object.assign({}, o, { d: Object.assign({}, o.d, { lb: null }) })), p.board.mark('t'); mark(p.tr || (p.q.slip && p.q.slip(o.d)) ? 'h' : '1'); p.el.classList.add('good'); fb(['أحسنت! 🎉', 'ممتاز! ⭐', 'رائع! 👏', 'صحيح! ✅'][p.i % 4], 'g'); beep([[660, 0, .12], [880, .1, .16], [1175, .2, .22]]); return next(1150) }
     if (auto) return; p.tr++; p.el.classList.remove('bad'); void p.el.offsetWidth; p.el.classList.add('bad'); beep([[220, 0, .16], [180, .12, .2]]);
-    if (p.tr === 1) return fb(`${p.q.now ? p.q.now(o.d) + ' — ' : ''}حاول مرة ثانية. 💡 ${p.q.hint}`, 'b');
-    mark('0'); p.A.set(p.q.sol); fb('هذه هي الإجابة الصحيحة — تأمّلها ثم أكمل', 'b'); const go = $('.go', p.el); go.dataset.q = 'nx'; go.textContent = 'التالي ←'; setTimeout(fit, 30);
+    if (p.tr === 1) return fb(`${p.q.now ? p.q.now(o.d) + ' — ' : ''}${p.q.inp ? 'لم تصل إلى الحل بعد' : 'حاول مرة ثانية'}. 💡 ${typeof p.q.hint === 'function' ? MX.CAS.html(p.A, p.q.hint(o.d)) : p.q.hint}`, 'b');
+    mark('0'); p.A.set(p.q.sol); if (p.q.inp) { const z = p.board.map.get('q'); p.A.replace(Object.assign({}, z, { p: MX.CAS.fit(z, z.d) }), 1) } fb('هذه هي الإجابة الصحيحة — تأمّلها ثم أكمل', 'b'); const go = $('.go', p.el); go.dataset.q = 'nx'; go.textContent = 'التالي ←'; setTimeout(fit, 30);
   }
   function finish() {
     const p = PL, g = [...p.r].filter(c => c === '1').length, h = [...p.r].filter(c => c === 'h').length, n = p.Q.length, dg = t => MX.digOf(t, p.c.dg), st = g + h * .5 >= n * .9 ? 3 : g + h * .5 >= n * .6 ? 2 : 1;
@@ -125,12 +130,15 @@
   }
   function onClick(e) {
     if (!PL) return; const b = e.target.closest('button'); if (!b) return; const q = b.dataset.q, p = PL;
-    if (q === 'x') return stop(true); if (q === 'ok') return check(); if (q === 'nx') { p.i++; return show() }
+    if (q === 'x') return stop(true); if (q === 'ok') return p.q.inp && $('[data-line]', p.el).value.trim() ? typed() : check(); if (q === 'nx') { p.i++; return show() }
     if (q === 'again') return play(Object.assign({}, p.c, { id: 'solo', seed: Math.floor(Math.random() * 1e9) }), false);
     if (q === 'reset') { if (!p.done) p.A.set(Object.assign({ sel: null, ms: null }, clone(p.q.o.d))); return }
-    if (q === 'undo') { if (!p.done && p.board.hist.length) p.board.undo(); return }
+    if (b.dataset.key) return MX.casType($('[data-line]', p.el), /^k:[xy]$/.test(b.dataset.key) ? p.A.sy(b.dataset.key[2]) : b.dataset.key.slice(2));
+    if (q === 'undo') { if (!p.done && p.board.hist.length) p.board.undo(); if (p.q.inp) fit(); return }
     if (b.dataset.act && !p.done) { const o = p.board.map.get('q'), L = LIVE[o.k]; L.act(b.dataset.act, o, p.A, b); if (p.q.auto) check(true) }
   }
+  /* a typed step: it is checked at once; reaching the answer finishes the question */
+  function typed() { const p = PL, f = p && $('[data-line]', p.el); if (!f || p.done || !f.value.trim()) return; const v = MX.CAS.addLine(p.A, f.value); if (!v) return; if (v.ok) f.value = ''; fit(); fb(v.ok ? 'خطوة صحيحة ✓' : esc(v.why || 'راجع هذه الخطوة'), v.ok ? 'g' : 'b'); if (v.done) check(true); else f.focus({ preventScroll: true }) }
   function onSlide(e) { const t = e.target.closest('[data-rg]'); if (!t || !PL || PL.done) return; const o = PL.board.map.get('q'); t.parentElement.querySelector('output').textContent = MX.digOf(t.value, PL.c.dg); PL.A.setLive(LIVE[o.k].slide(t.dataset.rg, +t.value, o)) }
 
   /* =====================================================  choosing a set  */
@@ -206,6 +214,7 @@
   .mxplay.good .mxqv{border-color:#22a55b}.mxplay.bad .mxqv{border-color:#e0463a;animation:mxsh .32s}@keyframes mxsh{25%{transform:translateX(-7px)}60%{transform:translateX(6px)}}
   .mxsl{display:flex;gap:10px 26px;flex-wrap:wrap;justify-content:center;align-items:center;padding:8px 16px 0}.mxsl label{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px}.mxsl input{width:min(300px,52vw);accent-color:#2f5bd3;height:30px}.mxsl output{min-width:34px;text-align:center}
   .mxpb{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:10px 12px 0}.mxpb button{border:1.5px solid #d3d9ea;background:#fff;border-radius:14px;padding:9px 16px;font:inherit;font-size:17px;font-weight:800;min-height:46px;min-width:52px;cursor:pointer;color:#17213b}.mxpb button:active{transform:scale(.95)}.mxpb .ut{font-size:14px;color:#56617a;background:#f4f6fb}
+  .mxcin{display:flex;gap:8px;align-items:center;width:min(760px,100%)}.mxcin .mxcq{flex:1}.mxcin .mxcq input{height:48px}.mxpb .mxky{width:min(760px,100%)}.mxpb .mxky button{min-height:38px;min-width:0;padding:5px 0;border-radius:10px;font-size:16px}
   .mxpf{display:flex;align-items:center;gap:14px;padding:10px 16px 14px}.mxfb{flex:1;font-weight:700;font-size:16px;line-height:1.6}.mxfb.g{color:#1a8a4a;font-size:20px}.mxfb.b{color:#b3372c}.mxpf .go,.mxtf .pri{border:0;border-radius:16px;background:#7b3fc4;color:#fff;font:inherit;font-size:18px;font-weight:800;padding:12px 28px;cursor:pointer;box-shadow:0 4px 0 #5a2ea6}.mxpf .go:active,.mxtf .pri:active{transform:translateY(3px);box-shadow:0 1px 0 #5a2ea6}
   .mxend{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:16px}.mxstars{font-size:58px;letter-spacing:6px}.mxend h3{margin:0;font-size:26px}.mxend p{margin:0;font-size:18px;color:#44506a}
   #mxback{position:fixed;bottom:88px;left:50%;transform:translateX(-50%);z-index:9000;border:0;border-radius:999px;background:#7b3fc4;color:#fff;font:inherit;font-weight:800;font-size:16px;padding:11px 24px;box-shadow:0 10px 26px -8px rgba(90,46,166,.8);cursor:pointer}
