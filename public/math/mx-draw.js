@@ -283,10 +283,11 @@
     const d = s.d || {}, [x0, y0, x1, y1] = fr(s.p), W = x1 - x0, H = y1 - y0, T = POLY[kind];
     const lab = 'ABCDEFGH', pad = 0.16; let ax0 = 1e9, ay0 = 1e9, ax1 = -1e9, ay1 = -1e9; T.v.forEach(p => { ax0 = Math.min(ax0, p[0]); ax1 = Math.max(ax1, p[0]); ay0 = Math.min(ay0, p[1]); ay1 = Math.max(ay1, p[1]) });
     const iw = Math.max(1e-6, ax1 - ax0), ih = Math.max(1e-6, ay1 - ay0), m = Math.min(W, H) * pad, sc = Math.min((W - 2 * m) / iw, (H - 2 * m) / ih), ox = x0 + (W - iw * sc) / 2, oy = y0 + (H - ih * sc) / 2;
-    const P = T.v.map(p => [ox + (p[0] - ax0) * sc, oy + (p[1] - ay0) * sc]), n = P.length, cx = P.reduce((a, p) => a + p[0], 0) / n, cy = P.reduce((a, p) => a + p[1], 0) / n;
+    const free = Array.isArray(d.cv) && d.cv.length >= 3, P = free ? d.cv.map(q => [x0 + q[0] * W, y0 + q[1] * H]) : T.v.map(p => [ox + (p[0] - ax0) * sc, oy + (p[1] - ay0) * sc]), n = P.length, cx = P.reduce((a, p) => a + p[0], 0) / n, cy = P.reduce((a, p) => a + p[1], 0) / n;
     c.lineWidth = Math.max(2, s.w || 4); c.strokeStyle = s.c || INK;
     c.beginPath(); P.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath();
     if (d.fill) { c.fillStyle = alpha(d.fill, .5); c.fill() } c.stroke();
+    if (free) { polyMeasure(c, s, P, cx, cy); return }
     if (d.rt !== 0) T.rt.forEach(i => rightMark(c, P[i], P[(i + n - 1) % n], P[(i + 1) % n], Math.max(14, sc * .16)));
     if (d.tk !== 0) { const cnt = {}; T.tk.forEach((i, j) => { const grp = (kind === 'kite' ? (j < 2 ? 1 : 2) : kind === 'trap' ? 1 : 1); ticks(c, P[i], P[(i + 1) % n], kind === 'kite' ? grp : 1, 9) }) }
     const z = clamp(Math.min(W, H) * .105, 22, 44);
@@ -304,6 +305,24 @@
       const b = MX.fmSize(String(sd[i]), z * .85); fm(c, String(sd[i]), mx + ox2 * (z * .55 + Math.abs(ox2) * b.w / 2), my + oy2 * (z * .55 + Math.abs(oy2) * b.h / 2), z * .85, '#0b6bcb');
     }
   }
+  MX.polyAngles = P => { const n = P.length; let ar = 0; P.forEach((p, i) => { const q = P[(i + 1) % n]; ar += p[0] * q[1] - q[0] * p[1] }); const sg = ar >= 0 ? 1 : -1;
+    return P.map((p, i) => { const a = P[(i + n - 1) % n], b = P[(i + 1) % n], v1 = [a[0] - p[0], a[1] - p[1]], v2 = [b[0] - p[0], b[1] - p[1]]; let t = Math.atan2(v1[0] * v2[1] - v1[1] * v2[0], v1[0] * v2[0] + v1[1] * v2[1]) * 180 / Math.PI; t = sg > 0 ? -t : t; return t < 0 ? 360 + t : t }) };
+  function polyMeasure(c, s, P, cx, cy) {
+    const d = s.d || {}, n = P.length, [x0, y0, x1, y1] = fr(s.p), z = clamp(Math.min(x1 - x0, y1 - y0) * .08, 18, 34), col = s.c || INK, L = 'ABCDEFGH', ang = MX.polyAngles(P), u = Math.min(x1 - x0, y1 - y0) / 8;
+    for (let i = 0; i < n; i++) {
+      const p = P[i], dx = p[0] - cx, dy = p[1] - cy, l = Math.hypot(dx, dy) || 1;
+      fm(c, L[i], p[0] + dx / l * z * .8, p[1] + dy / l * z * .8, z, col);
+      c.fillStyle = '#e07b16'; c.beginPath(); c.arc(p[0], p[1], 7, 0, TAU); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 2; c.stroke(); c.strokeStyle = col;
+      if (d.ma !== 0) { const a = P[(i + n - 1) % n], b = P[(i + 1) % n], a1 = Math.atan2(a[1] - p[1], a[0] - p[0]), a2 = Math.atan2(b[1] - p[1], b[0] - p[0]), rr = Math.min(28, Math.hypot(a[0] - p[0], a[1] - p[1]) / 3, Math.hypot(b[0] - p[0], b[1] - p[1]) / 3);
+        c.save(); c.strokeStyle = '#e0242f'; c.lineWidth = 2.4; if (Math.abs(ang[i] - 90) < .5) { const e1 = [Math.cos(a1) * rr * .8, Math.sin(a1) * rr * .8], e2 = [Math.cos(a2) * rr * .8, Math.sin(a2) * rr * .8]; c.beginPath(); c.moveTo(p[0] + e1[0], p[1] + e1[1]); c.lineTo(p[0] + e1[0] + e2[0], p[1] + e1[1] + e2[1]); c.lineTo(p[0] + e2[0], p[1] + e2[1]); c.stroke() } else { const d12 = ((a2 - a1) % TAU + TAU) % TAU, want = ang[i] * Math.PI / 180; c.beginPath(); c.arc(p[0], p[1], rr, a1, a2, Math.abs(d12 - want) > .01); c.stroke() } c.restore();
+        txt(c, MX.dig(Math.round(ang[i])) + '°', p[0] - dx / l * (z * 1.7), p[1] - dy / l * (z * 1.7), z * .72, 'center', '#e0242f', { b: 1 }) }
+      if (d.ms) { const b = P[(i + 1) % n], mx = (p[0] + b[0]) / 2, my = (p[1] + b[1]) / 2, ox = mx - cx, oy = my - cy, ol = Math.hypot(ox, oy) || 1; txt(c, MX.dig(Math.round(Math.hypot(b[0] - p[0], b[1] - p[1]) / u * 10) / 10), mx + ox / ol * z * .8, my + oy / ol * z * .8, z * .68, 'center', '#0b6bcb', { b: 1 }) }
+    }
+    if (d.ma !== 0) txt(c, MX.dig('∑ = ' + Math.round(ang.reduce((a, b) => a + b, 0))) + '°', (x0 + x1) / 2, y1 - z * .4, z * .7, 'center', '#e0242f', { b: 1 });
+  }
+  MX.polyStart = s => { const d = s.d || {}, [x0, y0, x1, y1] = fr(s.p), W = x1 - x0, H = y1 - y0, T = POLY[d.s]; if (!T) return null; let ax0 = 1e9, ay0 = 1e9, ax1 = -1e9, ay1 = -1e9; T.v.forEach(p => { ax0 = Math.min(ax0, p[0]); ax1 = Math.max(ax1, p[0]); ay0 = Math.min(ay0, p[1]); ay1 = Math.max(ay1, p[1]) });
+    const iw = Math.max(1e-6, ax1 - ax0), ih = Math.max(1e-6, ay1 - ay0), m = Math.min(W, H) * .16, sc = Math.min((W - 2 * m) / iw, (H - 2 * m) / ih), ox = (W - iw * sc) / 2, oy = (H - ih * sc) / 2; return T.v.map(p => [Math.round((ox + (p[0] - ax0) * sc) / W * 1000) / 1000, Math.round((oy + (p[1] - ay0) * sc) / H * 1000) / 1000]) };
+  MX.POLY = POLY;
   function drawCircleShape(c, s, kind) {
     const d = s.d || {}, [x0, y0, x1, y1] = fr(s.p), W = x1 - x0, H = y1 - y0, r = Math.min(W, H) / 2 - 24, cx = x0 + W / 2, cy = y0 + H / 2, col = s.c || INK, z = clamp(r * .24, 22, 40);
     c.lineWidth = Math.max(2, s.w || 4); c.strokeStyle = col; c.fillStyle = col;
@@ -489,7 +508,8 @@
     c.fillStyle = col; c.strokeStyle = col; c.lineWidth = Math.max(2, z * .06); c.font = `600 ${z}px ${SANS}`; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.direction = 'ltr';
     const X = q => x + (q - mc) * cw, Y = r => y + r * rh;
     L.boxes.forEach(b => { c.save(); c.setLineDash([5, 5]); c.lineWidth = 1.6; c.strokeStyle = '#8a97b2'; c.strokeRect(X(b.col) + cw * .1, Y(b.row) + rh * .2, cw * .8, rh * .6); c.restore() });
-    L.grid.forEach(g => { c.fillStyle = g.op ? '#e0242f' : col; c.fillText(g.op ? g.ch : MX.dig(g.ch), X(g.col) + cw / 2, Y(g.row) + rh * .78) });
+    const rv = (s.d || {}).rv, last = L.rows - 1;
+    L.grid.forEach(g => { if (rv != null && (s.d || {}).op !== '÷' && g.row === last && !g.op && L.maxCol - g.col >= rv) return; c.fillStyle = g.op ? '#e0242f' : col; c.fillText(g.op ? g.ch : MX.dig(g.ch), X(g.col) + cw / 2, Y(g.row) + rh * .78) });
     c.strokeStyle = col;
     L.lines.forEach(l => {
       c.beginPath();
@@ -508,7 +528,8 @@
     if (d.hc) { c.fillStyle = alpha('#2f5bd3', .13); c.fillRect(x0, y0, cw, H) }
     c.strokeRect(x0, y0, W, H); c.beginPath(); for (let i = 1; i < C; i++) { c.moveTo(x0 + cw * i, y0); c.lineTo(x0 + cw * i, y1) } for (let j = 1; j < R; j++) { c.moveTo(x0, y0 + rh * j); c.lineTo(x1, y0 + rh * j) } c.stroke();
     const z = clamp(Math.min(rh * .5, cw * .3, 44), 14, 44);
-    for (let j = 0; j < R; j++) for (let i = 0; i < C; i++) { const t = (cells[j] && cells[j][i]); if (t) fm(c, String(t), x0 + cw * (i + .5), y0 + rh * (j + .5), z, col) }
+    const hid = new Set(d.hid || []);
+    for (let j = 0; j < R; j++) for (let i = 0; i < C; i++) { const t = (cells[j] && cells[j][i]); if (hid.has(j + ',' + i)) { c.fillStyle = alpha('#e07b16', .14); c.fillRect(x0 + cw * i + 2, y0 + rh * j + 2, cw - 4, rh - 4); txt(c, '؟', x0 + cw * (i + .5), y0 + rh * (j + .5), z * 1.1, 'center', '#e07b16', { b: 1 }) } else if (t) fm(c, String(t), x0 + cw * (i + .5), y0 + rh * (j + .5), z, col) }
   }
 
   /* =================================================================  FORMULA OBJECT  */
