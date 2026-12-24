@@ -343,6 +343,56 @@
     }
   }
   /* 3D solids drawn the way a teacher draws them on the board: oblique projection, hidden edges dashed */
+  /* a solid you can turn in 3D (d.r3 = {x, y} degrees) or see unfolded as its net (d.net) — like Polypad's 3D solids */
+  function mesh3(kind) {
+    const V = [], F = [], ring = (y, r, n) => { const o = V.length; for (let i = 0; i < n; i++) { const a = i * TAU / n; V.push([Math.cos(a) * r, y, Math.sin(a) * r]) } return o };
+    const box = (a, b, cc) => { [[-a, -b, -cc], [a, -b, -cc], [a, b, -cc], [-a, b, -cc], [-a, -b, cc], [a, -b, cc], [a, b, cc], [-a, b, cc]].forEach(v => V.push(v)); F.push([0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [2, 3, 7, 6], [1, 2, 6, 5], [0, 3, 7, 4]) };
+    if (kind === 'cube') box(1, 1, 1);
+    else if (kind === 'cuboid') box(1.45, .8, .9);
+    else if (kind === 'tprism') { [[-1.4, -.9, -1], [-1.4, -.9, 1], [-1.4, 1, 0], [1.4, -.9, -1], [1.4, -.9, 1], [1.4, 1, 0]].forEach(v => V.push(v)); F.push([0, 1, 2], [3, 4, 5], [0, 1, 4, 3], [1, 2, 5, 4], [2, 0, 3, 5]) }
+    else if (kind === 'pyr') { [[-1, -.9, -1], [1, -.9, -1], [1, -.9, 1], [-1, -.9, 1], [0, 1.2, 0]].forEach(v => V.push(v)); F.push([0, 1, 2, 3], [0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4]) }
+    else if (kind === 'cyl') { const n = 36, a = ring(-1, 1, n), b = ring(1, 1, n); F.push([...Array(n).keys()].map(i => a + i), [...Array(n).keys()].map(i => b + i)); for (let i = 0; i < n; i++) { const j = (i + 1) % n; F.push({ v: [a + i, a + j, b + j, b + i], sm: 1 }) } }
+    else if (kind === 'cone') { const n = 36, a = ring(-1, 1, n), t = V.length; V.push([0, 1.3, 0]); F.push([...Array(n).keys()].map(i => a + i)); for (let i = 0; i < n; i++) F.push({ v: [a + i, a + (i + 1) % n, t], sm: 1 }) }
+    return { V, F: F.map(f => Array.isArray(f) ? { v: f } : f) };
+  }
+  function drawSolid3(c, s, kind) {
+    const d = s.d || {}, [x0, y0, x1, y1] = fr(s.p), W = x1 - x0, H = y1 - y0, col = s.c || INK, fillC = d.fill || '#4f7cff', lw = Math.max(2, s.w || 3);
+    if (d.net) return drawNet(c, kind, x0, y0, W, H, col, fillC, lw);
+    const r = d.r3 || { x: -22, y: 32 }, ax = rad(r.x), ay = rad(r.y), cx = x0 + W / 2, cy = y0 + H / 2;
+    if (kind === 'sph') { const R = Math.min(W, H) * .4; const g = c.createRadialGradient(cx - R * .35, cy - R * .35, R * .1, cx, cy, R); g.addColorStop(0, '#fff'); g.addColorStop(1, alpha(fillC, .6)); c.fillStyle = g; c.beginPath(); c.arc(cx, cy, R, 0, TAU); c.fill(); c.strokeStyle = col; c.lineWidth = lw; c.stroke();
+      const ell = (tilt, front) => { c.save(); c.lineWidth = 2; c.strokeStyle = alpha(col, .7); c.setLineDash(front ? [] : [8, 6]); c.beginPath(); c.ellipse(cx, cy, R, Math.abs(R * Math.sin(tilt)) + .5, 0, front ? 0 : Math.PI, front ? Math.PI : TAU); c.stroke(); c.restore() };
+      ell(ax, true); ell(ax, false); c.save(); c.strokeStyle = alpha(col, .5); c.lineWidth = 2; c.beginPath(); c.ellipse(cx, cy, Math.abs(R * Math.cos(ay)) + .5, R, 0, 0, TAU); c.stroke(); c.restore(); return }
+    const M = mesh3(kind); if (!M.V.length) return;
+    const rot = v => { let [x, y, z] = v; const x1 = x * Math.cos(ay) + z * Math.sin(ay), z1 = -x * Math.sin(ay) + z * Math.cos(ay), y2 = y * Math.cos(ax) - z1 * Math.sin(ax), z2 = y * Math.sin(ax) + z1 * Math.cos(ax); return [x1, y2, z2] };
+    const P3 = M.V.map(rot); let mx = 0; P3.forEach(p => { mx = Math.max(mx, Math.abs(p[0]), Math.abs(p[1])) }); const sc = Math.min(W, H) * .42 / (mx || 1);
+    const P = P3.map(p => [cx + p[0] * sc, cy - p[1] * sc]);
+    const face = M.F.map(f => { const a = P3[f.v[0]], b = P3[f.v[1]], e = P3[f.v[2]], u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [e[0] - a[0], e[1] - a[1], e[2] - a[2]]; let n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; const m = f.v.reduce((t, i) => [t[0] + P3[i][0], t[1] + P3[i][1], t[2] + P3[i][2]], [0, 0, 0]).map(t => t / f.v.length); if (n[0] * m[0] + n[1] * m[1] + n[2] * m[2] < 0) n = n.map(t => -t); const L = Math.hypot(...n) || 1; return { f, n: n.map(t => t / L), z: m[2], front: n[2] > 0 } });
+    // hidden edges first (dashed), then the faces back to front, then visible edges
+    const E = new Map(); face.forEach((F, fi) => F.f.v.forEach((a, i) => { const b = F.f.v[(i + 1) % F.f.v.length], k = a < b ? a + ',' + b : b + ',' + a; (E.get(k) || E.set(k, []).get(k)).push(fi) }));
+    const edgeOn = fs => { const sm = fs.every(i => face[i].f.sm), fr2 = fs.map(i => face[i].front); if (sm) return fr2.some(Boolean) && !fr2.every(Boolean) ? 'sil' : null; return fr2.some(Boolean) ? 'vis' : 'hid' };
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    if (d.hid !== 0) { c.save(); c.strokeStyle = alpha(col, .55); c.lineWidth = Math.max(1.5, lw * .6); c.setLineDash([9, 7]); E.forEach((fs, k) => { const st = edgeOn(fs); if (st !== 'hid' && !(st === null && !fs.some(i => face[i].front) && fs.every(i => face[i].f.sm) && false)) return; const [a, b] = k.split(',').map(Number); c.beginPath(); c.moveTo(...P[a]); c.lineTo(...P[b]); c.stroke() }); c.restore() }
+    const sm = face.filter(F => F.front && F.f.sm); if (sm.length) { c.fillStyle = alpha(fillC, .42); c.beginPath(); sm.forEach(F => { F.f.v.forEach((i, j) => j ? c.lineTo(...P[i]) : c.moveTo(...P[i])); c.closePath() }); c.fill('nonzero') }
+    face.filter(F => F.front && !F.f.sm).sort((a, b) => a.z - b.z).forEach(F => { const li = .55 + .45 * Math.max(0, F.n[2] * .7 + F.n[1] * .4 - F.n[0] * .2); c.fillStyle = alpha(fillC, .22 + .38 * li); c.beginPath(); F.f.v.forEach((i, j) => j ? c.lineTo(...P[i]) : c.moveTo(...P[i])); c.closePath(); c.fill() });
+    c.strokeStyle = col; c.lineWidth = lw; E.forEach((fs, k) => { const st = edgeOn(fs); if (st !== 'vis' && st !== 'sil') return; const [a, b] = k.split(',').map(Number); c.beginPath(); c.moveTo(...P[a]); c.lineTo(...P[b]); c.stroke() });
+    if (d.vx) { c.fillStyle = '#e0242f'; P.forEach((p, i) => { if (kind === 'cyl' || (kind === 'cone' && i < P.length - 1)) return; c.beginPath(); c.arc(p[0], p[1], 6, 0, TAU); c.fill() }) }
+  }
+  function drawNet(c, kind, x0, y0, W, H, col, fillC, lw) {
+    const polys = [], circ = [];   // in units, laid out then fitted
+    const R = (x, y, w, h) => polys.push([[x, y], [x + w, y], [x + w, y + h], [x, y + h]]);
+    if (kind === 'cube') { R(1, 0, 1, 1); R(0, 1, 1, 1); R(1, 1, 1, 1); R(2, 1, 1, 1); R(3, 1, 1, 1); R(1, 2, 1, 1) }
+    else if (kind === 'cuboid') { const a = 1.6, b = .9, h = 1; R(b, 0, a, b); R(0, b, b, h); R(b, b, a, h); R(b + a, b, b, h); R(2 * b + a, b, a, h); R(b, b + h, a, b) }
+    else if (kind === 'tprism') { const w = 1, h = 2.2, th = Math.sqrt(3) / 2; R(0, th, h, w); R(0, th + w, h, w); R(0, th + 2 * w, h, w); polys.push([[h / 2 - .5, th], [h / 2 + .5, th], [h / 2, 0]]); polys.push([[h / 2 - .5, th + 3 * w], [h / 2 + .5, th + 3 * w], [h / 2, th * 2 + 3 * w]]) }
+    else if (kind === 'pyr') { const a = 1, t = 1.15; R(t, t, a, a); polys.push([[t, t], [t + a, t], [t + a / 2, 0]], [[t + a, t], [t + a, t + a], [t * 2 + a, t + a / 2]], [[t, t + a], [t + a, t + a], [t + a / 2, t * 2 + a]], [[t, t], [t, t + a], [0, t + a / 2]]) }
+    else if (kind === 'cyl') { const r = .55, L = TAU * r; R(0, 2 * r, L, 1.6); circ.push([L / 2, r, r], [L / 2, 2 * r + 1.6 + r, r]) }
+    else if (kind === 'cone') { const r = .6, sl = 1.8, ang = TAU * r / sl, pts = [[0, 0]]; for (let i = 0; i <= 24; i++) { const a = -Math.PI / 2 - ang / 2 + ang * i / 24; pts.push([Math.cos(a) * sl, -Math.sin(a) * sl]) } polys.push(pts.map(p => [p[0] + sl, p[1]])); circ.push([sl, sl + r + .05, r]) }
+    else { lab(c, 'الكرة ليس لها شبكة مستوية', x0 + W / 2, y0 + H / 2, 24, 'center', col, true); return }
+    let a0 = 1e9, b0 = 1e9, a1 = -1e9, b1 = -1e9; polys.forEach(p => p.forEach(([x, y]) => { a0 = Math.min(a0, x); a1 = Math.max(a1, x); b0 = Math.min(b0, y); b1 = Math.max(b1, y) })); circ.forEach(([x, y, r]) => { a0 = Math.min(a0, x - r); a1 = Math.max(a1, x + r); b0 = Math.min(b0, y - r); b1 = Math.max(b1, y + r) });
+    const sc = Math.min((W - 40) / (a1 - a0), (H - 40) / (b1 - b0)), ox = x0 + (W - (a1 - a0) * sc) / 2 - a0 * sc, oy = y0 + (H - (b1 - b0) * sc) / 2 - b0 * sc, T = ([x, y]) => [ox + x * sc, oy + y * sc];
+    c.lineWidth = lw; c.strokeStyle = col; c.lineJoin = 'round';
+    polys.forEach((p, i) => { c.fillStyle = alpha(PAL[i % 6], .28); c.beginPath(); p.map(T).forEach((q, j) => j ? c.lineTo(...q) : c.moveTo(...q)); c.closePath(); c.fill(); c.stroke() });
+    circ.forEach(([x, y, r], i) => { const [X, Y] = T([x, y]); c.fillStyle = alpha(PAL[(polys.length + i) % 6], .28); c.beginPath(); c.arc(X, Y, r * sc, 0, TAU); c.fill(); c.stroke() });
+  }
   function drawSolid(c, s, kind) {
     const d = s.d || {}, [x0, y0, x1, y1] = fr(s.p), W = x1 - x0, H = y1 - y0, col = s.c || INK, lw = Math.max(2, s.w || 4), z = clamp(Math.min(W, H) * .115, 22, 46);
     c.lineWidth = lw; c.strokeStyle = col; c.fillStyle = col; const sd = d.sd || [], dash = [11, 8];
@@ -392,6 +442,7 @@
     const k = (s.d && s.d.s) || 'tri-right';
     if (POLY[k]) return drawPolyShape(c, s, k);
     if (k === 'circ' || k === 'semi' || k === 'sector') return drawCircleShape(c, s, k);
+    if ((s.d || {}).r3 || (s.d || {}).net) return drawSolid3(c, s, k);
     return drawSolid(c, s, k);
   }
   /* an angle with an arc and its measure */

@@ -571,6 +571,8 @@
       if (SOLID[k]) { const [F, E, V, nm] = SOLID[k];
         return `<div class="mxlbig" style="font-size:22px">${nm}</div><table class="mxlt"><tr><th>الأوجه</th><th>الأحرف</th><th>الرؤوس</th></tr><tr><td><b>${A.dig(F)}</b></td><td><b>${A.dig(E)}</b></td><td><b>${A.dig(V)}</b></td></tr></table>`
           + (V ? `<p class="mxlnote" dir="ltr" style="text-align:center">${A.dig(`${F} + ${V} − ${E} = ${F + V - E}`)} (أويلر)</p>` : '<p class="mxlnote">المجسمات المنحنية لا تنطبق عليها صيغة أويلر.</p>')
+          + `<div class="mxlrow2">${btn('r3', d.r3 && !d.net ? '↺ الرسم الأصلي' : '🔄 مجسم ثلاثي الأبعاد', d.r3 && !d.net ? '' : 'big')}${btn('spin', '▶ لفّة كاملة')}${k !== 'sph' ? btn('net', d.net ? '🧊 رجّع المجسم' : '🗺 افرد الشبكة') : ''}</div>`
+          + (d.r3 && !d.net ? `<div class="mxlrow2">${btn('vx', d.vx ? 'إخفاء الرؤوس' : '🔴 لوّن الرؤوس')}${btn('hd', d.hid === 0 ? 'أظهر الأحرف المخفية' : 'إخفاء الأحرف المخفية')}</div><p class="mxlnote">اسحب المقبض الدائري على السبورة لتدوير المجسم في كل الاتجاهات.</p>` : '')
           + row('مجسم آخر', Object.keys(SOLID).map(x => btn('so:' + x, SOLID[x][3], x === k ? 'big' : '')).join('')); }
       if (!MX.POLY || !MX.POLY[k]) return `<p class="mxlnote">غيّر الحجم واللون من «تعديل البيانات».</p>`;
       const cv = d.cv || MX.polyStart(o) || [], ang = cv.length ? MX.polyAngles(cv.map(q => [q[0] * 100, q[1] * 100])) : [], sum = Math.round(ang.reduce((a, b) => a + b, 0));
@@ -582,6 +584,11 @@
     act(a, o, A) {
       const d = o.d || {};
       if (a.startsWith('so:')) return A.set({ s: a.slice(3) });
+      if (a === 'r3') return A.set(d.r3 && !d.net ? { r3: null, net: 0 } : { r3: d.r3 || { x: -22, y: 32 }, net: 0 });
+      if (a === 'net') return A.set({ net: d.net ? 0 : 1, r3: d.r3 || { x: -22, y: 32 } });
+      if (a === 'vx') return A.set({ vx: d.vx ? 0 : 1 });
+      if (a === 'hd') return A.set({ hid: d.hid === 0 ? 1 : 0 });
+      if (a === 'spin') { const r0 = d.r3 || { x: -22, y: 32 }; A.anim(4000, (t, o0) => Object.assign({}, o0, { d: Object.assign({}, o0.d, { net: 0, r3: { x: r0.x, y: Math.round(r0.y + 360 * t) } }) }), () => A.set({ net: 0, r3: r0 })) }
       if (a.startsWith('rg:')) { const n = +a.slice(3), base = n === 3 ? 'tri-eq' : n === 4 ? 'sq' : d.s; return A.set({ s: MX.POLY[base] ? base : d.s, cv: regular(n), ma: 1 }) }
       if (a === 'ma') return A.set({ cv: d.cv || MX.polyStart(o), ma: !d.cv || d.ma === 0 ? 1 : 0 });
       if (a === 'ms') return A.set({ cv: d.cv || MX.polyStart(o), ms: d.ms ? 0 : 1 });
@@ -682,8 +689,10 @@
   });
   Object.assign(LIVE.sh, {
     tapOk: () => false,
-    knobs(o, w, h) { const d = o.d || {}; if (!MX.POLY || !MX.POLY[d.s]) return []; const cv = d.cv || MX.polyStart(o) || []; return cv.map((q, i) => ({ id: String(i), x: q[0] * w, y: q[1] * h, tip: 'اسحب الرأس' })) },
-    knobMove(o, id, x, y, w, h) { const d = o.d || {}, cv = (d.cv || MX.polyStart(o) || []).map(q => q.slice()); if (!cv[+id]) return null; cv[+id] = [Math.round(clamp(x / w, .02, .98) * 1000) / 1000, Math.round(clamp(y / h, .02, .98) * 1000) / 1000]; return { cv, ma: d.cv ? (d.ma === 0 ? 0 : 1) : 1 } }
+    knobs(o, w, h) { const d = o.d || {}; if (SOLID[d.s]) return d.r3 && !d.net ? [{ id: 'rot', x: w * .88, y: h * .88, c: '#7b3fc4', tip: 'اسحب لتدوير المجسم' }] : []; if (!MX.POLY || !MX.POLY[d.s]) return []; const cv = d.cv || MX.polyStart(o) || []; return cv.map((q, i) => ({ id: String(i), x: q[0] * w, y: q[1] * h, tip: 'اسحب الرأس' })) },
+    knobGrab(o, id, x, y) { return { x, y, r: Object.assign({ x: -22, y: 32 }, (o.d || {}).r3) } },
+    knobMove(o, id, x, y, w, h, g) { if (id === 'rot') return { r3: { x: Math.round(clamp(g.r.x - (y - g.y) * .6, -89, 89)), y: Math.round(g.r.y + (x - g.x) * .6) } };
+      const d = o.d || {}, cv = (d.cv || MX.polyStart(o) || []).map(q => q.slice()); if (!cv[+id]) return null; cv[+id] = [Math.round(clamp(x / w, .02, .98) * 1000) / 1000, Math.round(clamp(y / h, .02, .98) * 1000) / 1000]; return { cv, ma: d.cv ? (d.ma === 0 ? 0 : 1) : 1 } }
   });
 
   /* ---------- styles ---------- */
