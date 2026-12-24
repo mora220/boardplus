@@ -37,7 +37,7 @@
       <div class="row"><button class="btn" data-close>إلغاء</button><button class="btn pri" id="mxok">${o.edit ? 'حفظ التعديل' : 'إدراج على السبورة'}</button></div></div>`;
     modal(html, (v, close) => {
       const root = $('.mxd', v), cv = $('.mxcv', root), err = $('.mxerr', root); let raf = 0;
-      const refresh = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { try { const ob = o.get(root); err.textContent = ob.warn || ''; paint(cv, ob) } catch (er) { err.textContent = er.message || String(er) } }) };
+      const refresh = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { try { const ob = o.get(root); err.textContent = ob.warn || ''; if (!ob.nt) ob.nt = MX.edNt || MX.ntDef; paint(cv, ob) } catch (er) { err.textContent = er.message || String(er) } }) };
       root.addEventListener('input', refresh); root.addEventListener('change', refresh);
       root.addEventListener('click', ev => {
         const b = ev.target.closest('.mxcols button'); if (b) { const w = b.parentElement; w.dataset.v = b.dataset.col; $$('button', w).forEach(x => x.classList.toggle('on', x === b)) }

@@ -51,7 +51,7 @@
     if (o.p && !at) return o;
     const cx = (at ? at[0] : W / 2) + nudge, cy = (at ? at[1] : H / 2) + nudge; nudge = (nudge + 36) % 180;
     if (TEXTUAL.has(o.k)) { const bx = MX.box(Object.assign({}, o, { x: 0, y: 0 })), w = bx[2] - bx[0], h = bx[3] - bx[1]; o.x = Math.round(cx - w / 2); o.y = Math.round(cy - h / 2); return o }
-    const [w, h] = sizeOf(o); o.p = [Math.round(cx - w / 2), Math.round(cy - h / 2), Math.round(cx + w / 2), Math.round(cy + h / 2)]; return o;
+    const [w, h] = sizeOf(o), px = w > W - 16 ? cx - w / 2 : clamp(cx - w / 2, 8, W - w - 8), py = h > H - 16 ? Math.max(8, cy - h / 2) : clamp(cy - h / 2, 8, H - h - 8); o.p = [px, py, px + w, py + h].map(Math.round); return o;       // kept inside the board
   }
 
   /* =========================================================  the manipulator  */
@@ -205,7 +205,7 @@
     });
     setTimeout(() => document.addEventListener('pointerdown', outside, true), 0);
   };
-  MX.TILES = TILES;
+  MX.TILES = TILES; MX.ctxFor = ctxFor;
   MX.CATS = [['عام', ['fm', 'lib', 'calc', 'move']], ['أعداد وحساب', ['vo', 'nl', 'fr', 'pv', 'hund', 'area', 'ft', 'clock']], ['جبر ودوال', ['graph', 'bal', 'uc', 'tb']], ['هندسة', ['sh', 'solid', 'ag', 'seg', 'ruler', 'prot', 'sqr']], ['إحصاء واحتمالات', ['chart', 'prob', 'venn']]];
   MX.run = function (k) {
     if (k === 'move') return MX.manip(MX.cur ? MX.cur.who : 't');

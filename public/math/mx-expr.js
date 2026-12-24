@@ -123,7 +123,7 @@
   /* classify what the teacher typed: y = f(x), x = f(y), an implicit curve, or an inequality */
   function stripF(s) { return /^[a-zA-Z]\(\s*x\s*\)$/.test(s) ? 'y' : s }
   MX.parseEq = function (src, deg) {
-    const s = norm(src).trim(); if (!s) throw new Error('اكتب معادلة');
+    const s = norm(MX.unAr(src)).trim(); if (!s) throw new Error('اكتب معادلة');
     const m = s.match(/^(.*?)(<=|>=|=<|=>|!=|<|>|=)(.*)$/);
     if (!m) { const c = compile(s, deg); return { kind: 'fn', c, src: s } }
     let L = stripF(m[1].trim()), op = m[2], R = stripF(m[3].trim());
@@ -153,7 +153,24 @@
   /* ---------- number helpers ---------- */
   MX.digits = (() => { try { return localStorage.getItem('mx_digits') || 'ar' } catch (e) { return 'ar' } })();
   MX.setDigits = d => { MX.digits = d; try { localStorage.setItem('mx_digits', d) } catch (e) { } };
-  MX.dig = s => MX.digits === 'ar' ? String(s).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[d]).replace(/\./g, '٫') : String(s);
+  /* digits: 'ar' ١٢٣ with ٫ — 'en' 123 with . — 'fr' 123 with a decimal comma (Morocco, Algeria, Tunisia) */
+  MX.digOf = (s, dg) => dg === 'ar' ? String(s).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[d]).replace(/(?<=[٠-٩])\.(?=[٠-٩])/g, '٫') : dg === 'fr' ? String(s).replace(/(\d)\.(?=\d)/g, '$1,') : String(s);
+  MX.dig = s => MX.digOf(s, MX.digits);
+  /* symbols: 'en' x, y, sin (left to right) — 'ar' س، ص، جا (the whole formula is laid out right to left) */
+  MX.nt = 'en';
+  MX.ntDef = (() => { try { return localStorage.getItem('mx_nt') || 'en' } catch (e) { return 'en' } })();
+  MX.setNt = v => { MX.ntDef = v; try { localStorage.setItem('mx_nt', v) } catch (e) { } };
+  MX.ARS = { a: 'أ', b: 'ب', c: 'جـ', d: 'د', e: 'هـ', f: 'د', g: 'ر', h: 'ع', i: 'ت', j: 'ي', k: 'ك', l: 'ل', m: 'م', n: 'ن', o: 'و', p: 'ح', q: 'ق', r: 'نق', s: 'ف', t: 'ن', u: 'ع', v: 'ع', w: 'و', x: 'س', y: 'ص', z: 'ع',
+    A: 'أ', B: 'ب', C: 'جـ', D: 'د', E: 'هـ', F: 'و', G: 'ز', H: 'ح', I: 'ط', J: 'ي', K: 'ك', L: 'ل', M: 'م', N: 'ن', O: 'م', P: 'ح', Q: 'ق', R: 'ر', S: 'س', T: 'ت', U: 'ش', V: 'ع', W: 'ل', X: 'س', Y: 'ص', Z: 'ع', 'π': 'ط' };
+  MX.ARF = { sin: 'جا', cos: 'جتا', tan: 'ظا', cot: 'ظتا', sec: 'قا', csc: 'قتا', log: 'لو', ln: 'لط', lim: 'نهــا', min: 'أصغر', max: 'أكبر', gcd: 'ق.م.أ', lcm: 'م.م.أ', mod: 'باقي', exp: 'هـ', det: 'محدد' };
+  /* equations typed with Arabic symbols: ص = أ س^2 + ب  <->  y = a*x^2 + b */
+  const BACK = { 'جتا': 'cos', 'ظتا': 'cot', 'قتا': 'csc', 'جا': 'sin', 'ظا': 'tan', 'قا': 'sec', 'لو': 'log', 'لط': 'ln', 'جذر': 'sqrt', 'نق': 'r', 'ط': 'pi', 'هـ': 'e', 'ه': 'e', 'جـ': 'c', 'ج': 'c', 'س': 'x', 'ص': 'y', 'أ': 'a', 'ا': 'a', 'آ': 'a', 'ب': 'b', 'د': 'd', 'م': 'm', 'ن': 'n', 'ك': 'k', 'ل': 'l', 'ع': 'h', 'ق': 'q', 'ف': 's', 'و': 'w', 'ي': 'j' };
+  const BRE = new RegExp(Object.keys(BACK).sort((a, b) => b.length - a.length).join('|'), 'g');
+  MX.unAr = t => /[؀-ۿ]/.test(t = String(t)) ? t.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g, '.').replace(/،/g, ',').replace(BRE, m => { const v = BACK[m]; return v.length > 1 ? ' ' + v + ' ' : v }).replace(/ (sin|cos|tan|cot|sec|csc|log|ln|sqrt) +\(/g, '$1(').trim() : t;
+  MX.toAr = t => String(t).replace(/pi|[A-Za-z]+/g, w => w === 'pi' ? 'ط' : w === 'sqrt' ? 'جذر' : MX.ARF[w] || [...w].map(c => MX.ARS[c] || c).join('')).replace(/\*/g, '×');
+  MX.sy = (t, nt) => (nt || MX.nt) === 'ar' ? (MX.ARS[t] || MX.ARF[t] || t) : t;             // one symbol or function name
+  /* a plain label that is only a negative number: in Arabic notation the sign is read first, so it stands on the right */
+  MX.sgn = t => MX.nt === 'ar' ? String(t).replace(/^([\u202A-\u202E]?)[−-]([0-9٠-٩][0-9٠-٩٫.,]*)(°?)([\u202C]?)$/, '$1$2−$3$4') : t;
   MX.clean = v => { if (!isFinite(v)) return v; const r = parseFloat(v.toPrecision(12)); return Object.is(r, -0) ? 0 : r };
   MX.fmt = (v, dec) => { v = MX.clean(v); let s = dec == null ? String(v) : v.toFixed(dec); if (/e/.test(s)) s = v.toFixed(6).replace(/\.?0+$/, ''); return MX.dig(s).replace(/^-/, '−') };
   MX.niceStep = function (range, target) {

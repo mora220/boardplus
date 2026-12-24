@@ -3265,8 +3265,8 @@ function trace(ctx, p, k) {
 }
 const isAr = s => /[؀-ۿ]/.test(s);
 /* ======================= math tools (from BoardMath), loaded on demand ======================= */
-const MXL = { p: null }, MXV = 'b0f88799';
-const MXN = ['expr', 'fm', 'draw', 'ui', 'ed', 'more', 'more-ed', 'calc', 'smooth', 'live', 'mani'];
+const MXL = { p: null }, MXV = '85a071c7';
+const MXN = ['expr', 'fm', 'draw', 'ui', 'ed', 'more', 'more-ed', 'calc', 'smooth', 'live', 'mani', 'geo', 'dock'];
 function mxAhead() { if (MXL.p || MXL.ah) return; MXL.ah = 1; MXN.map(n => `math/mx-${n}.js?v=${MXV}`).concat('math/mx.css?v=' + MXV).forEach(u => { const l = document.createElement('link'); l.rel = 'prefetch'; l.href = u; document.head.appendChild(l) }) }
 setTimeout(function look() { try { if (ROLE === 't' && T.code) return mxAhead() } catch (e) {} setTimeout(look, 15000) }, 9000);
 function mxLoad() {
@@ -14589,7 +14589,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '48950504c8';
+const BUILD = '737ae2a2a4';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();

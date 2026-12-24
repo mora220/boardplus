@@ -13,7 +13,7 @@
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   function txt(c, str, x, y, fs, al, col, o) {       // plain label (numbers)
     o = o || {}; c.save(); c.font = `${o.b ? 700 : 500} ${fs}px ${o.serif ? SERIF : SANS}`; if (o.it) c.font = 'italic ' + c.font;
-    c.fillStyle = col || '#44506a'; c.textAlign = al || 'center'; c.textBaseline = o.base || 'middle'; c.direction = 'ltr'; MX.fT(c, '\u202D' + str + '\u202C', x, y); c.restore();
+    c.fillStyle = col || '#44506a'; c.textAlign = al || 'center'; c.textBaseline = o.base || 'middle'; c.direction = 'ltr'; MX.fT(c, '\u202D' + MX.sgn(str) + '\u202C', x, y); c.restore();
   }
   function fm(c, str, cx, cy, z, col, al) {           // formula label, centred (or left/right aligned) on cy
     c.save(); c.fillStyle = col || INK; c.strokeStyle = col || INK; const b = MX.fmSize(str, z);
@@ -126,7 +126,7 @@
     c.strokeStyle = INK; c.fillStyle = INK; c.lineWidth = 2.6;
     c.beginPath(); c.moveTo(x0, axY); c.lineTo(x1, axY); c.moveTo(axX, y1); c.lineTo(axX, y0); c.stroke();
     arrowHead(c, x1 - 1, axY, 0, 14, 5.5); arrowHead(c, axX, y0 + 1, -Math.PI / 2, 14, 5.5);
-    if (d.num !== 0) { txt(c, 'x', x1 - 14, axY - 17, fs * 1.05, 'center', INK, { serif: 1, it: 1 }); txt(c, 'y', axX + 16, y0 + 16, fs * 1.05, 'center', INK, { serif: 1, it: 1 }) }
+    if (d.num !== 0) { fm(c, 'x', x1 - 14, axY - 17, fs * 1.1, INK); fm(c, 'y', axX + 16, y0 + 16, fs * 1.1, INK) }
     // curves
     c.lineWidth = Math.max(2, s.w || 4); c.lineJoin = 'round'; c.lineCap = 'round';
     eqs.forEach(q => {
@@ -153,7 +153,7 @@
     c.strokeStyle = '#c4cde0'; c.lineWidth = 1.6; c.strokeRect(x0, y0, W, H);
     if (d.leg !== 0) {      // legend: the equations, drawn with real fractions and powers
       const rows = eqs.filter(Boolean); if (rows.length) {
-        const z = fs * 1.15; let w = 0, h = 0; rows.forEach(q => { const b = MX.fmSize(q.e, z); w = Math.max(w, b.w); h += b.h + 8 });
+        const z = fs * 1.15; let w = 0, h = 0; rows.forEach(q => { q.e = MX.unAr(q.e).replace(/([0-9a-zA-Z)])\s*\*\s*(?=[a-zA-Z(])/g, '$1 ') }); rows.forEach(q => { const b = MX.fmSize(q.e, z); w = Math.max(w, b.w); h += b.h + 8 });
         const bx = x1 - w - 46, by = y0 + 8; c.fillStyle = 'rgba(255,255,255,.88)'; c.strokeStyle = '#d4dbea'; c.lineWidth = 1.2;
         c.beginPath(); c.roundRect ? c.roundRect(bx - 8, by - 4, w + 54, h + 6, 8) : c.rect(bx - 8, by - 4, w + 54, h + 6); c.fill(); c.stroke();
         let yy = by; rows.forEach(q => { const b = MX.fmSize(q.e, z); c.strokeStyle = q.col; c.lineWidth = 4; c.beginPath(); c.moveTo(bx, yy + b.h / 2); c.lineTo(bx + 24, yy + b.h / 2); c.stroke(); fm(c, q.e, bx + 32, yy + b.h / 2, z, INK, 'l'); yy += b.h + 8 });
@@ -333,7 +333,7 @@
       const mode = d.show || 'r';
       if (mode === 'r') { c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + r * Math.cos(-.5), cy + r * Math.sin(-.5)); c.stroke(); lbl(d.r == null ? 'r' : d.r, cx + r * .5 * Math.cos(-.5) + 2, cy + r * .5 * Math.sin(-.5) - z * .7) }
       else if (mode === 'd') { c.beginPath(); c.moveTo(cx - r, cy); c.lineTo(cx + r, cy); c.stroke(); lbl(d.r == null ? 'd' : d.r, cx + r * .45, cy + z * .85) }
-      if (d.mz && d.rv > 0) { const v = +d.rv, f2 = x => MX.dig(Math.round(x * 100) / 100); txt(c, `C = 2π × ${f2(v)} ≈ ${f2(2 * Math.PI * v)}`, cx, cy + r * .45, z * .62, 'center', '#e07b16', { b: 1 }); txt(c, `A = π × ${f2(v)}² ≈ ${f2(Math.PI * v * v)}`, cx, cy + r * .45 + z * .8, z * .62, 'center', '#7b3fc4', { b: 1 }) }
+      if (d.mz && d.rv > 0) { const v = +d.rv; const n2 = x => Math.round(x * 100) / 100; fm(c, MX.nt === 'ar' ? `"المحيط" = 2 π × ${n2(v)} ≈ ${n2(2 * Math.PI * v)}` : `C = 2 π × ${n2(v)} ≈ ${n2(2 * Math.PI * v)}`, cx, cy + r * .42, z * .66, '#e07b16'); fm(c, MX.nt === 'ar' ? `"المساحة" = π × ${n2(v)}^2 ≈ ${n2(Math.PI * v * v)}` : `A = π × ${n2(v)}^2 ≈ ${n2(Math.PI * v * v)}`, cx, cy + r * .42 + z * .95, z * .66, '#7b3fc4') }
     } else if (kind === 'semi') {
       c.beginPath(); c.arc(cx, cy + r * .3, r, Math.PI, TAU); c.closePath(); if (d.fill) { c.fillStyle = alpha(d.fill, .45); c.fill() } c.stroke();
       fm(c, d.o == null ? 'O' : d.o, cx, cy + r * .3 + 26, z, col); lbl(d.r, cx, cy + r * .3 - 22);
@@ -637,9 +637,10 @@
   };
   const flipOf = s => s.dir === 'rtl' && MX.FLIP.has(s.k);
   function withObj(s, fn) {             // the object's own digits (١٢٣ / 123) and direction, then back to the viewer's choice
-    const dg = MX.digits, fl = MX._flip; if (s.dg === 'ar' || s.dg === 'en') MX.digits = s.dg; MX._flip = false;
-    try { return fn() } finally { MX.digits = dg; MX._flip = fl }
+    const dg = MX.digits, fl = MX._flip, nt = MX.nt; if (s.dg === 'ar' || s.dg === 'en' || s.dg === 'fr') MX.digits = s.dg; MX.nt = s.nt || 'en'; MX._flip = false;
+    try { return fn() } finally { MX.digits = dg; MX._flip = fl; MX.nt = nt }
   }
+  MX.withObj = withObj; const box0 = MX.box; MX.box = s => withObj(s, () => box0(s));
   const mirror = (c, b) => { c.translate(b[0] + b[2], 0); c.scale(-1, 1); MX._flip = true };
   const draw0 = function (ctx, s, k) {
     const f = R[s.k]; if (!f) return;

@@ -165,11 +165,14 @@
 
   /* ---------- layout: every box has w, a (above baseline), d (below), draw(ctx, x, baselineY) ---------- */
   const fontOf = (z, it, bold, fam) => `${it ? 'italic ' : ''}${bold ? '700 ' : '500 '}${z}px ${fam || SERIF}`;
+  /* right-to-left notation: the layout below stays as it is and the whole formula is mirrored; every piece of text is
+     then turned back, except the signs whose mirror image is the Arabic sign (√ and fractions are lines, so they follow) */
+  let RT = false; const TURNS = new Set([...'<>≤≥→⇒←⇐∈∉⊂∫∮∠∝']);
   function textBox(str, z, o) {
     o = o || {}; mctx.font = fontOf(z, o.it, o.bold, o.fam);
     const w = mctx.measureText(str).width;
     const asc = o.asc != null ? o.asc : (/[bdfhklt0-9A-Z(\[{|]/.test(str) || o.fam === SANS ? .76 : .55) * z, desc = o.desc != null ? o.desc : (/[gjpqy,;(\[{|]/.test(str) ? .24 : 0) * z + (o.fam === SANS ? .12 * z : 0);
-    return { w, a: asc, d: desc, draw(c, x, y) { c.font = fontOf(z, o.it, o.bold, o.fam); c.textBaseline = 'alphabetic'; c.direction = o.rtl ? 'rtl' : 'ltr'; c.textAlign = o.rtl ? 'right' : 'left'; c.fillText(str, o.rtl ? x + w : x, y) } };
+    return { w, a: asc, d: desc, draw(c, x, y) { c.font = fontOf(z, o.it, o.bold, o.fam); c.textBaseline = 'alphabetic'; c.direction = o.rtl ? 'rtl' : 'ltr'; c.textAlign = o.rtl ? 'right' : 'left'; if (RT && !TURNS.has(str)) { c.save(); c.translate(2 * x + w, 0); c.scale(-1, 1); c.fillText(str, o.rtl ? x + w : x, y); c.restore() } else c.fillText(str, o.rtl ? x + w : x, y) } };
   }
   function hbox(list, gap) {
     let w = 0, a = 0, d = 0; const xs = [];
@@ -185,9 +188,10 @@
       case 'row': return layRow(n.items, z, st);
       case 'num': return textBox(digits(n.v), z, { fam: st.fam || SERIF });
       case 'txt': { const ar = /[؀-ۿ]/.test(n.v); return textBox(n.v, z * (ar ? .95 : 1), { fam: ar ? SANS : SERIF, rtl: ar, asc: .8 * z, desc: .3 * z }) }
-      case 'var': return textBox(n.v, z, { it: true });
-      case 'fname': return textBox(n.v, z, {});
-      case 'sym': { const mono = n.g && /[α-ωΑ-Ω]/.test(n.v); return textBox(n.v, z, { it: mono && /[α-ω]/.test(n.v), asc: .74 * z, desc: .2 * z }) }
+      case 'var': if (st.ar) return arBox(MX.ARS[n.v] || n.v, z); return textBox(n.v, z, { it: true });
+      case 'fname': if (st.ar) return arBox(MX.ARF[n.v] || n.v, z); return textBox(n.v, z, {});
+      case 'sym': if (st.ar && (n.v === 'π' || n.v === ',' || n.v === '%' || n.v === '?')) return arBox({ π: 'ط', ',': '،', '%': '٪', '?': '؟' }[n.v], z);
+      { const mono = n.g && /[α-ωΑ-Ω]/.test(n.v); return textBox(n.v, z, { it: mono && /[α-ω]/.test(n.v), asc: .74 * z, desc: .2 * z }) }
       case 'op': return textBox(n.v, z, { asc: .66 * z, desc: .1 * z });
       case 'chain': return hbox(n.items.map(x => lay(x, z, st)), 0);
       case 'script': return layScript(n, z, st);
@@ -196,12 +200,13 @@
       case 'paren': return layParen(n, z, st);
       case 'acc': return layAcc(n, z, st);
       case 'big': return textBox('', z, {});
-      case 'lim': return textBox('lim', z, {});
+      case 'lim': return st.ar ? arBox(MX.ARF.lim, z) : textBox('lim', z, {});
       case 'sys': return laySys(n, z, st);
       case 'mat': return layMat(n, z, st);
     }
     return EMPTY(z);
   }
+  const arBox = (t, z) => /[؀-ۿ]/.test(t) ? textBox(t, z * .92, { fam: SANS, rtl: true, asc: .8 * z, desc: (/[جحخعغصضسشنقمرزوي]/.test(t) ? .3 : .06) * z }) : textBox(t, z, { it: true });
   function layRow(items, z, st) {
     const bs = []; let prevOp = true, prevNum = false;
     for (let k = 0; k < items.length; k++) {
@@ -312,7 +317,7 @@
   function layBig(n, z, st) {
     const k = n.base.k, big = z * 1.55, sup = n.sup ? lay(n.sup, z * .62, st) : null, sub = n.sub ? lay(n.sub, z * .62, st) : null;
     const glyph = k === 'sum' ? '∑' : k === 'prod' ? '∏' : k === 'int' ? '∫' : '∮';
-    const g = textBox(glyph, big, { fam: SERIF, asc: .62 * big, desc: .26 * big });
+    const g = st.ar && k === 'sum' ? textBox('مجـ', z * 1.15, { fam: SANS, rtl: true, asc: .85 * z, desc: .62 * z }) : textBox(glyph, big, { fam: SERIF, asc: .62 * big, desc: .26 * big });
     const lim = k === 'sum' || k === 'prod';
     if (lim) {
       const w = Math.max(g.w, sup ? sup.w : 0, sub ? sub.w : 0) + .08 * z;
@@ -335,7 +340,7 @@
     };
   }
   function layLim(n, z, st) {
-    const t = textBox('lim', z, {}), sub = n.sub ? lay(n.sub, z * .66, st) : null;
+    const t = st.ar ? arBox(MX.ARF.lim, z) : textBox('lim', z, {}), sub = n.sub ? lay(n.sub, z * .66, st) : null;
     const w = Math.max(t.w, sub ? sub.w : 0) + .1 * z;
     return { w, a: t.a, d: t.d + (sub ? sub.a + sub.d + .08 * z : 0), draw(c, x, y) { t.draw(c, x + (w - t.w) / 2, y); if (sub) sub.draw(c, x + (w - sub.w) / 2, y + t.d + .08 * z + sub.a) } };
   }
@@ -365,8 +370,8 @@
   /* ---------- public API ---------- */
   const cache = new Map();
   function build(s, z) {
-    const key = MX.digits + '|' + z + '|' + s; let hit = cache.get(key); if (hit) return hit;
-    const lines = String(s || '').split('\n').map(l => lay(parse(l), z, {}));
+    const ar = MX.nt === 'ar', key = MX.digits + (ar ? 'R' : 'L') + z + '|' + s; let hit = cache.get(key); if (hit) return hit;
+    const lines = String(s || '').split('\n').map(l => lay(parse(l), z, { ar }));
     const gap = .42 * z; let w = 0, h = 0; const ys = [];
     lines.forEach((b, i) => { if (i) h += gap; ys.push(h + b.a); h += b.a + b.d; w = Math.max(w, b.w) });
     hit = { w: Math.max(w, 4), h: Math.max(h, z * .8), lines, ys };
@@ -376,11 +381,19 @@
   MX.fmDraw = function (c, s, x, y, z) {
     const b = build(s, z); c.save(); c.lineWidth = Math.max(1.2, z * .05);
     c.strokeStyle = c.fillStyle; c.lineCap = 'round';
-    b.lines.forEach((l, i) => l.draw(c, x, y + b.ys[i])); c.restore(); return b;
+    const r0 = RT; RT = MX.nt === 'ar'; if (RT) { c.translate(2 * x + b.w, 0); c.scale(-1, 1) }
+    try { b.lines.forEach((l, i) => l.draw(c, x, y + b.ys[i])) } finally { RT = r0 } c.restore(); return b;
   };
   MX.fmSize = (s, z) => { const b = build(s, z); return { w: b.w, h: b.h } };
   /* draw centred in a box (used for labels inside shapes, tables, number lines) */
   MX.fmCenter = function (c, s, cx, cy, z) { const b = build(s, z); MX.fmDraw(c, s, cx - b.w / 2, cy - b.h / 2, z); return b };
+  /* a formula as an inline picture for panels and lists: right digits, right symbols, right direction */
+  const IMG = new Map();
+  MX.fmImg = function (s, o) {
+    o = o || {}; const z = o.z || 22, key = [s, z, o.c, o.nt, o.dg].join('|'); if (IMG.has(key)) return IMG.get(key);
+    const html = (MX.withObj || ((q, f) => f()))({ nt: o.nt || 'en', dg: o.dg }, () => { const b = MX.fmSize(s, z), k = 2.5, cv = document.createElement('canvas'), w = b.w + 6, h = b.h + 6; cv.width = Math.ceil(w * k); cv.height = Math.ceil(h * k); const c = cv.getContext('2d'); c.scale(k, k); c.fillStyle = c.strokeStyle = o.c || '#1d2640'; MX.fmDraw(c, s, 3, 3, z); return `<img class="mxfi" alt="${String(s).replace(/"/g, '')}" src="${cv.toDataURL()}" style="width:${w.toFixed(1)}px;height:${h.toFixed(1)}px">` });
+    if (IMG.size > 400) IMG.clear(); IMG.set(key, html); return html;
+  };
   MX.parseFm = parse;
   MX.GREEK = GREEK;
 })(window);

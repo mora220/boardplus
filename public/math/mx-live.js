@@ -33,7 +33,9 @@
     const A = {
       board, id, who,
       get: () => board.map.get(id),
-      dig: s => { const o = A.get() || {}, dg = o.dg || MX.digits; return dg === 'ar' ? String(s).replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[d]).replace(/\./g, '٫') : String(s) },
+      dig: s => { const o = A.get() || {}, dg = o.dg || MX.digits; return MX.digOf(s, dg) },
+      sy: t => MX.sy(t, (A.get() || {}).nt),
+      fm: (t, z, c) => { const o = A.get() || {}; return MX.fmImg(t, { z, c, nt: o.nt, dg: o.dg || MX.digits }) },
       replace(nv, silent) {                       // a new version of the object, undoable
         const before = board.map.get(id); if (!before) return; keep(id); put(board, id, nv);
         if (!silent) board.record({ undo: () => { put(board, id, before); refresh() }, redo: () => { put(board, id, nv); refresh() } });
@@ -45,6 +47,7 @@
         board.map.set(id, nv); board.mark(board.target); keep(id); const now = performance.now(); clearTimeout(A.lt); if (!(now - (A.sent || 0) < 110)) { A.sent = now; board.sink.write(id, nv) } else A.lt = setTimeout(() => { A.sent = performance.now(); const c = board.map.get(id); if (A.base && c) board.sink.write(id, c) }, 120);
       },
       endLive() { const before = A.base, nv = A.get(); A.base = null; clearTimeout(A.lt); MX.drop(board.map, id); if (!before || !nv) return; put(board, id, nv); board.record({ undo: () => { put(board, id, before); refresh() }, redo: () => { put(board, id, nv); refresh() } }); refresh() },
+      cancelLive() { const b = A.base; A.base = null; clearTimeout(A.lt); MX.drop(board.map, id); if (b) put(board, id, b) },          // a preview that never became a change
       grow(w, h) {                                // make the frame at least w × h (keeps the top-left corner)
         const o = A.get(); if (!o || !o.p) return null; const f = fr(o.p); if (f[2] - f[0] >= w && f[3] - f[1] >= h) return null;
         return [f[0], f[1], f[0] + Math.max(w, f[2] - f[0]), f[1] + Math.max(h, f[3] - f[1])];
@@ -123,7 +126,7 @@
       sf = document.createElement('div'); sf.className = 'mxsurf'; sf.dataset.sf = id; el.appendChild(sf);
       sf.addEventListener('pointerdown', e => {
         if (e.button > 0) return; e.preventDefault(); e.stopPropagation(); const ob = board.map.get(id); if (!ob) return; const A = api(board, id, who);
-        const [x, y, w, h] = toLocal(ob, ...board.pt(e)); const g = L.sDown(ob, x, y, w, h); if (!g) return; let moved = false; sf.setPointerCapture(e.pointerId);
+        const [x, y, w, h] = toLocal(ob, ...board.pt(e)); const g = L.sDown(ob, x, y, w, h, A); if (!g) return; let moved = false; sf.setPointerCapture(e.pointerId);
         const mv = ev => { const o2 = board.map.get(id); if (!o2) return; const [x2, y2, w2, h2] = toLocal(o2, ...board.pt(ev)); if (!moved && Math.hypot(x2 - x, y2 - y) < 5) return; moved = true; const pt = L.sMove(o2, g, x2, y2, w2, h2); if (pt) A.setLive(pt) };
         const up = ev => { sf.removeEventListener('pointermove', mv); sf.removeEventListener('pointerup', up); sf.removeEventListener('pointercancel', up); const o2 = board.map.get(id); if (!o2) return; const [x2, y2, w2, h2] = toLocal(o2, ...board.pt(ev)); L.sUp(o2, g, x2, y2, w2, h2, A, moved); if (P && P.id === id) refresh() };
         sf.addEventListener('pointermove', mv); sf.addEventListener('pointerup', up); sf.addEventListener('pointercancel', up);
@@ -139,7 +142,7 @@
     K.forEach(k => {
       let b = have.get(String(k.id)); have.delete(String(k.id));
       if (!b) {
-        b = document.createElement('div'); b.className = 'mxkn' + (k.sm ? ' sm' : ''); b.dataset.kn = id; b.dataset.k = k.id; el.appendChild(b);
+        b = document.createElement('div'); b.className = 'mxkn' + (k.sm ? ' sm' : '') + (k.ic ? ' ic' : ''); b.dataset.kn = id; b.dataset.k = k.id; el.appendChild(b);
         b.addEventListener('pointerdown', e => {
           e.preventDefault(); e.stopPropagation(); const ob = board.map.get(id); if (!ob) return; const Lk = LIVE[ob.k], A = api(board, id, who);
           const [x, y, w, h] = toLocal(ob, ...board.pt(e)); const g = Lk.knobGrab ? Lk.knobGrab(ob, b.dataset.k, x, y, w, h) : {}; let moved = false; b.setPointerCapture(e.pointerId); b.classList.add('drag');
@@ -148,7 +151,7 @@
           b.addEventListener('pointermove', mv); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
         });
       }
-      const [bx, by] = toBoard(o, k.x, k.y); b.style.left = bx / BW() * 100 + '%'; b.style.top = by / BH() * 100 + '%'; b.style.setProperty('--kc', k.c || '#e07b16'); b.title = k.tip || 'اسحب';
+      const [bx, by] = toBoard(o, k.x, k.y); b.style.left = bx / BW() * 100 + '%'; b.style.top = by / BH() * 100 + '%'; b.style.setProperty('--kc', k.c || '#e07b16'); b.title = k.tip || 'اسحب'; if (k.ic && b.textContent !== k.ic) b.textContent = k.ic;
       b.classList.toggle('on', !!k.on);
     });
     have.forEach(b => b.remove());
@@ -157,6 +160,7 @@
   /* ---------- the panel ---------- */
   let P = null;                  // { id, who, board, A, el, tapEl, sig }
   const TITLE = { prob: 'احتمالات', clock: 'ساعة', hund: 'لوحة المئة', pv: 'جدول المنازل', fr: 'نماذج الكسور', nl: 'خط الأعداد', bal: 'ميزان المعادلات', area: 'نموذج المساحة', ft: 'شجرة العوامل', uc: 'دائرة الوحدة', ag: 'زاوية', graph: 'رسم الدوال', tf: 'تحويلات هندسية', chart: 'رسم بياني', sh: 'شكل هندسي', venn: 'مخطط فن', vo: 'عملية رأسية', tb: 'جدول' };
+  const NTK = new Set(['fm', 'graph', 'bal', 'uc', 'sh', 'ag', 'mani', 'tb', 'nl', 'tf', 'area', 'venn', 'seg', 'geo', 'chart']);
   function titleOf(o) { if (o.k === 'mani' && MX.MANI) return (MX.MANI[(o.d || {}).set || 'dn'] || {}).title || 'قطع حرة'; return TITLE[o.k] || ((MX.kinds[o.k] || {}).label) || ((MX.TILES || []).find(t => t[0] === o.k) || [])[2] || 'أداة رياضية' }
   function open(who, board, id) {
     if (P && P.id === id) return close();
@@ -168,12 +172,13 @@
     render(); place(); tick();
   }
   function close() { if (!P) return; P.el.remove(); if (P.tapEl) P.tapEl.remove(); P = null; document.querySelectorAll('.mxlvb.on').forEach(b => b.classList.remove('on')) }
-  MX.liveClose = close;
+  MX.liveClose = close; MX.livePanel = () => { if (P) { P.sig = ''; render(); place() } };
   function render() {
     if (!P) return; const o = P.A.get(); if (!o) return close();
     const L = LIVE[o.k], dg = o.dg || MX.digits, dir = o.dir || 'ltr';
     const head = `<div class="mxlh"><b>⚡ ${esc(titleOf(o))}</b>
-      <span class="mxlseg" title="شكل الأرقام"><button data-l="dg:ar" class="${dg === 'ar' ? 'on' : ''}">١٢٣</button><button data-l="dg:en" class="${dg === 'en' ? 'on' : ''}">123</button></span>
+      <span class="mxlseg" title="شكل الأرقام"><button data-l="dg:ar" class="${dg === 'ar' ? 'on' : ''}">١٢٣</button><button data-l="dg:en" class="${dg !== 'ar' ? 'on' : ''}">123</button></span>
+      ${NTK.has(o.k) ? `<span class="mxlseg" title="الرموز"><button data-l="nt:ar" class="${o.nt === 'ar' ? 'on' : ''}" title="رموز عربية من اليمين">س ص</button><button data-l="nt:en" class="${o.nt !== 'ar' ? 'on' : ''}" title="رموز لاتينية من اليسار">x y</button></span>` : ''}
       ${MX.FLIP.has(o.k) ? `<span class="mxlseg" title="اتجاه الكتابة"><button data-l="dir:rtl" class="${dir === 'rtl' ? 'on' : ''}" title="من اليمين لليسار">⇠ ع</button><button data-l="dir:ltr" class="${dir !== 'rtl' ? 'on' : ''}" title="من اليسار لليمين">E ⇢</button></span>` : ''}
       <button class="mxlx" data-l="x" title="إغلاق">✕</button></div>`;
     let body = ''; try { body = L && L.ui ? L.ui(o, P.A) : '' } catch (e) { console.warn('mx live', e) }
@@ -230,9 +235,10 @@
     const b = e.target.closest('[data-l]'); if (!b || !P) return; const a = b.dataset.l, A = P.A, o = A.get(); if (!o) return;
     if (a === 'x') return close();
     if (a.startsWith('dg:')) return A.replace(Object.assign({}, o, { dg: a.slice(3) }));
+    if (a.startsWith('nt:')) return A.replace(Object.assign({}, o, { nt: a.slice(3) }));
     if (a.startsWith('dir:')) return A.replace(Object.assign({}, o, { dir: a.slice(4) }));
     if (a === 'move') { const id = P.id, who = P.who; close(); return MX.manipId && MX.manipId(who, id) }
-    if (a === 'edit') { const k = MX.kinds[o.k]; if (k && k.edit) k.edit(o, nv => A.replace(Object.assign({}, nv, { dg: o.dg, dir: o.dir }))); return }
+    if (a === 'edit') { const k = MX.kinds[o.k]; if (k && k.edit) { MX.edNt = o.nt || 'en'; k.edit(o, nv => { MX.edNt = null; A.replace(Object.assign({}, nv, { dg: o.dg, dir: o.dir, nt: o.nt })) }) } return }
     const L = LIVE[o.k]; if (L && L.act) { if (A.busy) return; try { L.act(a, o, A, b) } catch (er) { console.warn('mx live', er) } }
   }
   function onInput(e) {                         // range sliders: live
@@ -249,7 +255,7 @@
   /* ---------- new tools take the toolbox's digits and direction, and open their live panel ---------- */
   const ins = MX.insert;
   MX.insert = function (obj, opts) {
-    const o = Object.assign({}, obj); if (!o.dg) o.dg = MX.digits; if (!o.dir && MX.FLIP.has(o.k)) o.dir = MX.dirDef;
+    const o = Object.assign({}, obj); if (!o.dg) o.dg = MX.digits; if (!o.nt) o.nt = MX.ntDef; if (!o.dir && MX.FLIP.has(o.k)) o.dir = MX.dirDef;
     if (LIVE[o.k] && LIVE[o.k].prep) LIVE[o.k].prep(o);
     const id = ins.call(this, o, opts);
     if (id && LIVE[o.k] && LIVE[o.k].ui) setTimeout(() => { const m = mine().find(([, b]) => b.map.has(id)); if (m) { if (MX.endManip) MX.endManip(); open(m[0], m[1], id) } }, 250);
@@ -470,12 +476,12 @@
       const d = o.d || {}, q = d.q;
       if (!q) return `<p class="mxlnote">حوّل الميزان لمعادلة تحلّها خطوة بخطوة: ما تفعله بكفة تفعله بالأخرى.</p><div class="mxlrow2">${btn('new', '⚖ معادلة جديدة', 'big')}</div>`;
       const ok = q.lx === 1 && q.ln === 0 && q.rx === 0, bal = q.lx * q.xv + q.ln === q.rx * q.xv + q.rn;
-      return `<div class="mxlbig" dir="ltr">${esc(A.dig(side(q.lx, q.ln)))} ${bal ? '=' : '≠'} ${esc(A.dig(side(q.rx, q.rn)))}</div>`
-        + row('على الكفتين', `${btn('b:n:-1', '−' + A.dig(1))}${btn('b:n:1', '+' + A.dig(1))}${btn('b:x:-1', '−x')}${btn('b:x:1', '+x')}`)
-        + row('', `${btn('b:d:2', '÷' + A.dig(2))}${btn('b:d:3', '÷' + A.dig(3))}${btn('b:d:0', '÷ معامل x')}${btn('b:m:2', '×' + A.dig(2))}`)
+      return `<div class="mxlbig">${A.fm(`${side(q.lx, q.ln)} ${bal ? '=' : '!='} ${side(q.rx, q.rn)}`, 32)}</div>`
+        + row('على الكفتين', `${btn('b:n:-1', '−' + A.dig(1))}${btn('b:n:1', '+' + A.dig(1))}${btn('b:x:-1', '−' + A.sy('x'))}${btn('b:x:1', '+' + A.sy('x'))}`)
+        + row('', `${btn('b:d:2', '÷' + A.dig(2))}${btn('b:d:3', '÷' + A.dig(3))}${btn('b:d:0', '÷ معامل ' + A.sy('x'))}${btn('b:m:2', '×' + A.dig(2))}`)
         + row('كفة واحدة', `${btn('b:L:1', '+' + A.dig(1) + ' للكفة الأولى')}${btn('b:R:1', '+' + A.dig(1) + ' للكفة الثانية')}`)
-        + (ok ? `<p class="mxlnote" style="color:#1f9d55;font-weight:700">🎉 حُلّت المعادلة: x = ${A.dig(q.rn)}</p>` : '')
-        + `<div class="mxlrow2">${btn('new', '⚖ معادلة جديدة')}${btn('show', d.sx ? 'إخفاء قيمة x' : 'أظهر قيمة x')}</div>`;
+        + (ok ? `<p class="mxlnote" style="color:#1f9d55;font-weight:700">🎉 حُلّت المعادلة: ${A.fm(`x = ${q.rn}`, 20, '#1f9d55')}</p>` : '')
+        + `<div class="mxlrow2">${btn('new', '⚖ معادلة جديدة')}${btn('show', (d.sx ? 'إخفاء قيمة ' : 'أظهر قيمة ') + A.sy('x'))}</div>`;
     },
     act(a, o, A) {
       const d = o.d || {}; let q = d.q ? Object.assign({}, d.q) : null;
@@ -524,7 +530,7 @@
       const d = o.d || {}, deg = ((+d.deg || 0) % 360 + 360) % 360, t = deg * Math.PI / 180, f = v => A.dig((Math.round(v * 1000) / 1000).toString());
       return rng('deg', deg, 0, 360, 1, 'الزاوية θ')
         + row('زوايا خاصة', [0, 30, 45, 60, 90, 120, 135, 150, 180, 270].map(v => btn('u:' + v, A.dig(v) + '°')).join(''))
-        + `<p class="mxlnote" dir="ltr">sin θ = ${f(Math.sin(t))} · cos θ = ${f(Math.cos(t))}${Math.abs(Math.cos(t)) > 1e-9 ? ' · tan θ = ' + f(Math.tan(t)) : ''}</p>`
+        + `<div class="mxlrow2">${['sin', 'cos', 'tan'].map(n => { const v = Math[n](t); return Math.abs(v) > 1e9 ? '' : A.fm(`${n} θ = ${Math.round(v * 1000) / 1000}`, 19) }).join(' &nbsp; ')}</div>`
         + `<div class="mxlrow2">${btn('run', '▶ دوران كامل')}</div>`;
     },
     slide: (k, v) => ({ deg: v }),
@@ -546,8 +552,8 @@
   LIVE.graph = {
     ui(o, A) {
       const d = o.d || {}, ps = gParams(d), P0 = d.par || {};
-      const eqs = (d.fns || []).map((f, i) => `<div class="mxlr"><span class="mxdot" style="background:${esc(f.c || '#2f5bd3')}"></span><input class="mxli" data-in="e${i}" value="${esc(f.e)}" dir="ltr"></div>`).join('');
-      return eqs + (ps.length ? ps.map(p => rng('p:' + p, P0[p] != null ? P0[p] : 1, -10, 10, .1, p)).join('') + `<div class="mxlrow2">${btn('anim', '▶ حرّك ' + ps[0])}${btn('p0', '↺ القيم ١')}</div>` : `<p class="mxlnote">اكتب معادلة فيها حرف مثل y = a·x² + b لتظهر له شريحة تحرّك الرسم مباشرة.</p>`)
+      const eqs = (d.fns || []).map((f, i) => `<div class="mxlr"><span class="mxdot" style="background:${esc(f.c || '#2f5bd3')}"></span><input class="mxli" data-in="e${i}" value="${esc(o.nt === 'ar' ? A.dig(MX.toAr(f.e)) : f.e)}" dir="${o.nt === 'ar' ? 'rtl' : 'ltr'}"></div>`).join('');
+      return eqs + (ps.length ? ps.map(p => rng('p:' + p, P0[p] != null ? P0[p] : 1, -10, 10, .1, A.sy(p))).join('') + `<div class="mxlrow2">${btn('anim', '▶ حرّك ' + A.sy(ps[0]))}${btn('p0', '↺ القيم ١')}</div>` : `<p class="mxlnote">اكتب معادلة فيها حرف مثل y = a·x² + b لتظهر له شريحة تحرّك الرسم مباشرة.</p>`)
         + `<div class="mxlrow2">${btn('add', '＋ معادلة')}${btn('zi', '🔍＋ تكبير')}${btn('zo', '🔍− تصغير')}</div>`;
     },
     slide: (k, v, o) => ({ par: Object.assign({}, (o.d || {}).par, { [k.slice(2)]: v }) }),
@@ -558,14 +564,14 @@
       if (a === 'zi' || a === 'zo') { const f = a === 'zi' ? .5 : 2, c = k => ((+d[k + 'min'] || -10) + (+d[k + 'max'] || 10)) / 2, h = k => ((+d[k + 'max'] || 10) - (+d[k + 'min'] || -10)) / 2 * f; return A.set({ xmin: c('x') - h('x'), xmax: c('x') + h('x'), ymin: c('y') - h('y'), ymax: c('y') + h('y') }) }
       if (a === 'anim') { const p = gParams(d)[0]; if (!p) return; const v0 = (d.par || {})[p] != null ? d.par[p] : 1; A.anim(5000, (t, o0) => Object.assign({}, o0, { d: Object.assign({}, o0.d, { par: Object.assign({}, o0.d.par, { [p]: Math.round((-5 + 10 * (t < .5 ? t * 2 : 2 - t * 2)) * 10) / 10 }) }) }), () => A.set({ par: Object.assign({}, d.par, { [p]: v0 }) })) }
     },
-    input(k, v, o, A) { const i = +k.slice(1), fns = ((o.d || {}).fns || []).map(f => Object.assign({}, f)); if (!fns[i]) return; if (!String(v).trim()) fns.splice(i, 1); else { try { MX.parseEq(v, !!(o.d || {}).deg) } catch (e) { return say('المعادلة غير مفهومة', true) } fns[i].e = v } A.set({ fns }) }
+    input(k, v, o, A) { v = MX.unAr(v).replace(/×/g, '*'); const i = +k.slice(1), fns = ((o.d || {}).fns || []).map(f => Object.assign({}, f)); if (!fns[i]) return; if (!String(v).trim()) fns.splice(i, 1); else { try { MX.parseEq(v, !!(o.d || {}).deg) } catch (e) { return say('المعادلة غير مفهومة', true) } fns[i].e = v } A.set({ fns }) }
   };
 
   /* =====================================================================  TRANSFORMATIONS  */
   LIVE.tf = {
     ui(o, A) {
       const d = o.d || {}, t = d.type || 'trans';
-      return row('التحويل', seg([['t:trans', 'انسحاب', 'trans'], ['t:refx', 'انعكاس x', 'refx'], ['t:refy', 'انعكاس y', 'refy'], ['t:rot', 'دوران', 'rot'], ['t:dil', 'تمدد', 'dil']], t))
+      return row('التحويل', seg([['t:trans', 'انسحاب', 'trans'], ['t:refx', 'انعكاس ' + A.sy('x'), 'refx'], ['t:refy', 'انعكاس ' + A.sy('y'), 'refy'], ['t:rot', 'دوران', 'rot'], ['t:dil', 'تمدد', 'dil']], t))
         + (t === 'trans' ? rng('a', d.a == null ? 3 : +d.a, -8, 8, 1, 'أفقي') + rng('b', d.b == null ? 2 : +d.b, -8, 8, 1, 'رأسي') : t === 'rot' ? rng('a', d.a == null ? 90 : +d.a, -270, 270, 90, 'الزاوية') : t === 'dil' ? rng('a', d.a == null ? 2 : +d.a, .5, 3, .5, 'المعامل') : '')
         + `<div class="mxlrow2">${btn('arr', d.arrows === 0 ? 'أظهر الأسهم' : 'إخفاء الأسهم')}</div>`;
     },
@@ -605,7 +611,7 @@
           + (d.r3 && !d.net ? `<div class="mxlrow2">${btn('vx', d.vx ? 'إخفاء الرؤوس' : '🔴 لوّن الرؤوس')}${btn('hd', d.hid === 0 ? 'أظهر الأحرف المخفية' : 'إخفاء الأحرف المخفية')}</div><p class="mxlnote">اسحب المقبض الدائري على السبورة لتدوير المجسم في كل الاتجاهات.</p>` : '')
           + row('مجسم آخر', Object.keys(SOLID).map(x => btn('so:' + x, SOLID[x][3], x === k ? 'big' : '')).join('')); }
       if (k === 'circ') { const v = +d.rv || 3; return rng('rv', v, .5, 20, .5, 'نصف القطر') + row('اعرض', seg([['cs:r', 'نصف القطر', 'r'], ['cs:d', 'القطر', 'd']], d.show || 'r'))
-          + `<p class="mxlnote" dir="ltr">r = ${A.dig(v)} · d = ${A.dig(2 * v)} · C ≈ ${A.dig(Math.round(2 * Math.PI * v * 100) / 100)} · A ≈ ${A.dig(Math.round(Math.PI * v * v * 100) / 100)}</p>`
+          + `<p class="mxlnote">نصف القطر ${A.dig(v)} · القطر ${A.dig(2 * v)} · المحيط ≈ ${A.dig(Math.round(2 * Math.PI * v * 100) / 100)} · المساحة ≈ ${A.dig(Math.round(Math.PI * v * v * 100) / 100)}</p>`
           + `<div class="mxlrow2">${btn('mz', d.mz ? 'إخفاء المحيط والمساحة' : '📏 اكتب المحيط والمساحة على الدائرة')}</div>` }
       if (k === 'sector') { const ang = clamp(num(d.ang, 70), 1, 359); return rng('ang', ang, 1, 359, 1, 'زاوية القطاع') + `<p class="mxlnote">${A.dig(ang)}° = ${A.dig(Math.round(ang / 360 * 1000) / 10)}% من الدائرة — اسحب المقبض على السبورة.</p>` }
       if (!MX.POLY || !MX.POLY[k]) return `<p class="mxlnote">غيّر الحجم واللون من «تعديل البيانات».</p>`;
@@ -739,9 +745,13 @@
   .mxlv{position:absolute;inset:0;pointer-events:none;z-index:6}
   .mxlvb{position:absolute;z-index:4;transform:translate(-45%,-55%);pointer-events:auto;width:30px;height:30px;border-radius:50%;border:2px solid #fff;background:#7b3fc4;color:#fff;font-size:15px;line-height:1;display:grid;place-items:center;box-shadow:0 3px 10px rgba(60,30,120,.35);cursor:pointer;opacity:.82;padding:0}
   .mxlvb:hover,.mxlvb.on{opacity:1;transform:translate(-45%,-55%) scale(1.12);background:#e07b16}
+  .mxfi{vertical-align:middle;max-width:100%}
   .mxsurf{position:absolute;z-index:1;pointer-events:auto;cursor:grab;touch-action:none;border-radius:16px}
   .mxkn{position:absolute;z-index:3;pointer-events:auto;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;background:var(--kc);border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35);cursor:grab;opacity:.78;touch-action:none;transition:transform .12s,opacity .12s}
   .mxkn:hover,.mxkn.drag{opacity:1;transform:scale(1.3)}.mxkn.drag{cursor:grabbing}
+  .mxkn.ic{width:34px;height:34px;margin:-17px 0 0 -17px;background:#fff;color:#22304f;border:1.5px solid #d9deea;border-radius:11px;display:grid;place-items:center;font-size:17px;line-height:1;cursor:pointer;opacity:1!important}.mxkn.ic:hover{background:#f4eefc;transform:none}
+  .mxlp .mxlb .mxgt{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}.mxlp .mxlb .mxgt button{padding:5px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;border-radius:11px}.mxlp .mxlb .mxgt button svg{width:23px;height:23px;color:#5a2ea6}.mxlp .mxlb .mxgt button span{font-size:11px;line-height:1.2;text-align:center}.mxlp .mxlb .mxgt button.on{background:#7b3fc4;border-color:#7b3fc4;color:#fff}.mxlp .mxlb .mxgt button.on svg{color:#fff}
+  .mxlnote.hint{background:#fff7ea;border-radius:10px;padding:6px 10px;color:#8a4a06;font-weight:700}.mxrd summary{cursor:pointer;font-weight:700;font-size:14px;color:#5a2ea6;padding:3px 0}.mxrd .mxlrow2{margin-top:6px}
   .mxkn.sm{width:18px;height:18px;margin:-9px 0 0 -9px;border-width:2px;opacity:.55}.mxkn.sm.on{opacity:.9}
   .mxltap{position:absolute;z-index:5;border:2px dashed rgba(224,123,22,.7);border-radius:12px;cursor:pointer;background:rgba(224,123,22,.04);touch-action:none}
   .mxlp{position:fixed;z-index:9998;background:#fff;border-radius:18px;box-shadow:0 14px 40px rgba(20,30,60,.28);border:1px solid #e6e9f2;font-family:inherit;max-height:calc(100vh - 16px);overflow:auto;color:#1d2640}

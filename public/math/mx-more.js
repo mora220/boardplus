@@ -5,7 +5,7 @@
   const MX = G.MX, U = MX.U, R = MX.R, { fr, alpha, clamp, INK, SANS, TAU, rad, fm } = U, PAL = MX.PAL, dig = s => MX.dig(s);
   const SZ = MX.SZ = {};
   const AR = /[\u0621-\u064a\u066e-\u06ff]/;
-  function lab(c, t, x, y, fs, al, col, b) { t = dig(t); c.save(); c.font = `${b ? 700 : 500} ${fs}px ${SANS}`; c.fillStyle = col || '#44506a'; c.textAlign = al || 'center'; c.textBaseline = 'middle'; if (AR.test(t)) { c.direction = 'rtl'; MX.fT(c, t, x, y) } else { c.direction = 'ltr'; MX.fT(c, '\u202D' + t + '\u202C', x, y) } c.restore() }
+  function lab(c, t, x, y, fs, al, col, b) { t = dig(t); c.save(); c.font = `${b ? 700 : 500} ${fs}px ${SANS}`; c.fillStyle = col || '#44506a'; c.textAlign = al || 'center'; c.textBaseline = 'middle'; if (AR.test(t)) { c.direction = 'rtl'; MX.fT(c, t, x, y) } else { c.direction = 'ltr'; MX.fT(c, '\u202D' + MX.sgn(t) + '\u202C', x, y) } c.restore() }
   const nums = v => (Array.isArray(v) ? v : String(v || '').split(/[\s,،;]+/)).map(Number).filter(x => isFinite(x));
   const niceStep = v => { const p = Math.pow(10, Math.floor(Math.log10(v))), f = v / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p };
   const fmtN = v => dig(String(Math.round(v * 100) / 100));
@@ -242,22 +242,22 @@
     if (!items.length) return; const many = items.length > 12, sz = many ? 26 : 38, gap = 4, per = Math.max(1, Math.floor((pw - 10) / (sz + gap)));
     items.forEach((t, i) => {
       const row = Math.floor(i / per), inRow = Math.min(per, items.length - row * per), col = i % per, x = ex - (inRow * (sz + gap) - gap) / 2 + col * (sz + gap), y = base - (row + 1) * (sz + gap);
-      if (t === 'x' || t === 'nx') { c.fillStyle = t === 'x' ? '#7b3fc4' : '#c0392b'; c.beginPath(); c.roundRect ? c.roundRect(x, y, sz, sz, 6) : c.rect(x, y, sz, sz); c.fill(); lab(c, (t === 'nx' ? '−' : '') + (xv != null ? String(xv) : 'x'), x + sz / 2, y + sz / 2, sz * .55, 'center', '#fff', true) }
+      if (t === 'x' || t === 'nx') { c.fillStyle = t === 'x' ? '#7b3fc4' : '#c0392b'; c.beginPath(); c.roundRect ? c.roundRect(x, y, sz, sz, 6) : c.rect(x, y, sz, sz); c.fill(); lab(c, (t === 'nx' ? '−' : '') + (xv != null ? String(xv) : MX.sy('x')), x + sz / 2, y + sz / 2, sz * .55, 'center', '#fff', true) }
       else if (t === '1') { c.fillStyle = '#f2a33a'; c.beginPath(); c.roundRect ? c.roundRect(x + 3, y + 3, sz - 6, sz - 6, 4) : c.rect(x + 3, y + 3, sz - 6, sz - 6); c.fill(); lab(c, '1', x + sz / 2, y + sz / 2, sz * .45, 'center', '#fff', true) }
       else { c.fillStyle = '#e0242f'; c.beginPath(); c.arc(x + sz / 2, y + sz / 2, sz / 2 - 3, 0, TAU); c.fill(); lab(c, '−1', x + sz / 2, y + sz / 2, sz * .4, 'center', '#fff', true) }
     });
   }
   R.bal = function (c, s) {
-    const d = s.d || {}, { x0, y0, W, H } = frame(s), col = s.c || INK, cx = x0 + W / 2, py = y0 + 90, L = Math.min(500, W - 120), t = d.t === 'l' ? 1 : d.t === 'r' ? -1 : 0, ang = t * rad(10), dy = Math.sin(ang) * L / 2, dx = Math.cos(ang) * L / 2;
+    const d = s.d || {}, sw = MX.nt === 'ar' ? -1 : 1, { x0, y0, W, H } = frame(s), col = s.c || INK, cx = x0 + W / 2, py = y0 + 90, L = Math.min(500, W - 120), t = (d.t === 'l' ? -1 : d.t === 'r' ? 1 : 0) * sw, /* the heavier pan goes down; in Arabic notation the first side is on the right */ ang = t * rad(10), dy = Math.sin(ang) * L / 2, dx = Math.cos(ang) * L / 2;
     c.lineCap = 'round'; c.strokeStyle = col; c.fillStyle = col; c.lineWidth = lw(s) + 2;
     c.beginPath(); c.moveTo(cx - 70, y0 + H - 16); c.lineTo(cx + 70, y0 + H - 16); c.lineTo(cx + 22, y0 + H - 60); c.lineTo(cx - 22, y0 + H - 60); c.closePath(); c.fillStyle = alpha(col, .12); c.fill(); c.stroke();
     c.beginPath(); c.moveTo(cx, y0 + H - 60); c.lineTo(cx, py); c.stroke(); c.fillStyle = PAL[0]; c.beginPath(); c.arc(cx, py, 13, 0, TAU); c.fill();
     c.strokeStyle = col; c.lineWidth = lw(s) + 3; c.beginPath(); c.moveTo(cx - dx, py - dy); c.lineTo(cx + dx, py + dy); c.stroke();
-    [[-1, d.l, -dy], [1, d.r, dy]].forEach(([sg, txt, off], i) => { const ex = cx + sg * dx, ey = py + off, pw = Math.min(190, L * .4), pyy = ey + 150; c.strokeStyle = alpha(col, .7); c.lineWidth = 2.5; c.beginPath(); c.moveTo(ex, ey); c.lineTo(ex - pw / 2, pyy); c.moveTo(ex, ey); c.lineTo(ex + pw / 2, pyy); c.stroke();
+    [[-1 * sw, d.l, -dy * sw], [1 * sw, d.r, dy * sw]].forEach(([sg, txt, off], i) => { const ex = cx + sg * dx, ey = py + off, pw = Math.min(190, L * .4), pyy = ey + 150; c.strokeStyle = alpha(col, .7); c.lineWidth = 2.5; c.beginPath(); c.moveTo(ex, ey); c.lineTo(ex - pw / 2, pyy); c.moveTo(ex, ey); c.lineTo(ex + pw / 2, pyy); c.stroke();
       c.fillStyle = alpha(PAL[i ? 0 : 1], .3); c.strokeStyle = PAL[i ? 0 : 1]; c.lineWidth = lw(s); c.beginPath(); c.moveTo(ex - pw / 2 - 8, pyy); c.quadraticCurveTo(ex, pyy + 56, ex + pw / 2 + 8, pyy); c.closePath(); c.fill(); c.stroke();
       const q = d.q; if (q) { balItems(c, ex, pyy - 4, pw, i ? q.rx : q.lx, i ? q.rn : q.ln, d.sx ? q.xv : null); if (txt) fm(c, String(txt), ex, pyy + 66, 28, INK) }
       else if (txt) fm(c, String(txt), ex, pyy - 30, 38, INK) });
-    if (d.t !== 'l' && d.t !== 'r' && d.sign !== 0) lab(c, '=', cx, py - 44, 40, 'center', PAL[3], true); else if (d.sign !== 0) lab(c, d.t === 'l' ? '>' : '<', cx, py - 44, 40, 'center', PAL[0], true);
+    if (d.t !== 'l' && d.t !== 'r' && d.sign !== 0) lab(c, '=', cx, py - 44, 40, 'center', PAL[3], true); else if (d.sign !== 0) lab(c, (d.t === 'l') === (sw > 0) ? '>' : '<', cx, py - 44, 40, 'center', PAL[0], true);
   };
 
   /* ======================================================================  UNIT CIRCLE  */
@@ -267,7 +267,7 @@
     const d = s.d || {}, { x0, y0, W, H } = frame(s), col = s.c || INK, cx = x0 + W / 2, cy = y0 + H / 2, r = Math.min(W, H) / 2 - (d.coords ? 120 : 62), th = ((+d.deg || 0) % 360 + 360) % 360, T = rad(th), px = cx + r * Math.cos(T), py = cy - r * Math.sin(T);
     c.fillStyle = '#fff'; c.beginPath(); c.arc(cx, cy, r, 0, TAU); c.fill(); c.strokeStyle = alpha(col, .25); c.lineWidth = 1.5; for (let i = -4; i <= 4; i++) if (i) { c.beginPath(); c.moveTo(cx + i * r / 2, cy - r - 8); c.lineTo(cx + i * r / 2, cy + r + 8); c.stroke() }
     c.strokeStyle = col; c.lineWidth = lw(s); c.beginPath(); c.arc(cx, cy, r, 0, TAU); c.stroke(); c.beginPath(); c.moveTo(cx - r - 26, cy); c.lineTo(cx + r + 26, cy); c.moveTo(cx, cy - r - 26); c.lineTo(cx, cy + r + 26); c.stroke(); c.fillStyle = col; U.arrowHead(c, cx + r + 26, cy, 0, 16, 7); U.arrowHead(c, cx, cy - r - 26, -Math.PI / 2, 16, 7);
-    lab(c, 'x', cx + r + 32, cy + 16, 20, 'left', col, true); lab(c, 'y', cx + 16, cy - r - 30, 20, 'left', col, true); lab(c, '1', cx + r + 10, cy + 18, 18, 'left'); lab(c, '−1', cx - r - 10, cy + 18, 18, 'right'); lab(c, '1', cx + 14, cy - r - 8, 18, 'left'); lab(c, '−1', cx + 14, cy + r + 10, 18, 'left');
+    fm(c, 'x', cx + r + 38, cy + 18, 22, col); fm(c, 'y', cx + 40, cy - r - 34, 22, col); lab(c, '1', cx + r + 10, cy + 18, 18, 'left'); lab(c, '−1', cx - r - 10, cy + 18, 18, 'right'); lab(c, '1', cx + 14, cy - r - 8, 18, 'left'); lab(c, '−1', cx + 14, cy + r + 10, 18, 'left');
     if (d.special !== 0) for (let a = 0; a < 360; a += 15) { if (a % 30 && a % 45) continue; const X = cx + r * Math.cos(rad(a)), Y = cy - r * Math.sin(rad(a)); c.fillStyle = col; c.beginPath(); c.arc(X, Y, 5, 0, TAU); c.fill();
       const lx = cx + (r + (d.coords ? 34 : 28)) * Math.cos(rad(a)), ly = cy - (r + (d.coords ? 34 : 28)) * Math.sin(rad(a)); lab(c, a + '°', lx, ly, 17, 'center', PAL[1], true);
       if (d.coords) { const ref = a <= 90 ? a : a <= 180 ? 180 - a : a <= 270 ? a - 180 : 360 - a, q = Q[ref], cs = (a > 90 && a < 270 ? '-' : '') + q[0], sn = (a > 180 ? '-' : '') + q[1]; if (q) fm(c, '(' + (q[0] === '0' ? '0' : cs) + ', ' + (q[1] === '0' ? '0' : sn) + ')', cx + (r + 78) * Math.cos(rad(a)), cy - (r + 74) * Math.sin(rad(a)), 19, '#4a5675') } }
@@ -275,7 +275,8 @@
       c.setLineDash([8, 6]); c.lineWidth = 3.5; c.strokeStyle = PAL[1]; c.beginPath(); c.moveTo(px, py); c.lineTo(px, cy); c.stroke(); c.strokeStyle = PAL[2]; c.beginPath(); c.moveTo(px, cy); c.lineTo(cx, cy); c.stroke(); c.setLineDash([]); c.fillStyle = PAL[0]; c.beginPath(); c.arc(px, py, 8, 0, TAU); c.fill();
       lab(c, 'θ=' + fmtN(th) + '°', cx + r * .3 * Math.cos(T / 2) + (th > 90 && th < 270 ? -18 : 18), cy - r * .3 * Math.sin(T / 2) - 6, 19, 'center', PAL[0], true);
       if (d.vals !== 0) { const tn = Math.abs(Math.cos(T)) < 1e-9 ? '∄' : fmtN(Math.sin(T) / Math.cos(T)), bx = x0 + 10, by = y0 + 14; c.fillStyle = alpha('#fff', .92); c.strokeStyle = alpha(col, .25); c.lineWidth = 1.5; c.beginPath(); c.roundRect ? c.roundRect(bx, by, 190, 112, 10) : c.rect(bx, by, 190, 112); c.fill(); c.stroke();
-        lab(c, 'cos θ = ' + fmtN(Math.cos(T)), bx + 14, by + 24, 21, 'left', PAL[2], true); lab(c, 'sin θ = ' + fmtN(Math.sin(T)), bx + 14, by + 56, 21, 'left', PAL[1], true); lab(c, 'tan θ = ' + tn, bx + 14, by + 88, 21, 'left', PAL[4], true) } }
+        const L = (t, v, y, cl) => MX.nt === 'ar' ? fm(c, `${t} θ = ${String(v).replace(/[٠-٩]/g, q => '٠١٢٣٤٥٦٧٨٩'.indexOf(q)).replace('٫', '.')}`, bx + 176, y, 23, cl, 'r') : lab(c, `${t} θ = ${v}`, bx + 14, y, 21, 'left', cl, true);
+        L('cos', fmtN(Math.cos(T)), by + 24, PAL[2]); L('sin', fmtN(Math.sin(T)), by + 56, PAL[1]); L('tan', tn, by + 88, PAL[4]) } }
   };
 
   /* ======================================================================  LINE / RAY / SEGMENT / RELATIONS  */

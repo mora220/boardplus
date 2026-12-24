@@ -50,7 +50,7 @@
       if (same) d.items = b.items.map((q, i) => { const p = a.items[i]; return Object.assign({}, q, { x: mix(p.x, q.x, t), y: mix(p.y, q.y, t), a: turn(p.a || 0, q.a || 0, t, 360) }) });
       else if (moved) d.items = b.items;
     }
-    if (v.k === 'geo' && Array.isArray(a.ob) && Array.isArray(b.ob) && a.ob.length === b.ob.length) d.ob = b.ob.map((q, i) => num(q.x) && num(a.ob[i].x) ? Object.assign({}, q, { x: mix(a.ob[i].x, q.x, t), y: mix(a.ob[i].y, q.y, t) }) : q);
+    if (v.k === 'geo' && Array.isArray(a.ob) && Array.isArray(b.ob) && a.ob.length === b.ob.length) d.ob = b.ob.map((q, i) => num(q.x) && num(a.ob[i].x) ? Object.assign({}, q, { x: mix(a.ob[i].x, q.x, t), y: mix(a.ob[i].y, q.y, t) }) : num(q.u) && num(a.ob[i].u) && Math.abs(q.u - a.ob[i].u) < 3 ? Object.assign({}, q, { u: mix(a.ob[i].u, q.u, t) }) : q);
     return n;
   }
   const RUN = new Map();                              // map -> { id, from, to, t0, ms }

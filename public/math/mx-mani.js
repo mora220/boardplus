@@ -5,7 +5,7 @@
 (function (G) {
   'use strict';
   const MX = G.MX; if (!MX || !MX.LIVE || MX.MANI) return;
-  const R = MX.R, SZ = MX.SZ, { fr, alpha, clamp, INK, SANS, TAU } = MX.U, LIVE = MX.LIVE;
+  const R = MX.R, SZ = MX.SZ, U = MX.U, { fr, alpha, clamp, INK, SANS, TAU } = MX.U, LIVE = MX.LIVE;
   const H = MX.liveH, say = (m, r) => { try { toast(m, r) } catch (e) { } };
   const rnd = n => Math.floor(Math.random() * n), r3 = v => Math.round(v * 10) / 10;
 
@@ -33,7 +33,7 @@
   const dnVal = items => items.reduce((s, it) => s + ({ u: 1, r: 10, f: 100, k: 1000 }[it.t] || 0), 0);
   function algExpr(items) {
     const c = { ax2: 0, ax: 0, a1: 0 }; items.forEach(it => { if (it.t in c) c[it.t] += it.n ? -1 : 1 });
-    const parts = []; [['ax2', 'x²'], ['ax', 'x'], ['a1', '']].forEach(([k, s]) => { const v = c[k]; if (!v) return; const abs = Math.abs(v), t = (abs === 1 && s ? '' : abs) + s; parts.push((v < 0 ? (parts.length ? ' − ' : '−') : (parts.length ? ' + ' : '')) + t) });
+    const parts = []; [['ax2', 'x^2'], ['ax', 'x'], ['a1', '']].forEach(([k, s]) => { const v = c[k]; if (!v) return; const abs = Math.abs(v), t = (abs === 1 && s ? '' : abs) + s; parts.push((v < 0 ? (parts.length ? ' − ' : '−') : (parts.length ? ' + ' : '')) + t) });
     return parts.join('') || '0';
   }
 
@@ -51,7 +51,7 @@
       if (it.t === 'k') { for (let i = 0; i < 3; i++) cube(c, -w / 2 + 18 + i * 66, -h / 2 + 52 + i * 26, 94, alpha(col, .9)) }
     }
     c.restore();
-    if (it.t[0] === 'a') { const lb = (it.n ? '−' : '') + NAME[it.t]; c.save(); c.font = `800 ${it.t === 'a1' ? 18 : 22}px ${SANS}`; c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'ltr'; c.translate(X + it.x, Y + it.y); c.rotate((it.a || 0) * Math.PI / 180); c.fillText(lb, 0, 0); c.restore() }
+    if (it.t[0] === 'a') { const lb = (it.n ? '−' : '') + { ax2: 'x^2', ax: 'x', a1: '1' }[it.t]; c.save(); c.translate(X + it.x, Y + it.y); c.rotate((it.a || 0) * Math.PI / 180); U.fm(c, lb, 0, 0, it.t === 'a1' ? 20 : 27, '#fff'); c.restore() }
   }
   R.mani = function (c, s) {
     const d = s.d || {}, [x0, y0, x1, y1] = fr(s.p), W = x1 - x0, Hh = y1 - y0, set = d.set || 'dn', items = d.items || [];
@@ -61,9 +61,8 @@
     items.forEach((it, i) => piece(c, it, d.sel === i, x0, y0));
     let head = '';
     if (set === 'dn') head = 'القيمة = ' + MX.dig(dnVal(items));
-    else if (set === 'at') head = MX.dig(algExpr(items));
     else head = MX.dig(items.length) + ' قطعة';
-    if (d.hd !== 0) { c.font = `800 26px ${SANS}`; c.textBaseline = 'top'; c.fillStyle = '#5a2ea6'; c.textAlign = 'right'; c.direction = set === 'at' ? 'ltr' : 'rtl'; if (set === 'at') { c.textAlign = 'left'; c.fillText(head, x0 + 16, y0 + 12) } else c.fillText(head, x1 - 16, y0 + 12) }
+    if (d.hd !== 0) { c.font = `800 26px ${SANS}`; c.textBaseline = 'top'; c.fillStyle = '#5a2ea6'; c.textAlign = 'right'; c.direction = set === 'at' ? 'ltr' : 'rtl'; if (set === 'at') U.fm(c, algExpr(items), MX.nt === 'ar' ? x1 - 18 : x0 + 18, y0 + 28, 32, '#5a2ea6', MX.nt === 'ar' ? 'r' : 'l'); else c.fillText(head, x1 - 16, y0 + 12) }
     c.restore();
   };
   function planeGeo(d, W, Hh) { const N = clamp(d.R | 0 || 6, 3, 15), m = 34, sc = Math.min(W - 2 * m, Hh - 2 * m) / (2 * N), cx = W / 2, cy = Hh / 2; return { N, sc, cx, cy } }
@@ -71,11 +70,11 @@
     const d = s.d || {}, g = planeGeo(d, W, Hh), X = v => x0 + g.cx + v * g.sc, Y = v => y0 + g.cy - v * g.sc, pts = d.items || [];
     c.lineWidth = 1; for (let i = -g.N; i <= g.N; i++) { c.strokeStyle = i ? '#e3e8f3' : '#1d2640'; c.lineWidth = i ? 1 : 2.5; c.beginPath(); c.moveTo(X(i), Y(-g.N)); c.lineTo(X(i), Y(g.N)); c.stroke(); c.beginPath(); c.moveTo(X(-g.N), Y(i)); c.lineTo(X(g.N), Y(i)); c.stroke() }
     c.font = `600 13px ${SANS}`; c.fillStyle = '#7a859c'; c.textAlign = 'center'; c.textBaseline = 'top'; c.direction = 'ltr';
-    for (let i = -g.N; i <= g.N; i++) if (i) { c.fillText(MX.dig(i), X(i), Y(0) + 4); c.textAlign = 'right'; c.textBaseline = 'middle'; c.fillText(MX.dig(i), X(0) - 5, Y(i)); c.textAlign = 'center'; c.textBaseline = 'top' }
-    c.font = `800 18px ${SANS}`; c.fillStyle = '#1d2640'; c.fillText('x', X(g.N) - 8, Y(0) + 18); c.fillText('y', X(0) + 14, Y(g.N) - 2);
+    for (let i = -g.N; i <= g.N; i++) if (i) { c.fillText(MX.sgn('\u202D' + MX.dig(i) + '\u202C'), X(i), Y(0) + 4); c.textAlign = 'right'; c.textBaseline = 'middle'; c.fillText(MX.sgn('\u202D' + MX.dig(i) + '\u202C'), X(0) - 5, Y(i)); c.textAlign = 'center'; c.textBaseline = 'top' }
+    c.font = `800 18px ${SANS}`; c.fillStyle = '#1d2640'; U.fm(c, 'x', X(g.N) + 16, Y(0), 22, '#1d2640'); U.fm(c, 'y', X(0), Y(g.N) - 18, 22, '#1d2640');
     if (d.join && pts.length > 1) { c.strokeStyle = '#2f5bd3'; c.lineWidth = 3; c.fillStyle = alpha('#2f5bd3', .12); c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(X(p.x), Y(p.y)) : c.moveTo(X(p.x), Y(p.y))); if (pts.length > 2) { c.closePath(); c.fill() } c.stroke() }
     pts.forEach((p, i) => { const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[i % 26]; c.fillStyle = d.sel === i ? '#e07b16' : '#e0242f'; c.beginPath(); c.arc(X(p.x), Y(p.y), 8, 0, TAU); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 2; c.stroke();
-      if (d.lb !== 0) { c.font = `800 17px ${SANS}`; c.fillStyle = '#1d2640'; c.textAlign = 'left'; c.textBaseline = 'bottom'; c.direction = 'ltr'; c.fillText(`${L}(\u2066${MX.dig(p.x)}\u2069, \u2066${MX.dig(p.y)}\u2069)`, X(p.x) + 9, Y(p.y) - 6) } });
+      if (d.lb !== 0) U.fm(c, `${L}(${p.x}, ${p.y})`, X(p.x) + 10, Y(p.y) - 16, 19, '#1d2640', 'l') });
   }
   SZ.mani = d => ({ dn: [1060, 660], at: [880, 520], pb: [820, 520], tg: [760, 560], cp: [560, 560] })[d.set || 'dn'] || [800, 520];
   MX.kinds.mani = { label: 'قطع حرة' };
@@ -179,8 +178,8 @@
       if (set === 'cp') return `<p class="mxlnote">المس المستوى لوضع نقطة، اسحبها لتحريكها، والمسها مرتين لحذفها.</p>`
         + H.row('المدى', H.seg([['cr:5', A.dig(5), 5], ['cr:6', A.dig(6), 6], ['cr:10', A.dig(10), 10]], clamp(d.R | 0 || 6, 3, 15)))
         + `<div class="mxlrow2">${H.btn('join', d.join ? 'افصل النقاط' : '🔗 اربط النقاط بشكل')}${H.btn('lb', d.lb === 0 ? 'أظهر الإحداثيات' : '؟ أخفِ الإحداثيات')}${H.btn('clr', '↺ مسح النقاط', 'red')}</div>`
-        + `<p class="mxlnote" dir="ltr">${items.map((p, i) => `${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[i % 26]}(\u2066${A.dig(p.x)}\u2069, \u2066${A.dig(p.y)}\u2069)`).join('  ') || '—'}</p>`;
-      const add = S.add.length ? H.row('أضف', S.add.map(t => H.btn('ad:' + t, NAME[t])).join('')) : '';
+        + `<p class="mxlnote">${items.map((p, i) => A.fm(`${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[i % 26]}(${p.x}, ${p.y})`, 17)).join(' &nbsp; ') || '—'}</p>`;
+      const add = S.add.length ? H.row('أضف', S.add.map(t => H.btn('ad:' + t, set === 'at' ? A.fm({ ax2: 'x^2', ax: 'x', a1: '1' }[t], 20) : NAME[t])).join('')) : '';
       const tools = sel != null ? `<div class="mxlrow2">${set === 'pb' || set === 'tg' ? H.btn('rot:-1', '↺ دوّر') + H.btn('rot:1', '↻ دوّر') + H.btn('flip', '⇋ اقلب') : ''}${set === 'at' ? H.btn('neg', '± اعكس الإشارة') : ''}${set === 'dn' && items[sel].t !== 'u' ? H.btn('brk', '✂ اكسرها ١٠') : ''}${H.btn('dup', '⧉ كرّر')}${H.btn('del', '🗑 احذف', 'red')}</div>` : '';
       const extra = set === 'dn' ? `<div class="mxlrow2">${H.btn('grp', '🔗 اجمع كل ١٠ في قطعة')}${H.btn('rnd', '🎲 عدد عشوائي')}</div><p class="mxlnote">المس العشرة مرتين لتكسرها ١٠ آحاد.</p>`
         : set === 'at' ? `<div class="mxlrow2">${H.btn('zp', '⚖ احذف الأزواج الصفرية')}</div><p class="mxlnote">المس القطعة مرتين لتعكس إشارتها (الأحمر سالب).</p>`
