@@ -13,7 +13,7 @@
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   function txt(c, str, x, y, fs, al, col, o) {       // plain label (numbers)
     o = o || {}; c.save(); c.font = `${o.b ? 700 : 500} ${fs}px ${o.serif ? SERIF : SANS}`; if (o.it) c.font = 'italic ' + c.font;
-    c.fillStyle = col || '#44506a'; c.textAlign = al || 'center'; c.textBaseline = o.base || 'middle'; c.direction = 'ltr'; MX.fT(c, '\u202D' + MX.sgn(str) + '\u202C', x, y); c.restore();
+    c.fillStyle = col || '#44506a'; c.textAlign = al || 'center'; c.textBaseline = o.base || 'middle'; if (/[ء-ي]/.test(str)) { c.direction = 'rtl'; MX.fT(c, String(str), x, y) } else { c.direction = 'ltr'; MX.fT(c, '\u202D' + MX.line(str) + '\u202C', x, y) } c.restore();
   }
   function fm(c, str, cx, cy, z, col, al) {           // formula label, centred (or left/right aligned) on cy
     c.save(); c.fillStyle = col || INK; c.strokeStyle = col || INK; const b = MX.fmSize(str, z);
@@ -76,18 +76,20 @@
     }
     c.stroke();
   }
+  const step5 = (r, n) => { const v = r / Math.max(2, n), p = Math.pow(10, Math.floor(Math.log10(v))), f = v / p; return (f <= 1.001 ? 1 : f <= 2.001 ? 2 : f <= 5.001 ? 5 : 10) * p };      // 1, 2, 5, 10 … like the books
   function drawGraphBody(c, s) {
     const d = s.d || {}, [x0, y0, x1, y1] = fr(s.p), W = x1 - x0, H = y1 - y0;
     let xmin = num(d.xmin, -10), xmax = num(d.xmax, 10), ymin = num(d.ymin, -6), ymax = num(d.ymax, 6);
     if (!(xmax > xmin)) xmax = xmin + 1; if (!(ymax > ymin)) ymax = ymin + 1;
     const sx = W / (xmax - xmin), sy = H / (ymax - ymin), X = v => x0 + (v - xmin) * sx, Y = v => y1 - (v - ymin) * sy;
     const fs = clamp(Math.min(W, H) / 19, 15, 26), deg = !!d.deg, P = d.par || {};
-    const gx = d.gx > 0 ? d.gx : MX.niceStep(xmax - xmin, W / (fs * 3.6)), gy = d.gy > 0 ? d.gy : MX.niceStep(ymax - ymin, H / (fs * 2.7));
+    const gx = d.gx > 0 ? d.gx : step5(xmax - xmin, W / (fs * 2.5)), gy = d.gy > 0 ? d.gy : step5(ymax - ymin, H / (fs * 2));
     const F = { x0, y0, x1, y1, W, H, xmin, xmax, ymin, ymax, X, Y };
     if (d.fill !== 0) { c.fillStyle = 'rgba(255,255,255,.95)'; c.fillRect(x0, y0, W, H) }
     c.save(); c.beginPath(); c.rect(x0, y0, W, H); c.clip();
     // grid
     if (d.grid !== 0) {
+      const sub = v => { const m = Math.round(v / Math.pow(10, Math.floor(Math.log10(v) + 1e-9))); return m === 1 ? v / 2 : v / m }, mx = sub(gx), my = sub(gy); if (mx * sx > 13 && my * sy > 13) { c.lineWidth = 1; c.strokeStyle = '#eef2f9'; c.beginPath(); for (let k = Math.ceil(xmin / mx); k * mx <= xmax; k++) { c.moveTo(X(k * mx), y0); c.lineTo(X(k * mx), y1) } for (let k = Math.ceil(ymin / my); k * my <= ymax; k++) { c.moveTo(x0, Y(k * my)); c.lineTo(x1, Y(k * my)) } c.stroke() }
       c.lineWidth = 1.2; c.strokeStyle = '#dde5f2'; c.beginPath();
       for (let k = Math.ceil(xmin / gx); k * gx <= xmax + 1e-9; k++) { const x = X(k * gx); c.moveTo(x, y0); c.lineTo(x, y1) }
       for (let k = Math.ceil(ymin / gy); k * gy <= ymax + 1e-9; k++) { const y = Y(k * gy); c.moveTo(x0, y); c.lineTo(x1, y) }
@@ -211,7 +213,7 @@
       if (!p) return; const v = typeof p.v === 'number' ? p.v : NaN; if (!isFinite(v)) return; const cc = p.c || PAL[i % PAL.length], x = X(v);
       c.fillStyle = cc; c.beginPath(); c.arc(x, ly, 9.5, 0, TAU); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 2.4; c.stroke();
       if (p.l) txt(c, p.l, x, ly - 34, fs * 1.15, 'center', cc, { b: 1, serif: 1, it: 1 });
-      if (p.sv) { let L = mode === 'frac' ? fracLabel(v, den, d) : null; if (L == null) L = MX.fmt(v); fm(c, p.sv === 2 ? '?' : L, x, ly - 34 - fs * 1.3, fs * .95, cc) }
+      if (p.sv) { let L = mode === 'frac' || p.fr ? fracLabel(v, den, d) : null; if (L == null) L = MX.fmt(v); fm(c, p.sv === 2 ? '?' : L, x, ly - 34 - fs * 1.3, fs * .95, cc) }
     });
   }
 
@@ -242,10 +244,10 @@
       for (let i = 0; i < n; i++) { const cx = bx + (i % cols + .5) * cs, cy = by + (Math.floor(i / cols) + .5) * cs; c.beginPath(); c.arc(cx, cy, r, 0, TAU); c.fillStyle = on(i) ? fill : '#fff'; c.fill(); c.stroke() }
       label(x0 + W / 2);
     } else {   // wall
-      const rows = (d.rows && d.rows.length ? d.rows : [1, 2, 3, 4, 5, 6, 8, 10, 12]).slice(0, 14), rh = H / rows.length, left = 70;
+      const rows = (d.rows && d.rows.length ? d.rows : [1, 2, 3, 4, 5, 6, 8, 10, 12]).slice(0, 14), rh = H / rows.length, left = 0;
       rows.forEach((q, ri) => {
         q = clamp(q | 0 || 1, 1, 24); const cc = PAL[ri % PAL.length], y = y0 + ri * rh;
-        for (let i = 0; i < q; i++) { const x = x0 + left + (W - left) * i / q, w = (W - left) / q; c.fillStyle = alpha(cc, .28); c.fillRect(x, y + 2, w, rh - 4); c.strokeStyle = cc; c.lineWidth = 2; c.strokeRect(x, y + 2, w, rh - 4); if (q <= 12 && d.lbl !== 0) fm(c, `1/${q}`, x + w / 2, y + rh / 2, Math.min(rh * .55, w * .5, 30), INK) }
+        for (let i = 0; i < q; i++) { const x = x0 + left + (W - left) * i / q, w = (W - left) / q; c.fillStyle = alpha(cc, .28); c.fillRect(x, y + 2, w, rh - 4); c.strokeStyle = cc; c.lineWidth = 2; c.strokeRect(x, y + 2, w, rh - 4); if (q <= 12 && d.lbl !== 0) fm(c, q === 1 ? '1' : `1/${q}`, x + w / 2, y + rh / 2, Math.min(rh * .55, w * .5, 30), INK) }
       });
     }
   }
@@ -570,18 +572,20 @@
       c.stroke();
     });
   }
+  /* where the two numbers are written (local to the object's box), for typing in place */
+  MX.voGeo = s => { const z = s.z || 56, L = vArith(s), cw = z * .66, rh = z * 1.18, d = s.d || {}, a = String(d.a || ''), b = String(d.b || ''), R0 = (r, c0, n) => ({ x: 4 + (c0 - L.minCol) * cw, y: 2 + r * rh, w: Math.max(1, n) * cw, h: rh }); if (L.ld) return [R0(1, String(parseInt(b, 10) || 0).length + 1, a.length), R0(1, 0, b.length)]; const r0 = d.cr && d.op !== '×' ? 1 : 0; return [R0(r0, L.maxCol - a.length + 1, a.length), R0(r0 + 1, L.maxCol - b.length + 1, b.length)] };
   function voBox(s) { const z = s.z || 56, L = vArith(s), cw = z * .66, rh = z * 1.18; return [s.x - 4, s.y - 2, s.x + (L.maxCol - L.minCol + 1) * cw + 4, s.y + L.rows * rh + 4] }
 
   /* =================================================================  TABLE  */
   function drawTable(c, s) {
-    const d = s.d || {}, [x0, y0, x1, y1] = fr(s.p), W = x1 - x0, H = y1 - y0, R = clamp(d.r | 0 || 3, 1, 14), C = clamp(d.c | 0 || 3, 1, 12), cw = W / C, rh = H / R, col = s.c || INK, cells = d.cells || [];
-    c.lineWidth = Math.max(2, s.w || 3); c.strokeStyle = col;
-    if (d.hr !== 0) { c.fillStyle = alpha('#2f5bd3', .13); c.fillRect(x0, y0, W, rh) }
-    if (d.hc) { c.fillStyle = alpha('#2f5bd3', .13); c.fillRect(x0, y0, cw, H) }
-    c.strokeRect(x0, y0, W, H); c.beginPath(); for (let i = 1; i < C; i++) { c.moveTo(x0 + cw * i, y0); c.lineTo(x0 + cw * i, y1) } for (let j = 1; j < R; j++) { c.moveTo(x0, y0 + rh * j); c.lineTo(x1, y0 + rh * j) } c.stroke();
-    const z = clamp(Math.min(rh * .5, cw * .3, 44), 14, 44);
+    const d = s.d || {}, [x0, y0, x1, y1] = fr(s.p), W = x1 - x0, H = y1 - y0, R = clamp(d.r | 0 || 3, 1, 14), C = clamp(d.c | 0 || 3, 1, 12), cw = W / C, rh = H / R, col = s.c || INK, cells = d.cells || [], hr = d.hr !== 0, hc = !!d.hc;
+    const box = () => { c.beginPath(); c.roundRect ? c.roundRect(x0, y0, W, H, 14) : c.rect(x0, y0, W, H) };
+    c.save(); box(); c.fillStyle = '#fff'; c.fill(); c.clip(); c.fillStyle = '#e8edfb'; if (hr) c.fillRect(x0, y0, W, rh); if (hc) c.fillRect(x0, y0, cw, H);
+    c.lineWidth = 1.6; c.strokeStyle = '#c3cde2'; c.beginPath(); for (let i = 1; i < C; i++) { c.moveTo(x0 + cw * i, y0); c.lineTo(x0 + cw * i, y1) } for (let j = 1; j < R; j++) { c.moveTo(x0, y0 + rh * j); c.lineTo(x1, y0 + rh * j) } c.stroke(); c.restore();
+    c.lineWidth = 2.4; c.strokeStyle = '#8fa0c4'; box(); c.stroke();
+    const z = clamp(Math.min(rh * .52, cw * .32, 46), 14, 46);
     const hid = new Set(d.hid || []);
-    for (let j = 0; j < R; j++) for (let i = 0; i < C; i++) { const t = (cells[j] && cells[j][i]); if (hid.has(j + ',' + i)) { c.fillStyle = alpha('#e07b16', .14); c.fillRect(x0 + cw * i + 2, y0 + rh * j + 2, cw - 4, rh - 4); txt(c, '؟', x0 + cw * (i + .5), y0 + rh * (j + .5), z * 1.1, 'center', '#e07b16', { b: 1 }) } else if (t) fm(c, String(t), x0 + cw * (i + .5), y0 + rh * (j + .5), z, col) }
+    for (let j = 0; j < R; j++) for (let i = 0; i < C; i++) { const t = (cells[j] && cells[j][i]), hd = (hr && !j) || (hc && !i), x = x0 + cw * (i + .5), y = y0 + rh * (j + .5); if (hid.has(j + ',' + i)) txt(c, '؟', x, y, z * 1.15, 'center', '#e07b16', { b: 1 }); else if (t) { let q = z; const b = MX.fmSize(String(t), q); if (b.w > cw - 14) q *= (cw - 14) / b.w; fm(c, String(t), x, y, q, hd ? '#2b4aa0' : col) } }
   }
 
   /* =================================================================  FORMULA OBJECT  */
@@ -593,10 +597,11 @@
   const ROT = new Set(['ruler', 'sqr', 'prot', 'sh', 'ag', 'fr', 'tb', 'nl']);
   const CACHE = new Map();
   const CACHED = new Set(['graph']);
+  MX.HUG = {};                          // kinds whose parts may be outside the frame for a moment
   function box(s) {
     if (s.k === 'fm') return fmBox(s);
     if (s.k === 'vo') return voBox(s);
-    const f = fr(s.p), pad = s.k === 'graph' ? 4 : s.k === 'nl' ? 6 : 10; let b = [f[0] - pad, f[1] - pad, f[2] + pad, f[3] + pad];
+    const f = fr(s.p), pad = s.k === 'graph' ? 4 : s.k === 'nl' ? 6 : 10; let b = [f[0] - pad, f[1] - pad, f[2] + pad, f[3] + pad]; const hg = MX.HUG[s.k] && MX.HUG[s.k](s, f); if (hg) b = [Math.min(b[0], hg[0]), Math.min(b[1], hg[1]), Math.max(b[2], hg[2]), Math.max(b[3], hg[3])];
     if (s.a && ROT.has(s.k)) {
       const cx = (f[0] + f[2]) / 2, cy = (f[1] + f[3]) / 2, a = rad(s.a), co = Math.cos(a), si = Math.sin(a); let ax = 1e9, ay = 1e9, bx = -1e9, by = -1e9;
       [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].forEach(([x, y]) => { const dx = x - cx, dy = y - cy, X = cx + dx * co - dy * si, Y = cy + dx * si + dy * co; ax = Math.min(ax, X); bx = Math.max(bx, X); ay = Math.min(ay, Y); by = Math.max(by, Y) });
@@ -630,12 +635,12 @@
       ctx.imageSmoothingQuality = 'high'; ctx.drawImage(cv, zb[0] - PAD, zb[1] - PAD, cv.width / k, cv.height / k); ctx.restore(); return true;
     } catch (e) { return false }
   };
-  MX.FLIP = new Set(['nl', 'tb', 'hund', 'chart', 'prob']);
+  MX.FLIP = new Set(['nl', 'tb', 'hund', 'chart', 'ftab', 'tree']);
   MX.fT = (c, t, x, y) => {             // fillText that stays readable inside a mirrored (right-to-left) object
     if (!MX._flip) return c.fillText(t, x, y);
     c.save(); c.translate(x, y); c.scale(-1, 1); const a = c.textAlign; c.textAlign = a === 'left' ? 'right' : a === 'right' ? 'left' : a === 'start' ? 'end' : a === 'end' ? 'start' : a; c.fillText(t, 0, 0); c.restore();
   };
-  const flipOf = s => s.dir === 'rtl' && MX.FLIP.has(s.k);
+  const flipOf = MX.flipOf = s => s.dir === 'rtl' && MX.FLIP.has(s.k) && !(s.k === 'chart' && /^(dot|hist|box)$/.test((s.d || {}).type));      // a scale of numbers always grows to the right
   function withObj(s, fn) {             // the object's own digits (١٢٣ / 123) and direction, then back to the viewer's choice
     const dg = MX.digits, fl = MX._flip, nt = MX.nt; if (s.dg === 'ar' || s.dg === 'en' || s.dg === 'fr') MX.digits = s.dg; MX.nt = s.nt || 'en'; MX._flip = false;
     try { return fn() } finally { MX.digits = dg; MX._flip = fl; MX.nt = nt }

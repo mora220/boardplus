@@ -6,7 +6,7 @@
 (function (G) {
   'use strict';
   const MX = G.MX; if (!MX || !MX.LIVE || MX.G3) return;
-  const U = MX.U, { fr, alpha, clamp, SANS, TAU, rad } = U, LIVE = MX.LIVE, LH = MX.liveH, say = (m, r) => { try { toast(m, r) } catch (e) { } };
+  const U = MX.U, { fr, alpha, clamp, SANS, TAU, rad } = U, LIVE = MX.LIVE, say = (m, r) => { try { toast(m, r) } catch (e) { } };
   const FW = 1040, FH = 640, VW = 640, N = 5, r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100;
 
   /* ---------- camera: orthographic; d.r = [elevation, turn] in degrees ---------- */
@@ -120,7 +120,6 @@
   const toF = (d, x, y, w, h) => { const D = dim(d, w, h), k = Math.min(w / D[0], h / D[1]); return [(x - (w - D[0] * k) / 2) / k, (y - (h - D[1] * k) / 2) / k] }, inP = (P, x, y) => { let r = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) r = !r } return r };
   const TIP = { cube: [['مثلث', { t: 54.7, f: 45, k: 55 }], ['سداسي منتظم', { t: 54.7, f: 45, k: 0 }], ['مستطيل', { t: 45, f: 0, k: 20 }], ['خماسي', { t: 62, f: 27, k: 24 }]], cyl: [['دائرة', { t: 0, f: 0, k: 20 }], ['قطع ناقص', { t: 35, f: 0, k: 0 }], ['مستطيل', { t: 90, f: 0, k: 30 }]], cone: [['دائرة', { t: 0, f: 0, k: 0 }], ['قطع ناقص', { t: 30, f: 0, k: 5 }], ['قطع مكافئ', { t: CONE, f: 0, k: 20 }], ['قطع زائد', { t: 90, f: 0, k: 32 }], ['مثلث', { t: 90, f: 0, k: 0 }]], sph: [['دائرة كبرى', { t: 0, f: 0, k: 0 }], ['دائرة صغيرة', { t: 40, f: 20, k: 60 }]] }, TIPD = [['أفقي', { t: 0, f: 0, k: 0 }], ['رأسي', { t: 90, f: 0, k: 15 }], ['مائل', { t: 40, f: 30, k: 5 }]];
   const FNS = ['x^2 - y^2', 'x^2 + y^2', 'a*x + b*y', 'sin(x)*cos(y)', 'sqrt(9 - x^2 - y^2)', '3e^(-x^2 - y^2)', 'a*sin(sqrt(x^2 + y^2))'];
-  const rng = (k, v, a, b, s, n, A) => `<label class="mxsl"><span>${n}</span><input type="range" dir="ltr" data-rg="${k}" min="${a}" max="${b}" step="${s}" value="${v}"><output>${A.dig(v)}</output></label>`;
   const T0 = { cub: { m: 'cub', h: box(3, 2, 2), r: [28, 328], ex: 0 }, sec: { m: 'sec', s: 'cube', t: 54.7, f: 45, k: 55, r: [20, 12], sp: 0 }, surf: { m: 'surf', e: 'x^2 - y^2', R: 3, r: [26, 32], par: {} } };
   LIVE.g3 = {
     prep(o) { o.d = Object.assign({}, T0[(o.d || {}).m || 'cub'], o.d || {}) },
@@ -130,13 +129,6 @@
     sUp(o, g, x, y, w, h, A, moved) {
       if (moved) return A.endLive(); const d = o.d || {}; if (d.m && d.m !== 'cub') return; const [X, Y] = toF(d, x, y, w, h), H = hs(d), f = cubeFaces(d, camC(d)).reverse().find(q => inP(q.P, X, Y)); if (!f) return; let i = cell(f.x, f.y);
       if (d.md === '-') { if (f.fl || !H[i]) return; H[i]-- } else { if (f.s) { const a = f.x + f.s[0], b = f.y + f.s[1]; if (a < 0 || b < 0 || a >= N || b >= N) return say('وصلت إلى حافة الأرضية'); i = cell(a, b) } if (H[i] >= N) return say('هذا أعلى ارتفاع'); H[i]++ } A.set({ h: H.join('') });
-    },
-    ui(o, A) {
-      const d = o.d || {}, m = d.m || 'cub', H = hs(d), head = d.tv ? '' : LH.seg([['m:cub', '🧊 مكعبات', 'cub'], ['m:sec', '🔪 مقاطع', 'sec'], ['m:surf', '🌊 دوال', 'surf']], m), turn = '<p class="mxlnote hint">اسحب الرسم بإصبعك لتدويره في كل الاتجاهات.</p>', vw = LH.row('المنظر', [['v:28,328', 'مائل'], ['v:0,0', 'من الأمام'], ['v:0,270', 'من اليمين'], ['v:90,0', 'من أعلى']].map(([a, t]) => LH.btn(a, t)).join(''));
-      if (m === 'cub') { const b = isBox(H) || [0, 0, 0]; return head + LH.row('عند اللمس', LH.seg([['md:+', '➕ أضف مكعبًا', '+'], ['md:-', '➖ احذف', '-']], d.md || '+')) + turn + `<div class="mxlrow2">${b[0] ? '' : ''}${rng('l', b[0] || 3, 1, N, 1, 'الطول', A)}${rng('w', b[1] || 2, 1, N, 1, 'العرض', A)}${rng('hh', b[2] || 2, 1, N, 1, 'الارتفاع', A)}</div>` + `<div class="mxlrow2">${LH.btn('fill', '🎬 املأه طبقة طبقة', 'big')}${LH.btn('rnd', '🎲 مجسم عشوائي')}${LH.btn('clr', '🧹 امسح', 'red')}</div>` + rng('ex', d.ex || 0, 0, 10, 1, 'افصل الطبقات', A) + `<div class="mxlrow2">${LH.btn('sa', d.sa ? 'أخفِ مساحة السطح' : '📦 مساحة السطح')}${LH.btn('vw', d.vw === 0 ? 'أظهر المناظر' : 'أخفِ المناظر')}${LH.btn('hm', d.hm ? 'أخفِ الارتفاعات' : '🔢 الارتفاعات')}${LH.btn('qz', d.qz ? '👁 أظهر الناتج' : '؟ أخفِ الناتج')}</div>` + vw }
-      if (m === 'sec') return head + LH.row('المجسم', SN.map(([k, t]) => LH.btn('s:' + k, t, (d.s || 'cube') === k ? 'big' : '')).join('')) + turn + LH.row('مقاطع مشهورة', (TIP[d.s || 'cube'] || TIPD).map(([t], i) => LH.btn('tp:' + i, t)).join('')) + rng('k', d.k || 0, -100, 100, 1, 'موضع المستوى', A) + rng('t', r1(d.t || 0), 0, 90, 1, 'ميل المستوى', A) + rng('f', d.f || 0, 0, 180, 1, 'دوران المستوى', A) + rng('sp', d.sp || 0, 0, 100, 5, 'افصل الجزأين', A) + `<div class="mxlrow2">${LH.btn('sw', '🎬 مرّر المستوى', 'big')}${LH.btn('pl', d.pl === 0 ? 'أظهر المستوى' : 'أخفِ المستوى')}${LH.btn('qz', d.qz ? '👁 أظهر الاسم' : '؟ أخفِ الاسم')}</div>` + vw;
-      let par = []; try { par = MX.compile(MX.unAr(eqOf(d))).par } catch (e) { }
-      return head + `<label class="mxcq"><span>${A.fm('z =', 20)}</span><input data-in="e" dir="auto" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" value="${LH.esc(o.nt === 'ar' ? MX.toAr(eqOf(d)) : eqOf(d))}"></label>` + turn + `<div class="mxlrow2">${FNS.map((f, i) => `<button data-l="fn:${i}">${A.fm(f, 17)}</button>`).join('')}</div>` + par.map(p => rng('p:' + p, (d.par || {})[p] == null ? 1 : d.par[p], -3, 3, .1, A.fm(p, 20), A)).join('') + rng('R', d.R || 3, 1, 8, 1, 'المدى', A) + (d.lv == null ? '' : rng('lv', d.lv, 0, 100, 1, 'المنسوب', A)) + `<div class="mxlrow2">${LH.btn('lv', d.lv == null ? '🗺 خطوط المنسوب' : 'أخفِ المنسوب', d.lv == null ? 'big' : '')}</div>` + vw;
     },
     slide(k, v, o) {
       const d = o.d || {}; if (k === 'l' || k === 'w' || k === 'hh') { const b = isBox(hs(d)) || [3, 2, 2]; b[{ l: 0, w: 1, hh: 2 }[k]] = v; return { h: box(...b) } }
@@ -154,8 +146,16 @@
   };
   MX.G3 = { views, trim, hs, box, vol, area, isBox, cut, plane, nameOf, N };
 
-  MX.TILES.push(['g3', '🧊', 'مكعبات ومناظر', 'ابنِ بالمكعبات واحسب الحجم والمناظر الثلاثة', '#e07b16'], ['g3s', '🔪', 'مقاطع المجسمات', 'اقطع المجسم بمستوى وشاهد شكل المقطع', '#d3541a'], ['g3f', '🌊', 'دوال ثلاثية الأبعاد', 'ارسم دالة في متغيرين ودوّرها', '#2f5bd3']);
-  { const g = MX.CATS.find(c => c[0] === 'هندسة')[1], i = g.indexOf('solid'); g.splice(i + 1, 0, 'g3', 'g3s') } MX.CATS.find(c => c[0] === 'جبر ودوال')[1].push('g3f');
-  const P0 = [0, 0, FW, FH]; MX.SAMPLE = Object.assign(MX.SAMPLE || {}, { g3: { k: 'g3', d: Object.assign({}, T0.cub, { vw: 0 }), p: P0, now: 1, put: { d: T0.cub, p: null } }, g3s: { k: 'g3', d: T0.sec, p: P0, now: 1, put: { p: null } }, g3f: { k: 'g3', d: T0.surf, p: P0, now: 1, put: { p: null } } });
-  MX.INFO = Object.assign(MX.INFO || {}, { g3: ['pm', 'حجم مكعبات متوازي مستطيلات مناظر امامي جانبي علوي مساحة سطح طبقات وحدة مكعبة بناء'], g3s: ['ms', 'مقطع مستوى مجسم مخروط اسطوانة كرة هرم قطع ناقص مكافئ زائد'], g3f: ['s', 'دالة متغيرين سطح ثلاثي الابعاد منسوب'] });
+  Object.assign(LIVE.g3, { grip: 1, uniform: 1 });
+  MX.FIELD.g3 = (o, w, h) => { const d = o.d || {}; if (d.m !== 'surf') return []; const k = Math.min(w / FW, h / FH), x0 = VW + 60; return [{ id: 'e', x: (w - FW * k) / 2 + x0 * k, y: 30 * k, w: (FW - x0 - 16) * k, h: 60 * k, v: eqOf(d), math: 1, set: (v, A) => LIVE.g3.input('e', v, A.get(), A) }] };
+  const VWS = B => B.pop('◫', 'المنظر', 'pv', B.rw(...[['v:28,328', 'مائل'], ['v:0,0', 'من الأمام'], ['v:0,270', 'من اليمين'], ['v:90,0', 'من أعلى']].map(([a, t]) => B.pk(t, a))));
+  MX.BAR.g3 = function (o, A) {
+    const B = MX.B, d = o.d || {}, m = d.m || 'cub';
+    if (m === 'cub') { const b = isBox(hs(d)) || [3, 2, 2], S = (t, k, i) => B.st(t, `bx:${k}:-1`, A.dig(b[i]), `bx:${k}:1`); return B.sg('عند اللمس', [['md:+', 'أضف مكعبًا', '+'], ['md:-', 'احذف', '-']], d.md || '+') + B.pop('⊡', 'الأبعاد', 'dm', B.rw(S('الطول', 0, 0), S('العرض', 1, 1), S('الارتفاع', 2, 2))) + B.b('⚄', 'مجسم آخر', 'rnd') + B.b('↺', 'امسح', 'clr') + B.sp + B.b('▶', 'املأه طبقات', 'fill') + B.rg('افصل الطبقات', 'ex', d.ex || 0, 0, 10, 1) + B.b('؟', 'أخفِ الناتج', 'qz', { on: d.qz }) + B.pop('⊞', 'عرض', 'vw', B.rw(B.b('⿰', 'المناظر الثلاثة', 'vw', { on: d.vw !== 0 }), B.b('⊡', 'مساحة السطح', 'sa', { on: d.sa }), B.b('#', 'الارتفاعات', 'hm', { on: d.hm }))) + VWS(B) }
+    if (m === 'sec') return B.pop('◈', (SN.find(x => x[0] === (d.s || 'cube')) || [])[1], 's', B.rw(...SN.map(([k, t]) => B.pk(t, 's:' + k, k === (d.s || 'cube'))))) + B.pop('✂', 'مقاطع مشهورة', 'tp', B.rw(...(TIP[d.s || 'cube'] || TIPD).map(([t], i) => B.pk(t, 'tp:' + i)))) + B.sp + B.rg('موضع المستوى', 'k', d.k || 0, -100, 100, 1) + B.rg('ميله', 't', r1(d.t || 0), 0, 90, 1, '°') + B.rg('دورانه', 'f', d.f || 0, 0, 180, 1, '°') + B.b('▶', 'مرّر المستوى', 'sw') + B.b('؟', 'أخفِ الاسم', 'qz', { on: d.qz }) + B.pop('⊞', 'عرض', 'vw', B.rw(B.rg('افصل الجزأين', 'sp', d.sp || 0, 0, 100, 5), B.b('▱', 'المستوى', 'pl', { on: d.pl !== 0 }))) + VWS(B);
+    let par = []; try { par = MX.compile(MX.unAr(eqOf(d))).par } catch (e) { }
+    return B.b('✎', 'الدالة', '~field:e') + B.pop('☰', 'أمثلة', 'fn', B.rw(...FNS.map((f, i) => B.pk(A.fm(f, 18), 'fn:' + i)))) + B.sp + par.map(p => B.rg(A.sy(p), 'p:' + p, (d.par || {})[p] == null ? 1 : d.par[p], -3, 3, .1)).join('') + B.rg('المدى', 'R', d.R || 3, 1, 8, 1) + B.b('≋', 'خط المنسوب', 'lv', { on: d.lv != null }) + (d.lv == null ? '' : B.rg('الارتفاع', 'lv', d.lv, 0, 100, 1)) + VWS(B);
+  };
+  { const act0 = LIVE.g3.act; LIVE.g3.act = (a, o, A) => { if (!a.startsWith('bx:')) return act0(a, o, A); const [, i, v] = a.split(':'), b = isBox(hs(o.d || {})) || [3, 2, 2]; b[+i] = clamp(b[+i] + +v, 1, N); A.set({ h: box(...b) }) } }
+  const P0 = [0, 0, FW, FH], mk3 = d => () => ({ k: 'g3', d: JSON.parse(JSON.stringify(d)) }); MX.SAMPLE = Object.assign(MX.SAMPLE || {}, { g3: { make: mk3(T0.cub), pic: () => ({ k: 'g3', d: Object.assign({}, T0.cub, { vw: 0 }), p: P0 }) }, g3s: { make: mk3(T0.sec), pic: () => ({ k: 'g3', d: T0.sec, p: P0 }) }, g3f: { make: mk3(T0.surf), pic: () => ({ k: 'g3', d: T0.surf, p: P0 }) } });
 })(window);

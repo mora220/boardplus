@@ -158,8 +158,8 @@
   MX.dig = s => MX.digOf(s, MX.digits);
   /* symbols: 'en' x, y, sin (left to right) — 'ar' س، ص، جا (the whole formula is laid out right to left) */
   MX.nt = 'en';
-  MX.ntDef = (() => { try { return localStorage.getItem('mx_nt') || 'en' } catch (e) { return 'en' } })();
-  MX.setNt = v => { MX.ntDef = v; try { localStorage.setItem('mx_nt', v) } catch (e) { } };
+  MX.ntDef = (() => { try { return localStorage.getItem('mx_nt2') || 'ar' } catch (e) { return 'en' } })();
+  MX.setNt = v => { MX.ntDef = v; try { localStorage.setItem('mx_nt2', v) } catch (e) { } };
   MX.ARS = { a: 'أ', b: 'ب', c: 'جـ', d: 'د', e: 'هـ', f: 'د', g: 'ر', h: 'ع', i: 'ت', j: 'ي', k: 'ك', l: 'ل', m: 'م', n: 'ن', o: 'و', p: 'ح', q: 'ق', r: 'نق', s: 'ف', t: 'ن', u: 'ع', v: 'ع', w: 'و', x: 'س', y: 'ص', z: 'ع',
     A: 'أ', B: 'ب', C: 'جـ', D: 'د', E: 'هـ', F: 'و', G: 'ز', H: 'ح', I: 'ط', J: 'ي', K: 'ك', L: 'ل', M: 'م', N: 'ن', O: 'م', P: 'ح', Q: 'ق', R: 'ر', S: 'س', T: 'ت', U: 'ش', V: 'ع', W: 'ل', X: 'س', Y: 'ص', Z: 'ع', 'π': 'ط' };
   MX.ARF = { sin: 'جا', cos: 'جتا', tan: 'ظا', cot: 'ظتا', sec: 'قا', csc: 'قتا', log: 'لو', ln: 'لط', lim: 'نهــا', min: 'أصغر', max: 'أكبر', gcd: 'ق.م.أ', lcm: 'م.م.أ', mod: 'باقي', exp: 'هـ', det: 'محدد' };
@@ -170,7 +170,9 @@
   MX.toAr = t => String(t).replace(/pi|[A-Za-z]+/g, w => w === 'pi' ? 'ط' : w === 'sqrt' ? 'جذر' : MX.ARF[w] || [...w].map(c => MX.ARS[c] || c).join('')).replace(/\*/g, '×');
   MX.sy = (t, nt) => (nt || MX.nt) === 'ar' ? (MX.ARS[t] || MX.ARF[t] || t) : t;             // one symbol or function name
   /* a plain label that is only a negative number: in Arabic notation the sign is read first, so it stands on the right */
-  MX.sgn = t => MX.nt === 'ar' ? String(t).replace(/^([\u202A-\u202E]?)[−-]([0-9٠-٩][0-9٠-٩٫.,]*)(°?)([\u202C]?)$/, '$1$2−$3$4') : t;
+  MX.sgn = t => MX.nt === 'ar' ? String(t).replace(/^([\u202A-\u202E]?)([−-]?)([0-9٠-٩][0-9٠-٩٫.,]*)([°%]?)([\u202C]?)$/, (m, a, sg, n, u, z) => a + u + n + (sg ? '−' : '') + z) : t;      // so do ° and %, read after the number
+  /* a plain line of numbers and signs (200 + 40 = 240) is read from the right in Arabic notation */
+  MX.line = t => MX.nt === 'ar' && / [=+×÷−<>] /.test(t) && !/[ء-ي]/.test(t) ? String(t).split(' ').reverse().map(q => MX.sgn(q)).join(' ') : MX.sgn(t);
   MX.clean = v => { if (!isFinite(v)) return v; const r = parseFloat(v.toPrecision(12)); return Object.is(r, -0) ? 0 : r };
   MX.fmt = (v, dec) => { v = MX.clean(v); let s = dec == null ? String(v) : v.toFixed(dec); if (/e/.test(s)) s = v.toFixed(6).replace(/\.?0+$/, ''); return MX.dig(s).replace(/^-/, '−') };
   MX.niceStep = function (range, target) {

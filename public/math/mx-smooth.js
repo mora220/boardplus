@@ -6,7 +6,7 @@
   'use strict';
   const MX = G.MX; if (!MX || MX.lift) return;
   const LIFT = G.MXLIFT = new Map();                  // stroke map -> lift
-  const hidden = id => G.MXHIDE && G.MXHIDE.size && G.MXHIDE.has(id);
+  const hidden = id => G.MXHIDE && G.MXHIDE.size && G.MXHIDE.has(id);          // the picked-up tool (mx-hand.js) shows itself
   function make(map, id) {
     let snap = null, w = 0, h = 0, k0 = 0; const A = document.createElement('canvas'), B = document.createElement('canvas');
     const L = {

@@ -7,7 +7,7 @@
 
 def apply(s, r1):
     s = r1(s, "function paintMap(ctx, map, k) { if (!map) return; const hid = window.MXHIDE;",
-              "function paintMap(ctx, map, k) { if (!map) return; const lf = window.MXLIFT && MXLIFT.get(map); if (lf && lf.paint(ctx, map, k)) return; const hid = window.MXHIDE;")
+              "function paintMap(ctx, map, k) { if (!map) return; const lf = window.MXLIFT && MXLIFT.get(map); if (lf && lf.paint(ctx, map, k)) return; const hid = ctx.canvas.classList.contains('lyr') && window.MXHIDE;")       # exports and thumbnails draw everything
     s = r1(s, "    change: (k, v) => { if (!ACTIVE.has(k)) map.set(k, v); onChange('change', k) },",
               "    change: (k, v) => { if (!ACTIVE.has(k)) { const old = map.get(k); map.set(k, v); if (glide && v && v.t === 'mx' && old && window.MX && MX.tween && MX.tween(map, k, old, v, glide)) return onChange('tween', k) } onChange('change', k) },")
     s = r1(s, "function syncMap(path, map, onChange, isTeacherOwn) {", "function syncMap(path, map, onChange, glide) {")

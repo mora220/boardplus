@@ -1,161 +1,113 @@
-/* BoardPlus: the math toolbox menu — a real picture of every tool, search, school stage, recently used, the writing
-   system (Mashriq / Maghreb / international), one tap to insert and drag-and-drop onto the board. */
+/* BoardPlus: the math menu — opens from the π button: the branches on the right, a real picture of every tool beside them.
+   One tap puts the tool on the board; or drag it to where you want it. */
 (function (G) {
   'use strict';
   const MX = G.MX; if (!MX || !MX.LIVE || MX.dock2) return; MX.dock2 = 1;
-  const $ = (s, r) => (r || document).querySelector(s), say = (m, r) => { try { toast(m, r) } catch (e) { } };
-  const LS = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d } catch (e) { return d } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch (e) { } } };
-  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const $ = (s, r) => (r || document).querySelector(s), say = (m, r) => { try { toast(m, r) } catch (e) { } }, LS = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d } catch (e) { return d } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch (e) { } } };
+  const ar = () => MX.ntDef === 'ar', J = o => JSON.parse(JSON.stringify(o)), solid = s => MX.SOLIDS.some(x => x[0] === s), shObj = s => solid(s) ? { k: 'sh', d: { s, r3: { x: 22, y: 32 } } } : { k: 'sh', d: { s } };
 
-  /* what a tool looks like, and what one tap inserts ("now" = straight onto the board, no form first) */
-  const S = MX.SAMPLE = Object.assign({
-    fm: { k: 'fm', s: 'x = (-b +- sqrt(b^2 - 4ac))/(2a)', z: 44 }, lib: { k: 'fm', s: 'a^2 + b^2 = c^2', z: 44 },
-    vo: { k: 'vo', d: { op: '+', a: '347', b: '285' }, z: 56, now: 1 },
-    nl: { k: 'nl', d: { a: 0, b: 10, pts: [{ v: 4, sv: 1 }] }, box: [560, 150], now: 1 },
-    fr: { k: 'fr', d: { kind: 'pie', n: 6, k: 4 }, now: 1 }, pv: { k: 'pv', d: { num: '2345' }, now: 1 }, hund: { k: 'hund', d: { n: 7 }, now: 1 },
-    area: { k: 'area', d: { a: 24, b: 36, split: 1, total: 1, fill: 1 }, now: 1 }, ft: { k: 'ft', d: { n: 60 }, now: 1 }, clock: { k: 'clock', d: { h: 10, m: 10 }, now: 1 },
-    graph: { k: 'graph', d: { fns: [{ e: 'y=x^2-3', c: '#2f5bd3' }], xmin: -6, xmax: 6, ymin: -4, ymax: 4 }, box: [420, 280], now: 1, put: { d: { fns: [{ e: 'y=a*x^2+b', c: '#2f5bd3' }], par: { a: 1, b: -2 }, xmin: -10, xmax: 10, ymin: -6, ymax: 6 } } },
-    bal: { k: 'bal', d: { q: { xv: 4, lx: 2, ln: 3, rx: 0, rn: 11 }, l: '2x + 3', r: '11', t: 'eq' }, now: 1 },
-    uc: { k: 'uc', d: { deg: 50, special: 1, vals: 0 }, now: 1, put: { d: { deg: 60, special: 1, vals: 1 } } },
-    tb: { k: 'tb', d: { r: 3, c: 4, hr: 0, hc: 1, cells: [['x', '1', '2', '3'], ['y', '4', '8', '12'], ['', '', '', '']] }, box: [420, 240] },
-    sh: { k: 'sh', d: { s: 'tri-sca' } }, solid: { k: 'sh', d: { s: 'cube', r3: { x: -22, y: 32 } } }, ag: { k: 'ag', d: { deg: 60 }, now: 1 },
-    seg: { k: 'seg', d: { kind: 'seg', a: 'A', b: 'B' } }, ruler: { k: 'ruler', c: '#5b4a14', d: { cm: 6 }, now: 1 }, prot: { k: 'prot', d: {}, now: 1 }, sqr: { k: 'sqr', d: { k: 'sq45' }, now: 1 },
-    tf: { k: 'tf', d: { type: 'trans', a: 3, b: 2, pts: [[1, 1], [3, 1], [2, 3]] }, now: 1 },
-    chart: { k: 'chart', d: { type: 'bar', rows: [['أ', 4], ['ب', 7], ['ج', 5], ['د', 9]], vals: 1 }, now: 1 },
-    prob: { k: 'prob', d: { kind: 'dice', vals: ['5', '3'] }, now: 1, put: { d: { kind: 'dice', vals: ['1'] } } },
-    venn: { k: 'venn', d: { n: 2, labels: ['A', 'B'], reg: { a: '1, 3', ab: '2', b: '4' } }, now: 1 },
-    tree: { k: 'tree', d: { a: [['H', '1/2'], ['T', '1/2']], b: [['H', '1/2'], ['T', '1/2']], root: 'ابدأ', out: 1 } }
-  }, MX.SAMPLE || {});
-  /* p = primary, m = middle, s = secondary; the words are for searching */
-  const INFO = Object.assign({
-    fm: ['pms', 'معادلة كتابة رموز كسر أس جذر قانون'], lib: ['ms', 'قوانين مساحة محيط حجم'], calc: ['pms', 'حاسبة'], move: ['pms', 'تحريك تكبير'],
-    vo: ['p', 'جمع طرح ضرب قسمة مطولة رأسي'], nl: ['pm', 'خط اعداد صحيحة عشرية قفز'], fr: ['pm', 'كسور بسط مقام جزء'], pv: ['p', 'منازل قيمة منزلية آلاف مئات'], hund: ['p', 'مئة مضاعفات اولية انماط عد'],
-    area: ['pm', 'ضرب مساحة تجزئة توزيع'], ft: ['pm', 'عوامل اولية تحليل قاسم مضاعف'], clock: ['p', 'وقت زمن دقائق ساعات'], graph: ['ms', 'دالة منحنى معادلة خطية تربيعية رسم بياني'], bal: ['pms', 'ميزان معادلة حل متغير'],
-    uc: ['s', 'مثلثات جيب تمام ظل دائرة وحدة'], tb: ['pms', 'جدول قيم نمط'], sh: ['pms', 'مثلث مربع مستطيل مضلع دائرة شكل'], solid: ['pms', 'مجسم مكعب هرم اسطوانة مخروط شبكة حجم'], ag: ['pm', 'زاوية حادة منفرجة قائمة'],
-    seg: ['m', 'مستقيم شعاع قطعة'], ruler: ['pm', 'مسطرة طول قياس'], prot: ['pm', 'منقلة قياس زاوية'], sqr: ['pm', 'مثلث رسم'], tf: ['ms', 'انسحاب انعكاس دوران تمدد تحويل'],
-    chart: ['pms', 'اعمدة احصاء بيانات تمثيل دائري'], prob: ['pms', 'نرد عملة قرص احتمال تجربة'], venn: ['ms', 'فن مجموعات تقاطع اتحاد'], tree: ['ms', 'شجرة احتمال'],
-    dn: ['p', 'دينز احاد عشرات مئات مكعبات'], at: ['ms', 'جبر بلاط مقدار س'], pb: ['p', 'انماط سداسي معين تبليط'], tg: ['p', 'تانجرام'], cp: ['pms', 'احداثيات نقطة زوج مرتب مستوى']
-  }, MX.INFO || {});
-  MX.INFO = INFO;
+  /* make = what a tap puts on the board, pic = its picture in the menu (when it is not the same) */
+  const S = Object.assign(MX.SAMPLE || {}, {
+    fm: { make: () => ({ k: 'fm', s: '', z: 64 }), pic: () => ({ k: 'fm', s: 'x = (-b +- sqrt(b^2 - 4ac))/(2a)', z: 44 }) }, lib: { pic: () => ({ k: 'fm', s: ar() ? '"المساحة" = pi r^2' : 'A = pi r^2', z: 44 }) }, calc: {},
+    tb: { make: () => ({ k: 'tb', d: { r: 3, c: 4, hr: 1, hc: 0, cells: [] } }), pic: () => ({ k: 'tb', d: { r: 3, c: 3, cells: [['x', 'y', 'z'], ['1', '4', '7'], ['2', '5', '8']] }, box: [360, 220] }) },
+    vo: { make: () => ({ k: 'vo', d: { op: '+', a: '347', b: '285', rv: 0 }, z: 72 }), pic: () => ({ k: 'vo', d: { op: '+', a: '347', b: '285' }, z: 56 }) },
+    pv: { make: () => ({ k: 'pv', d: { num: '4352', wd: 1 } }), pic: () => ({ k: 'pv', d: { num: '435' } }) }, hund: { make: () => ({ k: 'hund', d: { n: 0 } }), pic: () => ({ k: 'hund', d: { n: 7 } }) }, mul: { make: () => ({ k: 'hund', d: { kind: 'mul', n: 10 } }), pic: () => ({ k: 'hund', d: { kind: 'mul', n: 6, hl: 4 } }) },
+    nl: { make: () => ({ k: 'nl', d: { a: 0, b: 10 } }), pic: () => ({ k: 'nl', d: { a: 0, b: 5, pts: [{ v: 3, sv: 1 }] }, box: [420, 150] }) }, nlf: { make: () => ({ k: 'nl', d: { mode: 'frac', den: 4, a: 0, b: 2 } }), pic: () => ({ k: 'nl', d: { mode: 'frac', den: 4, a: 0, b: 1 }, box: [420, 150] }) },
+    area: { make: () => ({ k: 'area', d: { a: 24, b: 13 } }) }, ft: { make: () => ({ k: 'ft', d: { n: 60 } }) },
+    fr: { make: () => ({ k: 'fr', c: '#2f5bd3', d: { kind: 'pie', n: 4, k: 3 } }) }, frw: { make: () => ({ k: 'fr', c: '#2f5bd3', d: { kind: 'wall' } }) },
+    bal: { make: () => ({ k: 'bal', d: { q: { xv: 4, lx: 2, ln: 3, rx: 0, rn: 11 }, l: '2x + 3', r: '11', t: 'eq' } }) },
+    graph: { make: () => ({ k: 'graph', d: { fns: [{ e: 'y=x+2', c: '#2f5bd3' }], xmin: -8, xmax: 8, ymin: -6, ymax: 6 } }), pic: () => ({ k: 'graph', d: { fns: [{ e: 'y=x^2-3', c: '#2f5bd3' }], xmin: -6, xmax: 6, ymin: -4, ymax: 4, leg: 0 }, box: [420, 280] }) },
+    uc: { make: () => ({ k: 'uc', d: { deg: 60, special: 1, vals: 1 } }), pic: () => ({ k: 'uc', d: { deg: 50, special: 0, vals: 0 } }) },
+    sh: { make: () => shObj('tri-sca') }, solid: { make: () => shObj('cube') }, ag: { make: () => ({ k: 'ag', d: { deg: 60 } }) }, seg: { make: () => ({ k: 'seg', d: { kind: 'seg', a: 'A', b: 'B' } }) }, tf: { make: () => ({ k: 'tf', d: { type: 'refy', a: 3, b: 2, pts: [[1, 1], [4, 1], [3, 3]] } }) },
+    ruler: { make: () => ({ k: 'ruler', c: '#5b4a14', d: { cm: 15 } }), pic: () => ({ k: 'ruler', c: '#5b4a14', d: { cm: 5 } }) }, prot: { make: () => ({ k: 'prot', d: {} }) }, sqr: { make: () => ({ k: 'sqr', d: { k: 'sq45' } }) }, clock: { make: () => ({ k: 'clock', d: { h: 10, m: 10 } }) },
+    chart: { make: () => ({ k: 'chart', d: { type: 'bar', rows: [['الأحد', 4], ['الاثنين', 7], ['الثلاثاء', 5], ['الأربعاء', 9]], vals: 1 } }), pic: () => ({ k: 'chart', d: { type: 'bar', rows: [['أ', 4], ['ب', 7], ['ج', 5], ['د', 9]], vals: 0 } }) }, pie: { make: () => ({ k: 'chart', d: { type: 'pie', rows: [['كرة القدم', 12], ['السباحة', 6], ['الجري', 4]] } }), pic: () => ({ k: 'chart', d: { type: 'pie', rows: [['أ', 12], ['ب', 6], ['ج', 4]] } }) },
+    dice: { make: () => ({ k: 'prob', d: { kind: 'dice', vals: ['3', '5'] } }) }, coin: { make: () => ({ k: 'prob', d: { kind: 'coin', vals: ['شعار'] } }), pic: () => ({ k: 'prob', d: { kind: 'coin', vals: ['شعار', 'كتابة'] } }) }, spin: { make: () => ({ k: 'prob', d: { kind: 'spin', vals: ['1', '2', '3', '4', '5', '6'], at: 40 } }) },
+    tree: { make: () => ({ k: 'tree', d: { a: [['شعار', '1/2'], ['كتابة', '1/2']], b: [['شعار', '1/2'], ['كتابة', '1/2']], out: 1 } }) }, venn: { make: () => ({ k: 'venn', d: { n: 2, labels: ['A', 'B'], reg: {} } }), pic: () => ({ k: 'venn', d: { n: 2, labels: ['A', 'B'], reg: { a: '1, 3', ab: '2', b: '4' } } }) }
+  });
+  MX.SAMPLE = S;
+  /* the branches; "page" tiles open a second list inside the same menu */
+  const BR = MX.BRANCHES = [
+    ['num', '١٢٣', 'الأعداد والعمليات', [['pv', 'القيمة المنزلية'], ['dn', 'قطع دينز'], ['vo', 'الجمع والضرب رأسيًا'], ['area', 'نموذج الضرب'], ['mul', 'جدول الضرب'], ['hund', 'لوحة المئة'], ['nl', 'خط الأعداد'], ['ct', 'الموجب والسالب'], ['rd', 'قضبان الأعداد'], ['ft', 'العوامل الأولية']]],
+    ['frac', '½', 'الكسور', [['fr', 'نموذج الكسر'], ['fb', 'قطع الكسور'], ['fc', 'دائرة الكسور'], ['frw', 'جدار الكسور'], ['nlf', 'كسور على خط الأعداد']]],
+    ['alg', 'س', 'الجبر والمعادلات', [['bal', 'ميزان المعادلة'], ['cas', 'حل بالخطوات'], ['fmach', 'آلة الدالة'], ['ftab', 'جدول الدالة'], ['at', 'القطع الجبرية']]],
+    ['fun', '⌒', 'الدوال والتمثيل', [['graph', 'رسم الدوال'], ['cp', 'المستوى الإحداثي'], ['uc', 'دائرة الوحدة'], ['g3f', 'دوال ثلاثية الأبعاد']]],
+    ['geo', '△', 'الهندسة', [['sh', 'أشكال هندسية', 1], ['solid', 'مجسمات', 1], ['geo', 'ارسم وحرّك'], ['thm', 'نظريات تتحرك', 1], ['seg', 'مستقيم وشعاع'], ['ag', 'زاوية'], ['tf', 'تحويلات هندسية'], ['g3', 'مكعبات وحجم'], ['g3s', 'مقاطع المجسمات'], ['pb', 'أشكال الأنماط'], ['tg', 'تانجرام'], ['gi', 'زخرفة إسلامية']]],
+    ['mes', 'rul', 'القياس', [['ruler', 'مسطرة'], ['prot', 'منقلة'], ['sqr', 'مثلث الرسم'], ['clock', 'ساعة'], ['mn', 'نقود']]],
+    ['sta', '▥', 'الإحصاء والاحتمال', [['chart', 'أعمدة بيانية'], ['pie', 'قطاعات دائرية'], ['dice', 'حجر النرد'], ['coin', 'عملة معدنية'], ['spin', 'القرص الدوّار'], ['tree', 'شجرة الاحتمال'], ['venn', 'أشكال فن']]],
+    ['wri', 'ƒ', 'الكتابة والجداول', [['fm', 'اكتب معادلة'], ['lib', 'قوانين جاهزة', 1], ['tb', 'جدول'], ['calc', 'آلة حاسبة']]]
+  ];
+  const HIDE = { s: new Set(['cas', 'calc']) }, toolsOf = b => b[3].filter(t => !(HIDE[who] && HIDE[who].has(t[0])));
 
   /* ---------- pictures ---------- */
-  const TH = new Map(), TW = 132, THH = 84;
-  function thumb(s, cv) {
-    const key = JSON.stringify([s.k, s.s, s.d, MX.digits, MX.ntDef]); const hit = TH.get(key), c = cv.getContext('2d'); cv.width = TW * 2; cv.height = THH * 2;
-    if (hit) { c.drawImage(hit, 0, 0); return }
-    const o = Object.assign({ t: 'mx', c: '#22304f', w: 5, nt: MX.ntDef, dg: MX.digits }, s); if (!o.p && o.k !== 'fm' && o.k !== 'vo') { const z = s.box || MX.sizeOf(o); o.p = [0, 0, z[0], z[1]] } if (o.x == null) { o.x = 0; o.y = 0 }
-    try { const b = MX.box(o), k = Math.min((cv.width - 12) / (b[2] - b[0]), (cv.height - 10) / (b[3] - b[1]), 3); c.save(); c.translate((cv.width - (b[2] - b[0]) * k) / 2 - b[0] * k, (cv.height - (b[3] - b[1]) * k) / 2 - b[1] * k); MX.drawNow(c, o, k); c.restore() } catch (e) { }
-    const keep = document.createElement('canvas'); keep.width = cv.width; keep.height = cv.height; keep.getContext('2d').drawImage(cv, 0, 0); if (TH.size > 160) TH.clear(); TH.set(key, keep);
+  const TH = new Map(), CW = 300, CH = 184;
+  function thumb(s, cv, key) {
+    key += MX.digits + MX.ntDef; const hit = TH.get(key), c = cv.getContext('2d'); cv.width = CW; cv.height = CH; if (hit) return c.drawImage(hit, 0, 0);
+    try {
+      const o = Object.assign({ t: 'mx', c: '#22304f', w: 5, nt: MX.ntDef, dg: MX.digits, dir: ar() ? 'rtl' : 'ltr' }, s.pic ? s.pic() : s.make()); if (o.k === 'nl') o.dir = 'ltr'; if (!o.p && o.k !== 'fm' && o.k !== 'vo') { const z = o.box || MX.sizeOf(o); o.p = [0, 0, z[0], z[1]] } if (o.x == null) { o.x = 0; o.y = 0 }
+      const b = o.k === 'geo' ? crop(o) : MX.box(o), k = Math.min((CW - 22) / (b[2] - b[0]), (CH - 22) / (b[3] - b[1]), 2.4); c.save(); c.translate((CW - (b[2] - b[0]) * k) / 2 - b[0] * k, (CH - (b[3] - b[1]) * k) / 2 - b[1] * k); MX.drawNow(c, o, k); c.restore();
+    } catch (e) { console.warn('mx menu', key, e) }
+    const keep = document.createElement('canvas'); keep.width = CW; keep.height = CH; keep.getContext('2d').drawImage(cv, 0, 0); if (TH.size > 160) TH.clear(); TH.set(key, keep);
   }
-  let q = [], qr = 0;
-  const pump = () => { qr = 0; const t0 = performance.now(); while (q.length && performance.now() - t0 < 9) { const [s, cv] = q.shift(); if (cv.isConnected) thumb(s, cv) } if (q.length) qr = requestAnimationFrame(pump) };
-  const later = (s, cv) => { q.push([s, cv]); if (!qr) qr = requestAnimationFrame(pump) };
+  /* a drawing fills its picture: only the part that holds points */
+  function crop(o) { const V = MX.GEO.solve(o.d.ob), X = [], Y = []; V.forEach(v => { if (!v) return; if (v.k === 'p') { X.push(v.x); Y.push(v.y) } if (v.k === 'c') { X.push(v.x - v.r, v.x + v.r); Y.push(v.y - v.r, v.y + v.r) } }); const a = Math.max(0, Math.min(...X) - 44), b = Math.max(0, Math.min(...Y) - 44); return [o.p[0] + a, o.p[1] + b, o.p[0] + Math.min(o.p[2] - o.p[0], Math.max(...X) + 44), o.p[1] + Math.min(o.p[3] - o.p[1], Math.max(...Y) + 44)] }
+  let q = [], qr = 0; const pump = () => { qr = 0; const t0 = performance.now(); while (q.length && performance.now() - t0 < 10) { const [s, cv, k] = q.shift(); if (cv.isConnected) thumb(s, cv, k) } if (q.length) qr = requestAnimationFrame(pump) }, later = (s, cv, k) => { q.push([s, cv, k]); if (!qr) qr = requestAnimationFrame(pump) };
 
-  /* ---------- inserting ---------- */
-  const SHAPES = [['tri-sca', 'مثلث'], ['tri-right', 'قائم الزاوية'], ['tri-iso', 'متساوي الساقين'], ['tri-eq', 'متساوي الأضلاع'], ['sq', 'مربع'], ['rect', 'مستطيل'], ['par', 'متوازي أضلاع'], ['rho', 'معين'], ['trap', 'شبه منحرف'], ['kite', 'طائرة ورقية'], ['pent', 'خماسي'], ['hex', 'سداسي'], ['hept', 'سباعي'], ['oct', 'ثماني'], ['circ', 'دائرة'], ['semi', 'نصف دائرة'], ['sector', 'قطاع دائري']];
-  const SOLIDS = [['cube', 'مكعب'], ['cuboid', 'متوازي مستطيلات'], ['tprism', 'منشور ثلاثي'], ['pyr', 'هرم رباعي'], ['cyl', 'أسطوانة'], ['cone', 'مخروط'], ['sph', 'كرة']];
-  const shObj = s => SOLIDS.some(x => x[0] === s) ? { k: 'sh', d: { s, r3: { x: -22, y: 32 } } } : { k: 'sh', d: { s } };
-  const clone = o => JSON.parse(JSON.stringify(o));
-  const PAGES = { sh: ['أشكال هندسية', SHAPES], solid: ['مجسمات', SOLIDS] };
-  function used(k) { const r = [k].concat(LS.get('mx_rec', []).filter(x => x !== k)).slice(0, 6); LS.set('mx_rec', r) }
-  function put(k, at) {
-    used(k.split(':')[0]);
-    if (k.startsWith('sh:')) return MX.insert(shObj(k.slice(3)), at ? { at } : undefined);
-    const s = S[k];
-    if (s && s.now) { const o = clone(s); delete o.now; delete o.box; const pu = o.put; delete o.put; return MX.insert(Object.assign(o, pu || {}), at ? { at } : undefined) }
-    if (at) { const ins = MX.insert; MX.insert = (o, op) => { MX.insert = ins; return ins(o, Object.assign({ at }, op)) }; try { return MX.run(k) } finally { setTimeout(() => { MX.insert = ins }, 0) } }
-    return MX.run(k);
-  }
-  MX.putTool = put;
+  /* ---------- putting a tool on the board ---------- */
+  function build(k) { if (k.startsWith('sh:')) return shObj(k.slice(3)); if (k.startsWith('th:')) return MX.GEO.make(k.slice(3)); if (k.startsWith('law:')) { const [i, j] = k.slice(4).split('.'), x = MX.LAWS[i][1][j]; return { k: 'fm', s: ar() && x[2] ? x[2] : x[1], z: 60, q: 1 } } const s = S[k]; return s && s.make ? J(s.make()) : null }
+  MX.putTool = function (k, at) { if (k === 'calc') return MX.calculator && MX.calculator(); const o = build(k); if (!o) return null; const quiet = o.q; delete o.q; delete o.box; return MX.insert(o, { at: at || null, quiet }) };
 
   /* ---------- the menu ---------- */
-  let el = null, who = 't', stage = LS.get('mx_stage', 'all');
-  const outside = e => { if (el && !el.contains(e.target) && !e.target.closest('[data-mxbtn]')) close() };
-  const onKey = e => { if (e.key === 'Escape') close() };
+  let el = null, who = 't', cur = LS.get('mx_br', 'num');
+  const outside = e => { if (el && !el.contains(e.target) && !e.target.closest('[data-mxbtn]')) close() }, onKey = e => { if (e.key === 'Escape') close() };
   function close() { if (!el) return; el.remove(); el = null; q = []; document.removeEventListener('pointerdown', outside, true); document.removeEventListener('keydown', onKey) }
-  MX.closeDock = close;
-  const SYS = [['ma', 'المشرق', 'ar', 'ar', '١٢٣ · س ص'], ['mg', 'المغرب العربي', 'fr', 'en', '1,5 · x y'], ['in', 'دولي', 'en', 'en', '1.5 · x y']];
-  const sysNow = () => (SYS.find(x => x[2] === MX.digits && x[3] === MX.ntDef) || [])[0];
-  const tile = ([k, , n, d, c]) => `<button type="button" class="mxt" data-tile="${k}" style="--c:${c}" title="${esc(d)}">${S[k] ? `<canvas data-th="${k}"></canvas>` : `<i>${(MX.TILES.find(t => t[0] === k) || [])[1]}</i>`}<span>${n}</span></button>`;
-  const norm = t => String(t).replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[ًٌٍَُِّْ]/g, '').toLowerCase();
-  function list(query) {
-    const T = MX.TILES.filter(t => !((t[0] === 'calc' || t[0] === 'cas') && who === 's')), by = k => T.find(t => t[0] === k), okS = k => stage === 'all' || !INFO[k] || INFO[k][0].includes(stage);
-    if (query) { const w = norm(query).split(/\s+/).filter(Boolean).map(x => x.replace(/^ال/, '')), L = T.filter(t => { const h = norm(t[2] + ' ' + t[3] + ' ' + ((INFO[t[0]] || [])[1] || '')); return w.every(x => h.includes(x)) }); return L.length ? `<div class="mxg2">${L.map(tile).join('')}</div>` : '<p class="mxnone">لا توجد أداة بهذا الاسم — جرّب كلمة أخرى مثل: كسر، زاوية، احتمال</p>' }
-    const rec = LS.get('mx_rec', []).map(by).filter(Boolean);
-    return `<button type="button" class="mxchb" data-tasks><b>🎯 تحديات بتصحيح تلقائي</b><span>${who === 't' ? 'أسئلة يحلّها الطلاب بالأدوات — أرسلها للفصل وتابع النتائج مباشرة' : 'تدرّب بأسئلة تحلّها بتحريك الأداة'}</span></button>` + (rec.length ? `<div class="mxcat">المستخدمة مؤخرًا</div><div class="mxg2 rec">${rec.map(tile).join('')}</div>` : '')
-      + MX.CATS.map(([t, ks]) => { const L = ks.filter(okS).map(by).filter(Boolean); return L.length ? `<div class="mxcat">${t}</div><div class="mxg2">${L.map(tile).join('')}</div>` : '' }).join('');
-  }
-  function fill(query) { const b = $('.mxdb', el); b.innerHTML = list(query); b.scrollTop = 0; b.querySelectorAll('canvas[data-th]').forEach(cv => later(S[cv.dataset.th], cv)) }
+  MX.closeDock = close; setInterval(() => { if (el && MX.cur && MX.cur.board && MX.cur.board.locked) close() }, 700);
+  const tile = (k, n, page) => `<button type="button" class="mxt" data-tile="${k}"${page ? ' data-page' : ''}>${k === 'calc' ? '<i>＝</i>' : `<canvas data-th="${k}"></canvas>`}<span>${n}</span></button>`;
+  function draw() { el.querySelectorAll('canvas[data-th]').forEach(cv => { const k = cv.dataset.th; later(k.includes(':') ? { make: () => build(k) } : S[k], cv, k) }) }
+  function branch(id) { cur = id; LS.set('mx_br', id); const b = BR.find(x => x[0] === id) || BR[0]; $('.mxg', el).innerHTML = toolsOf(b).map(t => tile(t[0], t[1], t[2])).join(''); $('.mxg', el).scrollTop = 0; el.querySelectorAll('[data-br]').forEach(x => { const on = x.dataset.br === b[0]; x.classList.toggle('on', on); if (on && el.classList.contains('sheet')) x.scrollIntoView({ block: 'nearest', inline: 'center' }) }); draw() }
   function page(k) {
-    const [t, L] = PAGES[k], b = $('.mxdb', el);
-    b.innerHTML = `<div class="mxcat"><button type="button" class="mxback" data-back>→ رجوع</button>${t}</div><div class="mxg2">${L.map(([s, n]) => `<button type="button" class="mxt" data-tile="sh:${s}" style="--c:#1f9d55"><canvas data-sh="${s}"></canvas><span>${n}</span></button>`).join('')}</div>`;
-    b.scrollTop = 0; b.querySelectorAll('canvas[data-sh]').forEach(cv => later(shObj(cv.dataset.sh), cv));
-  }
-  function head() {
-    const cur = sysNow();
-    return `<div class="mxdh2"><b>أدوات الرياضيات</b><input type="search" class="mxq" placeholder="ابحث: كسر، زاوية، احتمال…" aria-label="بحث في الأدوات"><button type="button" class="mxx" data-x title="إغلاق">✕</button></div>
-      <div class="mxsys" title="شكل الأرقام والرموز في الأدوات الجديدة">${SYS.map(([id, n, , , ex]) => `<button type="button" data-sys="${id}" class="${id === cur ? 'on' : ''}"><b>${n}</b><small dir="${id === 'ma' ? 'rtl' : 'ltr'}">${ex}</small></button>`).join('')}<button type="button" data-dr class="dir ${MX.dirDef === 'rtl' ? 'on' : ''}" title="خط الأعداد والجداول ولوحة المئة تبدأ من اليمين"><b>من اليمين</b><small>${MX.dirDef === 'rtl' ? 'مفعّل' : 'متوقف'}</small></button></div>
-      <div class="mxst">${[['all', 'كل المراحل'], ['p', 'ابتدائي'], ['m', 'متوسط / إعدادي'], ['s', 'ثانوي']].map(([k, n]) => `<button type="button" data-st="${k}" class="${stage === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+    const back = t => `<div class="mxbk"><button type="button" data-back>→</button><b>${t}</b></div>`; let h;
+    if (k === 'sh') h = back('أشكال هندسية') + MX.SHAPES.map(([s, n]) => tile('sh:' + s, n)).join(''); else if (k === 'solid') h = back('مجسمات') + MX.SOLIDS.map(x => tile('sh:' + x[0], x[1])).join('');
+    else if (k === 'thm') h = back('نظريات تتحرك') + MX.GEO.RGRP.map(([t, L]) => `<div class="mxgh">${t}</div>` + L.map(x => tile('th:' + x, MX.GEO.READY[x][0])).join('')).join('');
+    else h = back('قوانين جاهزة') + MX.LAWS.map(([t, L], i) => `<div class="mxgh">${t}</div>` + L.map((x, j) => tile(`law:${i}.${j}`, x[0])).join('')).join('');
+    $('.mxg', el).innerHTML = h; $('.mxg', el).scrollTop = 0; draw();
   }
   MX.openDock = function (btn, w) {
-    if (el) { close(); return } if (MX.endManip) MX.endManip(); if (MX.liveClose) MX.liveClose();
-    const c = MX.ctxFor(w); if (!c || !c.board || !c.board.map) { say('افتح حصة أولًا', true); return } MX.cur = c; who = w; btn.setAttribute('data-mxbtn', '1');
-    el = document.createElement('div'); el.className = 'mxdock2'; el.dir = 'rtl'; el.innerHTML = `<div class="mxdt">${head()}</div><div class="mxdb"></div>`; document.body.appendChild(el);
-    const r = btn.getBoundingClientRect(), W0 = Math.min(720, innerWidth - 16);
-    if (innerWidth < 640) el.classList.add('sheet');
-    else { el.style.width = W0 + 'px'; el.style.left = Math.max(8, Math.min(innerWidth - W0 - 8, r.left + r.width / 2 - W0 / 2)) + 'px'; const up = r.top > innerHeight - r.bottom; if (up) el.style.bottom = innerHeight - r.top + 10 + 'px'; else el.style.top = r.bottom + 10 + 'px'; el.style.maxHeight = Math.max(320, (up ? r.top : innerHeight - r.bottom) - 22) + 'px' }
-    fill('');
-    el.addEventListener('input', e => { if (e.target.matches('.mxq')) fill(e.target.value.trim()) });
-    el.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.mxq')) { const f = $('.mxt', $('.mxdb', el)); if (f) f.click() } });
+    if (el) return close(); if (MX.hand) MX.hand.drop(); const c = MX.ctxFor(w); if (!c || !c.board || !c.board.map) return say('افتح حصة أولًا', true); MX.cur = c; who = w; btn.setAttribute('data-mxbtn', '1');
+    el = document.createElement('div'); el.className = 'mxmenu'; el.dir = 'rtl';
+    el.innerHTML = `<div class="mxbr">${BR.filter(b => toolsOf(b).length).map(b => `<button type="button" data-br="${b[0]}"><i>${MX.icoOf(b[1])}</i><span>${b[2]}</span></button>`).join('')}<div class="mxsw" title="شكل الأرقام والرموز في الأدوات"><button type="button" data-sw="ar" class="${ar() ? 'on' : ''}">١٢٣ س ص</button><button type="button" data-sw="en" class="${ar() ? '' : 'on'}">123 x y</button></div></div><div class="mxg"></div>`;
+    document.body.appendChild(el); const r = btn.getBoundingClientRect(), W0 = Math.min(820, innerWidth - 16);
+    if (innerWidth < 700) el.classList.add('sheet'); else { const up = r.top > innerHeight - r.bottom, room = (up ? r.top : innerHeight - r.bottom) - 20, side = room < 380; el.style.width = W0 + 'px'; el.style.height = Math.min(520, side ? innerHeight - 24 : room) + 'px'; el.style.left = Math.max(8, Math.min(innerWidth - W0 - 8, side ? (r.left > innerWidth / 2 ? r.left - W0 - 10 : r.right + 10) : r.left + r.width / 2 - W0 / 2)) + 'px'; if (side) el.style.top = Math.max(12, Math.min(innerHeight - 12 - Math.min(520, innerHeight - 24), r.top + r.height / 2 - 260)) + 'px'; else if (up) el.style.bottom = innerHeight - r.top + 10 + 'px'; else el.style.top = r.bottom + 10 + 'px' }
+    branch(BR.some(b => b[0] === cur) ? cur : 'num');
     el.addEventListener('click', e => {
-      if (e.target.closest('[data-x]')) return close();
-      const s = e.target.closest('[data-sys]'); if (s) { const x = SYS.find(y => y[0] === s.dataset.sys); MX.setDigits(x[2]); MX.setNt(x[3]); $('.mxdt', el).innerHTML = head(); fill(''); try { MX.cur.board.mark() } catch (er) { } return }
-      if (e.target.closest('[data-dr]')) { MX.setDir(MX.dirDef === 'rtl' ? 'ltr' : 'rtl'); $('.mxdt', el).innerHTML = head(); fill(''); return }
-      const st = e.target.closest('[data-st]'); if (st) { stage = st.dataset.st; LS.set('mx_stage', stage); el.querySelectorAll('[data-st]').forEach(b => b.classList.toggle('on', b === st)); fill(''); return }
-      if (e.target.closest('[data-back]')) return fill('');
-      if (e.target.closest('[data-tasks]')) { const w = who; close(); return MX.openTasks(w) }
-      const t = e.target.closest('[data-tile]'); if (!t || t.dataset.dragged) return; const k = t.dataset.tile; if (PAGES[k]) return page(k); close(); put(k);
+      const b = e.target.closest('[data-br]'); if (b) return branch(b.dataset.br); if (e.target.closest('[data-back]')) return branch(cur);
+      const s = e.target.closest('[data-sw]'); if (s) { MX.setDigits(s.dataset.sw); MX.setNt(s.dataset.sw); el.querySelectorAll('[data-sw]').forEach(x => x.classList.toggle('on', x === s)); return branch(cur) }
+      const t = e.target.closest('[data-tile]'); if (!t || t.dataset.dragged) return; const k = t.dataset.tile; if (t.dataset.page != null) return page(k); close(); MX.putTool(k);
     });
-    el.addEventListener('pointerdown', startDrag);
-    setTimeout(() => document.addEventListener('pointerdown', outside, true), 0); document.addEventListener('keydown', onKey);
-    if (innerWidth >= 900 && matchMedia('(hover:hover)').matches) setTimeout(() => { const i = el && $('.mxq', el); if (i) i.focus({ preventScroll: true }) }, 60);
+    el.addEventListener('pointerdown', startDrag); setTimeout(() => document.addEventListener('pointerdown', outside, true), 0); document.addEventListener('keydown', onKey);
   };
 
-  /* drag a tool from the menu and drop it where you want it (mouse and pen at once, finger after a short hold) */
+  /* drag a tool from the menu to its place (mouse and pen at once, finger after a short hold) */
   function startDrag(e) {
-    const t = e.target.closest('[data-tile]'); if (!t || e.button > 0 || PAGES[t.dataset.tile] || t.dataset.tile === 'move' || t.dataset.tile === 'calc') return;
+    const t = e.target.closest('[data-tile]'); if (!t || e.button > 0 || t.dataset.page != null || t.dataset.tile === 'calc') return;
     const x0 = e.clientX, y0 = e.clientY, touch = e.pointerType === 'touch'; let g = null, armed = !touch, hold = touch ? setTimeout(() => { armed = true; make(x0, y0); if (navigator.vibrate) navigator.vibrate(12) }, 260) : 0;
-    const make = (x, y) => { if (g) return; const cv = t.querySelector('canvas'); g = document.createElement('div'); g.className = 'mxghost'; if (cv) { const k = document.createElement('canvas'); k.width = cv.width; k.height = cv.height; k.getContext('2d').drawImage(cv, 0, 0); g.appendChild(k) } else g.textContent = t.innerText; document.body.appendChild(g); t.dataset.dragged = '1'; el.classList.add('dim'); at(x, y) };
-    const at = (x, y) => { g.style.transform = `translate(${x - 90}px,${y - 60}px)` };
+    const make = (x, y) => { if (g) return; const cv = t.querySelector('canvas'); g = document.createElement('div'); g.className = 'mxghost'; const k = document.createElement('canvas'); k.width = cv.width; k.height = cv.height; k.getContext('2d').drawImage(cv, 0, 0); g.appendChild(k); document.body.appendChild(g); t.dataset.dragged = '1'; el.classList.add('dim'); at(x, y) };
+    const at = (x, y) => { g.style.transform = `translate3d(${x - 95}px,${y - 60}px,0)` };
     const mv = ev => { if (ev.pointerId !== e.pointerId) return; if (!armed) { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 9) end(); return } if (!g) { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 8) return; make(ev.clientX, ev.clientY) } at(ev.clientX, ev.clientY); ev.preventDefault() };
-    const stopT = ev => { if (g) ev.preventDefault() };
-    const end = () => { clearTimeout(hold); removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', end); document.removeEventListener('touchmove', stopT); if (g) g.remove(); if (el) el.classList.remove('dim'); setTimeout(() => { delete t.dataset.dragged }, 60) };
-    const up = ev => { if (ev.pointerId !== e.pointerId) return; const had = !!g; end(); if (!had || !MX.cur) return; const r = MX.cur.board.host.getBoundingClientRect(); if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) return; const p = [(ev.clientX - r.left) / r.width * W, (ev.clientY - r.top) / r.height * H], k = t.dataset.tile; close(); put(k, p) };
+    const stopT = ev => { if (g) ev.preventDefault() }, end = () => { clearTimeout(hold); removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', end); document.removeEventListener('touchmove', stopT); if (g) g.remove(); if (el) el.classList.remove('dim'); setTimeout(() => { delete t.dataset.dragged }, 60) };
+    const up = ev => { if (ev.pointerId !== e.pointerId) return; const had = !!g; end(); if (!had || !MX.cur) return; const r = MX.cur.board.host.getBoundingClientRect(); if (ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom) return; const k = t.dataset.tile; close(); MX.putTool(k, [(ev.clientX - r.left) / r.width * W, (ev.clientY - r.top) / r.height * H]) };
     addEventListener('pointermove', mv, { passive: false }); addEventListener('pointerup', up); addEventListener('pointercancel', end); document.addEventListener('touchmove', stopT, { passive: false });
   }
 
-  const css = document.createElement('style');
-  css.textContent = `
-  .mxdock2{position:fixed;z-index:90;background:#fff;border:1px solid #e3e7f1;border-radius:22px;box-shadow:0 24px 70px -16px rgba(23,33,59,.5);display:flex;flex-direction:column;overflow:hidden;font-family:inherit;color:#17213b;transition:opacity .15s}
-  .mxdock2.dim{opacity:.12;pointer-events:none}
-  .mxdt{padding:12px 14px 8px;border-bottom:1px solid #eef1f7;display:flex;flex-direction:column;gap:9px}
-  .mxdh2{display:flex;align-items:center;gap:10px}.mxdh2 b{font-size:17px;white-space:nowrap}.mxq{flex:1;min-width:0;border:1.5px solid #dfe5ef;border-radius:12px;padding:8px 12px;font:inherit;font-size:15px;background:#f7f9fd}.mxq:focus{outline:0;border-color:#7b3fc4;background:#fff}
-  .mxsys{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.mxsys button{border:1.5px solid #e3e7f1;border-radius:12px;background:#fff;padding:5px 4px;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;color:#3b4763}.mxsys button b{font-size:13.5px}.mxsys button small{font-size:12px;color:#7a859c}
-  .mxsys button.on{border-color:#7b3fc4;background:#f4eefc;color:#5a2ea6}.mxsys button.dir{border-style:dashed}
-  .mxst{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}.mxst button{border:0;border-radius:999px;background:#f1f3f9;padding:5px 13px;font:inherit;font-size:13px;font-weight:700;color:#56617a;white-space:nowrap;cursor:pointer}.mxst button.on{background:#17213b;color:#fff}
-  .mxdb{overflow:auto;padding:4px 14px 14px;flex:1;overscroll-behavior:contain}
-  .mxdb .mxcat{margin:12px 2px 7px}.mxback{border:0;background:#f1f3f9;border-radius:9px;padding:4px 10px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
-  .mxchb{width:100%;border:0;border-radius:16px;background:linear-gradient(90deg,#7b3fc4,#4f6ff0);color:#fff;font:inherit;padding:11px 16px;margin-top:10px;display:flex;flex-direction:column;align-items:flex-start;gap:1px;cursor:pointer;text-align:start}.mxchb b{font-size:16px}.mxchb span{font-size:13px;opacity:.92}
-  .mxg2{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.mxg2.rec{grid-template-columns:repeat(6,1fr)}
-  .mxt{border:1.5px solid #e6eaf3;border-radius:14px;background:#fff;padding:6px 5px 7px;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:grab;font:inherit;transition:transform .12s,border-color .12s,box-shadow .12s;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-  .mxt:hover{border-color:var(--c);box-shadow:0 8px 18px -12px var(--c);transform:translateY(-2px)}.mxt:active{transform:scale(.97)}
-  .mxt canvas{width:100%;aspect-ratio:132/84;border-radius:9px;background:#fbfcff;pointer-events:none}.mxt i{font-style:normal;width:100%;aspect-ratio:132/84;border-radius:9px;display:grid;place-items:center;font-size:27px;color:var(--c);background:#f7f8fc}
-  .mxt span{font-size:13px;font-weight:700;line-height:1.25;text-align:center;color:#17213b}
-  .mxnone{padding:26px 10px;text-align:center;color:#6b7894}
-  .mxghost{position:fixed;left:0;top:0;z-index:99999;width:180px;padding:8px;background:#fff;border-radius:14px;box-shadow:0 18px 40px -10px rgba(23,33,59,.5);pointer-events:none;opacity:.93}.mxghost canvas{width:100%;display:block}
-  .mxdock2.sheet{left:0;right:0;bottom:0;max-height:82vh;border-radius:22px 22px 0 0;padding-bottom:env(safe-area-inset-bottom)}
-  .mxdock2.sheet .mxg2,.mxdock2.sheet .mxg2.rec{grid-template-columns:repeat(3,1fr)}.mxdock2.sheet .mxsys button b{font-size:12.5px}.mxdock2.sheet .mxsys button small{font-size:11px}
-  @media (prefers-reduced-motion:reduce){.mxt,.mxdock2{transition:none}}
-  `;
-  document.head.appendChild(css);
+  const css = document.createElement('style'); css.textContent = `
+  .mxmenu{position:fixed;z-index:9100;background:#fff;border:1px solid #e6e3f3;border-radius:22px;box-shadow:0 24px 70px -18px rgba(44,32,110,.5);display:flex;overflow:hidden;font-family:inherit;color:#17213b;transition:opacity .14s;animation:mxpop .14s ease-out}.mxmenu.dim{opacity:.1;pointer-events:none}
+  .mxbr{flex:0 0 206px;background:#f7f5fd;padding:10px;display:flex;flex-direction:column;gap:2px;overflow:auto;scrollbar-width:none}.mxbr>button{border:0;background:transparent;border-radius:13px;display:flex;align-items:center;gap:10px;padding:8px 9px;font:inherit;font-size:15px;font-weight:700;color:#3c4660;cursor:pointer;text-align:start;white-space:nowrap}
+  .mxbr>button i{font-style:normal;flex:0 0 36px;height:36px;border-radius:11px;background:#fff;color:#6b4ee6;display:grid;place-items:center;font-size:17px;font-weight:800;box-shadow:0 1px 3px rgba(60,40,140,.12)}.mxbr i em{font-style:normal}.mxbr i svg{width:21px;height:21px}.mxbr>button:hover{background:#ece8fb}.mxbr>button.on{background:#6b4ee6;color:#fff}
+  .mxsw{margin-top:auto;display:flex;background:#eae5fa;border-radius:11px;padding:3px;gap:2px}.mxsw button{flex:1;border:0;background:transparent;border-radius:9px;padding:6px 2px;font:inherit;font-size:13px;font-weight:700;color:#6a6390;cursor:pointer;white-space:nowrap}.mxsw button.on{background:#fff;color:#5636d8;box-shadow:0 1px 4px rgba(50,40,110,.18)}
+  .mxg{flex:1;min-width:0;overflow:auto;padding:14px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-content:start;overscroll-behavior:contain}
+  .mxt{border:0;background:transparent;border-radius:16px;padding:0 0 6px;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:grab;font:inherit;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.mxt canvas,.mxt i{width:100%;aspect-ratio:300/184;border-radius:14px;background:#f8f8fc;pointer-events:none;transition:box-shadow .12s,background .12s;font-style:normal;display:grid;place-items:center;font-size:30px;color:#6b4ee6;font-weight:800}
+  @media (hover:hover){.mxt:hover canvas,.mxt:hover i{background:#fff;box-shadow:0 0 0 2px #8d78f2}}.mxt:active{transform:scale(.97)}.mxt span{font-size:14px;font-weight:700;line-height:1.3;text-align:center;color:#26304c;padding:0 2px}.mxt[data-page] span:after{content:" ‹";color:#8d78f2}
+  .mxbk{grid-column:1/-1;display:flex;align-items:center;gap:10px;font-size:16px}.mxbk button{border:0;background:#f1eefc;color:#5636d8;border-radius:11px;width:40px;height:36px;font:inherit;font-size:19px;font-weight:800;cursor:pointer}.mxgh{grid-column:1/-1;font-size:14px;font-weight:800;color:#8a82ad;padding-top:6px}
+  .mxghost{position:fixed;left:0;top:0;z-index:99999;width:190px;pointer-events:none;filter:drop-shadow(0 14px 18px rgba(44,32,110,.35))}.mxghost canvas{width:100%;display:block}
+  .mxmenu.sheet{left:0;right:0;bottom:0;height:min(72vh,560px);border-radius:22px 22px 0 0;flex-direction:column;padding-bottom:env(safe-area-inset-bottom)}.mxmenu.sheet .mxbr{flex:none;flex-direction:row;overflow-x:auto;padding:10px;gap:6px}.mxmenu.sheet .mxbr>button{padding:6px 12px 6px 14px;font-size:14px;flex:none;background:#fff}.mxmenu.sheet .mxbr>button.on{background:#6b4ee6}.mxmenu.sheet .mxbr>button i{flex-basis:28px;height:28px;font-size:14px;box-shadow:none;background:#f1eefc}.mxmenu.sheet .mxsw{margin:0;flex:none;align-items:center}.mxmenu.sheet .mxsw button{padding:6px 10px}.mxmenu.sheet .mxg{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:12px}.mxmenu.sheet .mxt span{font-size:12.5px}
+  @media (prefers-reduced-motion:reduce){.mxmenu{animation:none}}`; document.head.appendChild(css);
 })(window);

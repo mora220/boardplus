@@ -3265,8 +3265,8 @@ function trace(ctx, p, k) {
 }
 const isAr = s => /[؀-ۿ]/.test(s);
 /* ======================= math tools (from BoardMath), loaded on demand ======================= */
-const MXL = { p: null }, MXV = '86996640';
-const MXN = ['expr', 'fm', 'draw', 'ui', 'ed', 'more', 'more-ed', 'calc', 'smooth', 'live', 'mani', 'geo', 'alg', 'cas', '3d', 'task', 'dock'];
+const MXL = { p: null }, MXV = 'fe3c4e20';
+const MXN = ['expr', 'fm', 'draw', 'ui', 'more', 'calc', 'smooth', 'live', 'hand', 'mani', 'geo', 'alg', 'cas', '3d', 'func', 'bars', 'dock'];
 function mxAhead() { if (MXL.p || MXL.ah) return; MXL.ah = 1; MXN.map(n => `math/mx-${n}.js?v=${MXV}`).concat('math/mx.css?v=' + MXV).forEach(u => { const l = document.createElement('link'); l.rel = 'prefetch'; l.href = u; document.head.appendChild(l) }) }
 setTimeout(function look() { try { if (ROLE === 't' && T.code) return mxAhead() } catch (e) {} setTimeout(look, 15000) }, 9000);
 function mxLoad() {
@@ -3343,7 +3343,7 @@ function drawStamp(ctx, s, k) {
     ctx.fillStyle = '#e07b16'; ctx.font = `700 ${z * .9}px "Readex Pro",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(EN ? '?' : '؟', x, y);
   }
 }
-function paintMap(ctx, map, k) { if (!map) return; const lf = window.MXLIFT && MXLIFT.get(map); if (lf && lf.paint(ctx, map, k)) return; const hid = window.MXHIDE; [...map.keys()].sort().forEach(id => { if (hid && hid.size && hid.has(id)) return; drawStroke(ctx, map.get(id), k) }) }
+function paintMap(ctx, map, k) { if (!map) return; const lf = window.MXLIFT && MXLIFT.get(map); if (lf && lf.paint(ctx, map, k)) return; const hid = ctx.canvas.classList.contains('lyr') && window.MXHIDE; [...map.keys()].sort().forEach(id => { if (hid && hid.size && hid.has(id)) return; drawStroke(ctx, map.get(id), k) }) }
 function bgRect(img, tr) {
   if (tr && tr.w > 0) return { x: tr.x, y: tr.y, w: tr.w, h: tr.w * img.height / img.width };
   const r = Math.min(W / img.width, H / img.height), w = img.width * r, h = img.height * r; return { x: (W - w) / 2, y: (H - h) / 2, w, h };
@@ -3813,7 +3813,8 @@ function flushThumbs() {
   });
   thumbQ.clear();
 }
-function baseChanged() { baseDirty = true; tBoard && tBoard.mark('t'); tBoard && tBoard.mark('bg'); fBoard && (fBoard.mark('t'), fBoard.mark('bg')); queueThumb() }
+let baseLater = 0; const mxMine = (map, key) => { const o = key && ACTIVE.has(key) && map.get(key); return !!(o && o.t === 'mx') };          // my own math tool, still in my hand
+function baseChanged(key) { if (mxMine(T.tMap, key)) { clearTimeout(baseLater); baseLater = setTimeout(() => { baseDirty = true; fBoard && fBoard.mark('t'); queueThumb() }, 500); return } baseDirty = true; tBoard && tBoard.mark('t'); tBoard && tBoard.mark('bg'); fBoard && (fBoard.mark('t'), fBoard.mark('bg')); queueThumb() }
 
 function initTeacherUI() {
   if (tBoard) return;
@@ -3938,11 +3939,9 @@ function attach(code, watch) {
   }));
   T.unsubs.push(DB.onValue(b + '/imgs', async v => { IMGS.raw = v || {}; const m = await loadMore(v); if (IMGS.raw !== (v || {}) && v) return; T.bg.more = m; baseChanged() }));
   T.unsubs.push(DB.onValue(b + '/bgImg', async src => { T.bg.img = await loadImg(src); baseChanged(); if (!T.bg.img) { if (IE.on) placeBox() } else if (IE.pending) { IE.pending = false; imgEdit(true) } else if (IE.on) placeBox() }));
-  T.unsubs.push(syncMap(b + '/tStrokes', T.tMap, () => baseChanged()));
+  T.unsubs.push(syncMap(b + '/tStrokes', T.tMap, (kind, key) => baseChanged(key)));
   T.unsubs.push(DB.onChild(b + '/roster', { add: addStudent, change: updStudent, remove: dropStudent }));
   T.unsubs.push(DB.onValue(b + '/show', v => T.showP && T.showP(v)));
-  T.unsubs.push(DB.onValue(b + '/mxq', q => { if (!(q && q.st === 'run') && !(window.MX && MX.taskSignal)) return; mxLoad().then(M => { if (ROLE === 't') M.taskSignal('t', q) }).catch(() => {}) }));
-  T.unsubs.push(() => { if (window.MX && MX.taskSignal) MX.taskSignal('t', null) });
   RACE.open = false; T.unsubs.push(...raceSub(b, true));
   T.unsubs.push(DB.onValue(b + '/clist', v => { T.clist = v || null; renderClsChip(); attSync() }));
   T.unsubs.push(DB.onValue(b + '/per', v => { T.per = +v || 0; renderClsChip(); attSync() }));
@@ -12589,12 +12588,10 @@ async function studentJoin(code, name) {
   S.unsubs.push(DB.onValue(`${b}/pts/${sid}`, v => { S.myPts.b = sumVals(v); setPts() }));
   S.unsubs.push(DB.onValue(`${b}/qpts/${sid}`, v => { S.myPts.q = sumVals(v); setPts() }));
   S.unsubs.push(DB.onValue(`${b}/quiz`, stuQuiz));
-  S.unsubs.push(DB.onValue(`${b}/mxq`, async q => { if (!q && !(window.MX && MX.taskSignal)) return; const M = await mxLoad().catch(() => null); if (!M) return; const me = q && q.st === 'run' ? await DB.get(`${b}/mxr/${sid}`).catch(() => null) : null; if (ROLE === 's') M.taskSignal('s', q, me) }));
-  S.unsubs.push(() => { if (window.MX && MX.taskSignal) MX.taskSignal('s', null) });
   S.unsubs.push(DB.onValue(`${b}/game`, stuGame));
   S.unsubs.push(DB.onValue(`${b}/tinfo/lang`, l => { if ((l === 'en' || l === 'ar') && l !== LANG) { ls.set('rb_lang', l); location.reload() } }));
   S.unsubs.push(syncMap(b + '/tStrokes', S.tMap, () => S.board.mark('t'), () => S.board && S.board.mark('t')));
-  S.unsubs.push(syncMap(`${b}/sb/${sid}`, S.mine, () => S.board.mark('s')));
+  S.unsubs.push(syncMap(`${b}/sb/${sid}`, S.mine, (kind, key) => { if (!mxMine(S.mine, key)) S.board.mark('s') }));
   let lastT = 0;
   let lastCheer = 0;
   S.unsubs.push(syncMap(`${b}/mk/${sid}`, S.marks, (kind, key) => {
@@ -14593,7 +14590,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '4b08ba7c7f';
+const BUILD = 'acd147e3f2';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();

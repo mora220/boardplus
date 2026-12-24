@@ -5,7 +5,7 @@
 (function (G) {
   'use strict';
   const MX = G.MX; if (!MX || !MX.LIVE || MX.GEO) return;
-  const R = MX.R, SZ = MX.SZ, U = MX.U, { fr, alpha, clamp, INK, SANS, TAU } = U, LIVE = MX.LIVE, H = MX.liveH;
+  const R = MX.R, SZ = MX.SZ, U = MX.U, { fr, alpha, clamp, INK, SANS, TAU } = U, LIVE = MX.LIVE;
   const say = (m, r) => { try { toast(m, r) } catch (e) { } }, r2 = v => Math.round(v * 100) / 100, r1 = v => Math.round(v * 10) / 10;
   const UN = 40, hyp = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), COLS = ['#2f5bd3', '#1f9d55', '#e07b16', '#7b3fc4', '#0e9f9f', '#d6336c'];
 
@@ -103,7 +103,7 @@
         labels.push([d.qz ? '؟' : MX.dig(RD.has(o.i) ? RD.get(o.i) : Math.round(v.v)) + '°', v.b.x + Math.cos(md) * (rr + 22), v.b.y + Math.sin(md) * (rr + 18), cl]);
       } else if (v.k === 'd') { const mx = (v.a.x + v.b.x) / 2, my = (v.a.y + v.b.y) / 2, L = hyp(v.a, v.b) || 1; let nx = -(v.b.y - v.a.y) / L, ny = (v.b.x - v.a.x) / L; if (ny > 0 || (ny === 0 && nx < 0)) { nx = -nx; ny = -ny } labels.push([d.qz ? '؟' : MX.dig(r1(v.v)), mx + nx * 20, my + ny * 18, col(o, '#0b6bcb')]) }
       else if (v.k === 'ar') labels.push([d.qz ? '؟' : 'المساحة ' + MX.dig(r1(v.v)), v.x, v.y, col(o, '#7b3fc4')]) });
-    labels.forEach(([t, x, y, cl]) => { c.font = `700 19px ${SANS}`; const w = c.measureText(t).width + 12; c.fillStyle = 'rgba(255,255,255,.86)'; c.beginPath(); c.roundRect ? c.roundRect(x - w / 2, y - 13, w, 26, 8) : c.rect(x - w / 2, y - 13, w, 26); c.fill(); c.fillStyle = cl; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = /[ء-ي]/.test(t) ? 'rtl' : 'ltr'; c.fillText(t, x, y + 1) });
+    labels.forEach(([t, x, y, cl]) => { c.font = `700 19px ${SANS}`; const w = c.measureText(t).width + 12; c.fillStyle = 'rgba(255,255,255,.86)'; c.beginPath(); c.roundRect ? c.roundRect(x - w / 2, y - 13, w, 26, 8) : c.rect(x - w / 2, y - 13, w, 26); c.fill(); c.fillStyle = cl; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = /[ء-ي]/.test(t) || MX.nt === 'ar' ? 'rtl' : 'ltr'; c.fillText(t, x, y + 1) });
     /* equations of lines and circles, and the results list (ratios, products, sums) in the corner */
     const X1 = x => r2((x - cx) / UN), Y1 = y => r2((cy - y) / UN), sg = v => v < 0 ? ` - ${-v}` : v > 0 ? ` + ${v}` : '', chip = (t, x, y, cl, al, z) => { const b = MX.fmSize(t, z || 23), w = b.w + 16, h = b.h + 10; x = clamp(al ? x : x - w / 2, 6, W - w - 6); y = clamp(y - h / 2, 6, Hh - h - 6); c.fillStyle = 'rgba(255,255,255,.92)'; c.strokeStyle = alpha(cl, .45); c.lineWidth = 1.5; c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, 9) : c.rect(x, y, w, h); c.fill(); c.stroke(); U.fm(c, t, x + w / 2, y + h / 2, z || 23, cl); return h };
     ob.forEach(o => { const v = V.get(o.i); if (!v || o.h || v.k !== 'eq') return; const l = v.o, by = ob0.find(z => z.i === o.l) || {}, cl = by.cl || (l.k === 'c' ? '#1a8a4a' : '#22304f'); if (d.qz) return chip('?', l.k === 'c' ? l.x : (l.x1 + l.x2) / 2, l.k === 'c' ? l.y - l.r - 24 : (l.y1 + l.y2) / 2 - 24, cl);
@@ -117,7 +117,7 @@
     if (d.pv) { c.strokeStyle = '#e07b16'; c.lineWidth = 2.5; c.setLineDash([7, 6]); c.beginPath(); if (d.pv[4]) c.arc(d.pv[0], d.pv[1], Math.hypot(d.pv[2] - d.pv[0], d.pv[3] - d.pv[1]), 0, TAU); else { c.moveTo(d.pv[0], d.pv[1]); c.lineTo(d.pv[2], d.pv[3]) } c.stroke(); c.setLineDash([]) }
     c.restore();
   };
-  SZ.geo = () => [1040, 700]; MX.kinds.geo = { label: 'هندسة ديناميكية' };
+  SZ.geo = d => d && d.w0 ? [d.w0, d.h0] : [1040, 700]; MX.kinds.geo = { label: 'هندسة ديناميكية' };
 
   /* ---------- tools ---------- */
   const TL = {
@@ -260,22 +260,10 @@
       if (moved) return A.endLive(); const s = g.p != null ? g.p : g.sel; if ((SEL.get(A.id) || null) !== (s == null ? null : s)) { if (s == null) SEL.delete(A.id); else SEL.set(A.id, s); MX.livePanel() }
     },
     slide(k, v, o) { const ob = (o.d || {}).ob || [], q = ob.find(z => z.i === CUR); return { ob: ob.map(z => PF[z.t] && (z.i === CUR || (q && q.gr && z.gr === q.gr)) ? Object.assign({}, z, { [PF[z.t][0]]: v }) : z) } },
-    ui(o, A) {
-      const d = o.d || {}, ob = d.ob || [], tl = TOOL.get(A.id) || 'move', T = TL[tl], V = solve(ob), left = typeof T[3] === 'number' && T[3] < 9 && (d.pk || []).length ? ` — باقي ${A.dig(T[3] - d.pk.length)}` : '';
-      if (d.pen === 1) return `<p class="mxlnote">الكتابة فوق الرسم مفعّلة.</p><div class="mxlrow2">${H.btn('hand', '✋ رجّع أدوات الهندسة', 'big')}</div>`;
-      const vis = ob.filter(z => !z.h), so = tl === 'move' && ob.find(z => z.i === SEL.get(A.id)), pf = so && (PF[so.t] || (so.gr && PF[(ob.find(z => z.gr === so.gr && PF[z.t]) || {}).t])), po = so && (PF[so.t] ? so : ob.find(z => z.gr === so.gr && PF[z.t])), hasPO = ob.some(z => z.t === 'PO'), txt = t => t.replace(/\{([^{}]*)\}/g, (m, f) => f ? A.fm(f, 17) : ''), hid = ob.some(z => z.h === 2); CUR = so ? so.i : null; if (!(TABS.find(t => t[0] === TAB)[2].includes(tl))) TAB = (TABS.find(t => t[2].includes(tl)) || TABS[0])[0];
-      return H.seg(TABS.map(t => ['tb:' + t[0], t[1], t[0]]), TAB) + `<div class="mxgt">${TABS.find(t => t[0] === TAB)[2].map(k => `<button data-l="tl:${k}" class="${k === tl ? 'on' : ''}" title="${TL[k][2]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg><span>${TL[k][1]}</span></button>`).join('')}</div>`
-        + `<p class="mxlnote hint">${T[2]}${left}</p>`
-        + (PVS[tl] ? H.row(PNM[tl], H.seg(PVS[tl].map(v => ['pv:' + v, A.dig(String(v).replace('-', '−')) + (tl === 'rot' ? '°' : ''), v]), PAR[tl])) : '')
-        + (so ? `<div class="mxsel"><b>${txt(say1(ob, so, o.nt === 'ar'))}</b>${pf ? `<label class="mxsl"><span>${pf[4]}</span><input type="range" dir="ltr" data-rg="sp" min="${pf[1]}" max="${pf[2]}" step="${pf[3]}" value="${po[pf[0]]}"><output>${A.dig(String(po[pf[0]]))}</output></label>` : ''}<div class="mxlrow2">${COLS.map(c => `<button data-l="cl:${c}" class="mxcl${so.cl === c ? ' on' : ''}" style="--c:${c}" title="لون"></button>`).join('')}${H.btn('hs', '🙈 إخفاء')}${H.btn('ds', '🗑 حذف', 'red')}</div></div>` : '')
-        + (vis.length > 1 ? `<div class="mxlrow2">${H.btn('s0', '⏮')}${H.btn('s-', '◀')}<b class="mxlv1">${A.dig((d.st || vis.length) + ' / ' + vis.length)}</b>${H.btn('s+', '▶')}${H.btn('pl', '🎬 أعد البناء', 'big')}${hasPO ? H.btn('an', '🏃 حرّك النقطة') : ''}</div>${d.st ? `<p class="mxlnote">${txt(say1(ob, vis[d.st - 1], o.nt === 'ar'))}</p>` : ''}` : '')
-        + `<details class="mxrd"${ob.length ? '' : ' open'}><summary>📐 نظريات جاهزة تتحرك (${A.dig(Object.keys(READY).length)})</summary>${RGRP.map(([t, L]) => `<div class="mxcat">${t}</div><div class="mxlrow2">${L.map(k => H.btn('rd:' + k, READY[k][0])).join('')}</div>`).join('')}</details>`
-        + `<div class="mxlrow2">${H.btn('g', d.g === 0 ? 'أظهر الشبكة' : 'أخفِ الشبكة')}${H.btn('ax', d.ax ? 'أخفِ المحاور' : 'المحاور')}${d.ax ? H.btn('co', d.co ? 'أخفِ الإحداثيات' : 'الإحداثيات') : ''}${H.btn('sn', d.sn ? '🧲 الالتقاط شغال' : '🧲 التقاط الشبكة')}${H.btn('qz', d.qz ? '👁 أظهر القياسات' : '؟ أخفِ القياسات')}${hid ? H.btn('sh', '👁 أظهر المخفي') : ''}${H.btn('pen', '✏️ اكتب فوقه')}${H.btn('clr', '🧹 مسح الكل', 'red')}</div>`;
-    },
     act(a, o, A) {
-      const d = o.d || {}, f = fr(o.p), w = f[2] - f[0], h = f[3] - f[1];
+      const d = o.d || {}, f = fr(o.p);
       if (a.startsWith('tl:')) { TOOL.set(A.id, a.slice(3)); if ((d.pk || []).length) A.set({ pk: null }); return MX.livePanel() }
-      if (a.startsWith('rd:')) { TOOL.set(A.id, 'move'); SEL.delete(A.id); return A.set({ ob: place(READY[a.slice(3)][1](), w, h), pk: null, ax: 0, st: null }) }
+      if (a.startsWith('rd:')) { TOOL.set(A.id, 'move'); SEL.delete(A.id); const n = MX.GEO.make(a.slice(3)), k = Math.min((W - 60) / n.d.w0, (H - 160) / n.d.h0, 1.5), pw = n.d.w0 * k, ph = n.d.h0 * k, x = clamp((f[0] + f[2] - pw) / 2, 10, W - pw - 10), y = clamp(f[1], 10, H - 134 - ph); return A.set(Object.assign({ pk: null, ax: 0, st: null }, n.d), { p: [x, y, x + pw, y + ph].map(Math.round) }) }
       if (a.startsWith('tb:')) { TAB = a.slice(3); if (!TABS.find(t => t[0] === TAB)[2].includes(TOOL.get(A.id) || 'move')) TOOL.set(A.id, 'move'); if ((d.pk || []).length) A.set({ pk: null }); return MX.livePanel() } if (a.startsWith('pv:')) { PAR[TOOL.get(A.id)] = +a.slice(3); return MX.livePanel() }
       const ob = d.ob || [], vis = ob.filter(z => !z.h), n = vis.length, id = SEL.get(A.id), one = f => A.set({ ob: ob.map(z => z.i === id ? f(z) : z) });
       if (a.startsWith('cl:')) return one(z => Object.assign({}, z, { cl: a.slice(3) })); if (a === 'hs') { SEL.delete(A.id); return one(z => Object.assign({}, z, { h: 2 })) } if (a === 'sh') return A.set({ ob: ob.map(z => z.h === 2 ? Object.assign({}, z, { h: 0 }) : z) }); if (a === 'ds') { SEL.delete(A.id); return A.set({ ob: drop(ob, id), pk: null }) }
@@ -287,9 +275,20 @@
     }
   };
   MX.GEO = { solve, READY };
-  MX.TILES.push(['geo', '📐', 'هندسة ديناميكية', 'ابنِ نقاطًا ومستقيمات ودوائر وحرّكها', '#0e9f9f']);
-  MX.CATS.find(c => c[0] === 'هندسة')[1].unshift('geo');
-  MX.SAMPLE = Object.assign(MX.SAMPLE || {}, { geo: { k: 'geo', d: { ob: READY.cc[1](), g: 0 }, p: [0, 0, 920, 640], now: 1, put: { d: { ob: [] }, p: null } } });
-  { const st = document.createElement('style'); st.textContent = `.mxsel{border:1.5px solid #e3d8f6;background:#faf7ff;border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:7px;font-size:14px}.mxsel .mxsl{padding:0;font-size:13px}.mxsel .mxsl span{font-weight:700}.mxlp .mxlb .mxcl{width:26px;height:26px;min-width:26px;padding:0;border-radius:50%;background:var(--c);border:3px solid #fff;box-shadow:0 0 0 1px #ccd3e2}.mxlp .mxlb .mxcl.on{box-shadow:0 0 0 2.5px var(--c)}`; document.head.appendChild(st) }
-  MX.INFO = Object.assign(MX.INFO || {}, { geo: ['ms', 'جيوجبرا هندسة انعكاس دوران انسحاب تمدد تناظر متجه قطع ناقص مكافئ زائد أثر أويلر انشاء دائرة عمودي موازي منصف مماس نظرية فيثاغورس تقاطع مضلع'] });
+  /* ---------- the bar: one button per family, like the toolbar of GeoGebra ---------- */
+  const FAM = [['p', 'نقاط', ['pt', 'mid']], ['l', 'خطوط', ['seg', 'line', 'ray', 'vec', 'perp', 'para', 'pbis', 'abis', 'tan']], ['s', 'أشكال', ['poly', 'rg', 'circ', 'cr', 'c3', 'ell', 'par', 'hyp']], ['m', 'قياس', ['ang', 'len', 'area', 'rat', 'eq']], ['t', 'تحويلات', ['refl', 'rot', 'tra', 'dil', 'sym', 'loc']]], LASTT = { p: 'pt', l: 'seg', s: 'circ', m: 'ang', t: 'refl' };
+  MX.BAR.geo = function (o, A) {
+    const B = MX.B, d = o.d || {}, ob = d.ob || [], tl = TOOL.get(A.id) || 'move', T = TL[tl], vis = ob.filter(z => !z.h), so = tl === 'move' && ob.find(z => z.i === SEL.get(A.id)), po = so && (PF[so.t] ? so : ob.find(z => z.gr && z.gr === so.gr && PF[z.t])), pf = po && PF[po.t], sv = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg>`, hid = ob.some(z => z.h === 2); CUR = so ? so.i : null;
+    if (tl !== 'move') B.hint(T[2] + (typeof T[3] === 'number' && T[3] < 9 && (d.pk || []).length ? ` (باقي ${A.dig(T[3] - d.pk.length)})` : ''), 1);
+    return B.b(sv('move'), 'تحريك', 'tl:move', { on: tl === 'move' }) + FAM.map(([f, n, L]) => { const on = L.includes(tl); if (on) LASTT[f] = tl; return B.pop(sv(LASTT[f]), n, 'f' + f, `<div class="pg">${L.map(k => B.ti(sv(k), TL[k][1], 'tl:' + k, k === tl)).join('')}</div>`, { on }) }).join('') + B.pop('∴', 'نظريات', 'rd', RGRP.map(([t, L]) => B.hd(t) + B.rw(...L.map(k => B.pk(READY[k][0], 'rd:' + k)))).join('')) + B.sp
+      + (PVS[tl] ? B.sg(PNM[tl], PVS[tl].map(v => ['pv:' + v, A.dig(String(v).replace('-', '−')) + (tl === 'rot' ? '°' : ''), v]), PAR[tl]) + B.sp : '') + (pf ? B.rg(pf[4], 'sp', po[pf[0]], pf[1], pf[2], pf[3]) : '') + (so ? B.pop(`<i class="dt" style="background:${so.cl || '#2f5bd3'}"></i>`, 'لون', 'cl', `<div class="pr">${COLS.map(c => `<button type="button" class="pc pk0${so.cl === c ? ' on' : ''}" data-l="cl:${c}" style="--c:${c}"></button>`).join('')}</div>`) + B.b('◌', 'إخفاء', 'hs') + B.sp : '')
+      + (vis.length > 2 ? B.pop('▶', 'خطوات الرسم', 'rp', B.rw(B.b('⏮', 'الأولى', 's0'), B.st('الخطوة', 's-', A.dig((d.st || vis.length) + '/' + vis.length), 's+'), B.b('▶', 'شاهد البناء', 'pl'), ob.some(z => z.t === 'PO') ? B.b('↻', 'حرّك النقطة', 'an') : '')) : '')
+      + B.pop('⊞', 'عرض', 'vw', B.rw(B.b('▦', 'الشبكة', 'g', { on: d.g !== 0 }), B.b('┼', 'المحاور', 'ax', { on: d.ax }), d.ax ? B.b('⌗', 'الإحداثيات', 'co', { on: d.co }) : '', B.b('∩', 'التقاط الشبكة', 'sn', { on: d.sn }), B.b('؟', d.qz ? 'أظهر القياسات' : 'أخفِ القياسات', 'qz', { on: d.qz }), hid ? B.b('◉', 'أظهر المخفي', 'sh') : '', B.b('↺', 'امسح الرسم', 'clr')));
+  };
+  Object.assign(LIVE.geo, {
+    holds(o, x, y, w, h) { const id = MX.hand.cur && MX.hand.cur.id, d = o.d || {}; if ((TOOL.get(id) || 'move') !== 'move') return true; const ob = d.ob || [], V = solve(ob); return !!(near(ob, V, x, y, 26) || hitObj(ob, V, x, y, ['l', 'c'])[0] || ob.find(z => { const v = V.get(z.i); return v && v.k === 'g' && !z.h && inG(v.pts, x, y) })) },
+    tap(o, x, y, w, h, A) { if (SEL.get(A.id) != null) { SEL.delete(A.id); MX.livePanel() } },
+    del(o, A) { const id = SEL.get(A.id); if (id == null || !((o.d || {}).ob || []).some(z => z.i === id)) return false; LIVE.geo.act('ds', o, A); return true }, leave(o, A) { TOOL.delete(A.id); SEL.delete(A.id); if ((o.d.pk || []).length) { const n = Object.assign({}, o, { d: Object.assign({}, o.d, { pk: null }) }); A.board.map.set(A.id, n); A.board.sink.write(A.id, n) } }
+  });
+  MX.SAMPLE = Object.assign(MX.SAMPLE || {}, { geo: { make: () => ({ k: 'geo', d: { ob: place(READY.sum[1](), 1040, 700), w0: 1040, h0: 700 } }), pic: () => ({ k: 'geo', d: { ob: READY.cc[1](), g: 0 }, p: [0, 0, 920, 640] }) }, thm: { pic: () => ({ k: 'geo', d: { ob: READY.py[1](), g: 0 }, p: [0, 0, 920, 640] }) } }); MX.GEO.RGRP = RGRP; MX.GEO.make = k => { const ob = READY[k][1](), X = [], Y = []; solve(ob).forEach(v => { if (!v) return; if (v.k === 'p') { X.push(v.x); Y.push(v.y) } if (v.k === 'c') { X.push(v.x - v.r, v.x + v.r); Y.push(v.y - v.r, v.y + v.r) } if (v.k === 'g') v.pts.forEach(p => { X.push(p.x); Y.push(p.y) }) }); const a = Math.max(0, Math.min(...X)) - 80, b = Math.max(0, Math.min(...Y)) - 80, w0 = Math.round(Math.min(920, Math.max(...X)) - a + 80), h0 = Math.round(Math.min(640, Math.max(...Y)) - b + 80); return { k: 'geo', d: { ob: ob.map(o => o.t === 'P' ? Object.assign({}, o, { x: o.x - a, y: o.y - b }) : Object.assign({}, o)), g: 0, w0, h0 } } }; MX.scaleWhole('geo');
 })(window);

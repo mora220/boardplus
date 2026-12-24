@@ -631,8 +631,8 @@ import feat_lockview
 s = feat_lockview.apply(s, _r1)
 import feat_mxsmooth
 s = feat_mxsmooth.apply(s, _r1)
-import feat_mxtask
-s = feat_mxtask.apply(s, _r1)
+import feat_mxhand
+s = feat_mxhand.apply(s, _r1)
 
 # sanity: no leftovers
 for bad in ['__AVATAR__', 'ADMIN_HASH', 'ADMIN_EMAIL', 'emailOf(', 'createUser(', 'AVATAR_SRC', 'quizragab.html', "'teacher/q"]:

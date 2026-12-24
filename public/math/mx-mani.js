@@ -1,12 +1,12 @@
-/* BoardPlus: free manipulatives (Polypad-style) — one "tray" object on the board holds many pieces you drag by hand:
-   base-ten blocks (break a ten into ones, group ten ones into a ten), algebra tiles (flip the sign, remove zero pairs),
-   pattern blocks and tangram (rotate, flip), and a coordinate plane (tap to place points).
-   Pieces live in o.d.items = [{ t, x, y, a, f, n }] (local px, centre-based) and sync / undo like every board object. */
+/* BoardPlus: free pieces (like Polypad) — no tray and no window: the pieces stand on the board itself and one object holds them.
+   Base-ten blocks, algebra tiles, fraction bars and circles, ± counters, number rods, money, pattern blocks, tangram, girih tiles
+   and the coordinate plane. Pieces are o.d.items = [{ t, x, y, a, f, n, v }], local to the frame, scaled by d.zm; the frame
+   always hugs the pieces. While nobody has moved a piece by hand (d.tidy !== 0) new pieces arrange themselves. */
 (function (G) {
   'use strict';
   const MX = G.MX; if (!MX || !MX.LIVE || MX.MANI) return;
   const R = MX.R, SZ = MX.SZ, U = MX.U, { fr, alpha, clamp, INK, SANS, TAU } = MX.U, LIVE = MX.LIVE;
-  const H = MX.liveH, say = (m, r) => { try { toast(m, r) } catch (e) { } };
+  const say = (m, r) => { try { toast(m, r) } catch (e) { } };
   const rnd = n => Math.floor(Math.random() * n), r3 = v => Math.round(v * 10) / 10;
 
   /* ---------- piece shapes (polygons around the centre, before rotation) ---------- */
@@ -16,7 +16,7 @@
   const cen = P => { const c = P.reduce((a, p) => [a[0] + p[0], a[1] + p[1]], [0, 0]).map(v => v / P.length); return P.map(p => [p[0] - c[0], p[1] - c[1]]) };
   const h3 = Math.sqrt(3) / 2, q2 = Math.SQRT2;
   const SHAPE = {
-    u: rect(DU, DU), r: rect(DU, DU * 10), f: rect(DU * 10, DU * 10), k: rect(DU * 10, DU * 10),
+    u: rect(DU, DU), r: rect(DU, DU * 10), f: rect(DU * 10, DU * 10), k: [[-140, -76], [-76, -140], [140, -140], [140, 76], [76, 140], [-140, 140]],
     a1: rect(AS, AS), ax: rect(AS, AX), ax2: rect(AX, AX),
     hex: reg(6, PS), tri: cen([[0, 0], [PS, 0], [PS / 2, -PS * h3]]), sq: rect(PS, PS), trap: cen([[0, 0], [2 * PS, 0], [1.5 * PS, -PS * h3], [.5 * PS, -PS * h3]]),
     rh: cen([[0, 0], [PS, 0], [1.5 * PS, -PS * h3], [.5 * PS, -PS * h3]]), th: cen([[0, 0], [PS, 0], [PS + PS * Math.cos(Math.PI / 6), -PS / 2], [PS * Math.cos(Math.PI / 6), -PS / 2]]),
@@ -96,53 +96,56 @@
   const SPEC = new Set(['fb', 'fc', 'ct', 'rd', 'mn', 'mc', 'gd', 'gp', 'gh', 'gb', 'gr']);
   function piece(c, it, sel, X, Y, d) {
     if (SPEC.has(it.t)) return special(c, it, sel, X, Y, d || {});
+    if (it.t === 'k') { const S = 216, q = 64, x = X + it.x - 140, y = Y + it.y - 76, u = S / 10, v = q / 10, col = COL.k, F = (pts, f) => { c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fillStyle = f; c.fill() };
+      c.save(); F([[x, y], [x + S, y], [x + S, y + S], [x, y + S]], col); F([[x, y], [x + q, y - q], [x + S + q, y - q], [x + S, y]], '#9a63dc'); F([[x + S, y], [x + S + q, y - q], [x + S + q, y + S - q], [x + S, y + S]], '#5d2c9b'); c.strokeStyle = 'rgba(255,255,255,.45)'; c.lineWidth = 1; c.beginPath();
+      for (let i = 0; i <= 10; i++) { c.moveTo(x + i * u, y + S); c.lineTo(x + i * u, y); c.lineTo(x + i * u + q, y - q); c.moveTo(x, y + i * u); c.lineTo(x + S, y + i * u); c.lineTo(x + S + q, y + i * u - q); c.moveTo(x + i * v, y - i * v); c.lineTo(x + S + i * v, y - i * v); c.lineTo(x + S + i * v, y + S - i * v) } c.stroke(); c.restore(); return }
     const P = MX.maniPoly(it).map(([x, y]) => [X + x, Y + y]), col = it.n ? '#e0463a' : (COL[it.t] || '#888');
     c.save(); c.beginPath(); P.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath();
-    c.fillStyle = it.t === 'k' ? alpha(col, .25) : col; c.fill();
-    c.lineWidth = sel ? 4 : 2; c.strokeStyle = sel ? '#e07b16' : alpha('#000000', .45); c.stroke();
+    c.fillStyle = col; c.fill(); c.lineJoin = 'round';
+    c.lineWidth = 2; c.strokeStyle = alpha('#10204a', .38); c.stroke();
     if (it.t === 'r' || it.t === 'f' || it.t === 'k') {          // the unit grid on base-ten blocks
       c.clip(); c.strokeStyle = alpha('#ffffff', .55); c.lineWidth = 1; const a = (it.a || 0) * Math.PI / 180;
       c.translate(X + it.x, Y + it.y); c.rotate(a); const w = it.t === 'r' ? DU : DU * 10, h = DU * 10;
       for (let i = 1; i < 10; i++) { c.beginPath(); c.moveTo(-w / 2, -h / 2 + i * DU); c.lineTo(w / 2, -h / 2 + i * DU); c.stroke(); if (it.t !== 'r') { c.beginPath(); c.moveTo(-w / 2 + i * DU, -h / 2); c.lineTo(-w / 2 + i * DU, h / 2); c.stroke() } }
-      if (it.t === 'k') { for (let i = 0; i < 3; i++) cube(c, -w / 2 + 18 + i * 66, -h / 2 + 52 + i * 26, 94, alpha(col, .9)) }
     }
     c.restore();
     if (it.t[0] === 'a') { const lb = (it.n ? '−' : '') + { ax2: 'x^2', ax: 'x', a1: '1' }[it.t]; c.save(); c.translate(X + it.x, Y + it.y); c.rotate((it.a || 0) * Math.PI / 180); U.fm(c, lb, 0, 0, it.t === 'a1' ? 20 : 27, '#fff'); c.restore() }
   }
+  function sumTxt(d) {
+    const set = d.set, items = d.items || []; if (set === 'dn') return MX.dig(dnVal(items)); if (set === 'mn') { const v = sumV(items); return MX.dig(v) + ' ' + MX.unit(v, MON[d.cur || 'sar'][1]) } if (set === 'at') return algExpr(items);
+    if (set === 'rd') { const L = items.map(q => q.v); return (L.length > 1 && L.length < 8 ? L.join(' + ') + ' = ' : '') + sumV(items) } if (set === 'ct') { const [p, n] = ctVal(items); return p && n ? `${p} + (-${n}) = ${p - n}` : String(p - n) }
+    if (set === 'fb' || set === 'fc') return items.length ? (items.length > 1 && items.length < 8 ? items.map(q => q.v === 1 ? '1' : '1/' + q.v).join(' + ') + ' = ' : '') + frTxt(frSum(items)) : '0'; return '';
+  }
+  const SH = 62;                               // room for the written total under the pieces
   R.mani = function (c, s) {
-    const d = s.d || {}, [x0, y0, x1, y1] = fr(s.p), W = x1 - x0, Hh = y1 - y0, set = d.set || 'dn', items = d.items || [];
-    c.save(); c.fillStyle = '#fbfcff'; c.strokeStyle = '#d5dbea'; c.lineWidth = 2; c.beginPath(); c.roundRect ? c.roundRect(x0, y0, W, Hh, 16) : c.rect(x0, y0, W, Hh); c.fill(); c.stroke(); c.clip();
-    if (set === 'cp') return drawPlane(c, s, x0, y0, W, Hh), c.restore();
-    c.strokeStyle = '#eef1f8'; c.lineWidth = 1; for (let x = x0 + 20; x < x1; x += 20) { c.beginPath(); c.moveTo(x, y0); c.lineTo(x, y1); c.stroke() } for (let y = y0 + 20; y < y1; y += 20) { c.beginPath(); c.moveTo(x0, y); c.lineTo(x1, y); c.stroke() }
-    const ms = new Set(d.ms || []); if (set === 'fb') for (let n = 1; n < 3; n++) { c.strokeStyle = '#dbe1ee'; c.lineWidth = 2; c.setLineDash([6, 6]); c.strokeRect(x0 + 40, y0 + 20 + n * 0 + 44, FW, FH); c.setLineDash([]); break }
-    items.forEach((it, i) => piece(c, it, d.sel === i || ms.has(i), x0, y0, d));
-    if (d.mq) { c.fillStyle = 'rgba(123,63,196,.1)'; c.strokeStyle = '#7b3fc4'; c.lineWidth = 1.8; c.setLineDash([7, 5]); const q = [x0 + Math.min(d.mq[0], d.mq[2]), y0 + Math.min(d.mq[1], d.mq[3]), Math.abs(d.mq[2] - d.mq[0]), Math.abs(d.mq[3] - d.mq[1])]; c.fillRect(...q); c.strokeRect(...q); c.setLineDash([]) }
-    let head = '';
-    if (set === 'dn') head = 'القيمة = ' + MX.dig(dnVal(items));
-    else if (set === 'mn') head = 'المجموع = ' + MX.dig(sumV(items)) + ' ' + MX.unit(sumV(items), MON[d.cur || 'sar'][1]);
-    else if (set === 'rd') head = 'المجموع = ' + MX.dig(sumV(items));
-    else head = MX.dig(items.length) + ' قطعة';
-    if (d.hd !== 0) { c.font = `800 26px ${SANS}`; c.textBaseline = 'top'; c.fillStyle = '#5a2ea6'; c.textAlign = 'right'; c.direction = set === 'at' ? 'ltr' : 'rtl'; const [cp0, cn0] = set === 'ct' ? ctVal(items) : [0, 0], fx = set === 'at' ? algExpr(items) : set === 'fb' || set === 'fc' ? (items.length ? (items.length < 7 ? items.map(q => q.v === 1 ? '1' : '1/' + q.v).join(' + ') + ' = ' : '') + frTxt(frSum(items)) : '0') : set === 'ct' ? `${cp0} + (-${cn0}) = ${cp0 - cn0}` : null; if (d.qz) U.fm(c, '"المجموع = ؟"', x1 - 18, y0 + 28, 28, '#5a2ea6', 'r'); else if (fx) U.fm(c, fx, MX.nt === 'ar' ? x1 - 18 : x0 + 18, y0 + (set === 'fb' || set === 'fc' ? (set === 'fb' ? y1 - y0 - 40 : 34) : 28), set === 'fb' || set === 'fc' ? 30 : 32, '#5a2ea6', MX.nt === 'ar' ? 'r' : 'l'); else c.fillText(head, x1 - 16, y0 + 12) }
+    const d = s.d || {}, [x0, y0, x1, y1] = fr(s.p), W = x1 - x0, Hh = y1 - y0, set = d.set || 'dn', items = d.items || [], z = d.zm || 1;
+    if (set === 'cp') { c.save(); c.fillStyle = '#fff'; c.strokeStyle = '#d3dbea'; c.lineWidth = 2; c.beginPath(); c.roundRect ? c.roundRect(x0, y0, W, Hh, 16) : c.rect(x0, y0, W, Hh); c.fill(); c.stroke(); c.clip(); drawPlane(c, Object.assign({}, s, { p: [x0, y0, x1, y1] }), x0, y0, W, Hh); c.restore(); return }
+    c.save(); c.translate(x0, y0); c.scale(z, z);
+    if (set === 'fb' && d.one !== 0 && items.length && d.tidy !== 0) { c.strokeStyle = '#c3cde2'; c.lineWidth = 2; c.setLineDash([7, 7]); const X = MX.nt === 'ar' ? W / z - FW : 0; c.beginPath(); c.moveTo(X, -8); c.lineTo(X, (Hh - (d.sum ? SH * z : 0)) / z + 8); c.moveTo(X + FW, -8); c.lineTo(X + FW, (Hh - (d.sum ? SH * z : 0)) / z + 8); c.stroke(); c.setLineDash([]) }
+    items.forEach(it => piece(c, it, false, 0, 0, d));
+    if (!items.length) { c.strokeStyle = '#c3cde2'; c.lineWidth = 2; c.setLineDash([8, 8]); c.beginPath(); c.roundRect ? c.roundRect(0, 0, W / z, Hh / z, 14) : c.rect(0, 0, W / z, Hh / z); c.stroke(); c.setLineDash([]) }
+    else if (d.sum) { const t = d.sum === 2 ? '"؟"' : sumTxt(d); if (set === 'mn') { c.font = `800 32px ${SANS}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.fillStyle = INK; c.fillText(d.sum === 2 ? '؟' : t, W / z / 2, Hh / z - SH / 2 + 8) } else U.fm(c, t, W / z / 2, Hh / z - SH / 2 + 8, 34, INK) }
     c.restore();
   };
-  function planeGeo(d, W, Hh) { const N = clamp(d.R | 0 || 6, 3, 15), m = 34, sc = Math.min(W - 2 * m, Hh - 2 * m) / (2 * N), cx = W / 2, cy = Hh / 2; return { N, sc, cx, cy } }
+  MX.HUG.mani = (s, f) => { const d = s.d || {}; if (d.set === 'cp' || !(d.items || []).length) return null; const b = all(d.items), z = d.zm || 1; return [f[0] + b[0] * z - 6, f[1] + b[1] * z - 6, f[0] + b[2] * z + 6, f[1] + b[3] * z + 6] };
+  function planeGeo(d, W, Hh) { const N = clamp(d.R | 0 || 6, 3, 15), m = 46, sc = Math.min(W - 2 * m, Hh - 2 * m) / (2 * N), cx = W / 2, cy = Hh / 2; return { N, sc, cx, cy } }
   function drawPlane(c, s, x0, y0, W, Hh) {
     const d = s.d || {}, g = planeGeo(d, W, Hh), X = v => x0 + g.cx + v * g.sc, Y = v => y0 + g.cy - v * g.sc, pts = d.items || [];
     c.lineWidth = 1; for (let i = -g.N; i <= g.N; i++) { c.strokeStyle = i ? '#e3e8f3' : '#1d2640'; c.lineWidth = i ? 1 : 2.5; c.beginPath(); c.moveTo(X(i), Y(-g.N)); c.lineTo(X(i), Y(g.N)); c.stroke(); c.beginPath(); c.moveTo(X(-g.N), Y(i)); c.lineTo(X(g.N), Y(i)); c.stroke() }
-    c.font = `600 13px ${SANS}`; c.fillStyle = '#7a859c'; c.textAlign = 'center'; c.textBaseline = 'top'; c.direction = 'ltr';
+    const tz = clamp(g.sc * .46, 13, 20); c.font = `600 ${tz}px ${SANS}`; c.fillStyle = '#5f6b84'; c.textAlign = 'center'; c.textBaseline = 'top'; c.direction = 'ltr';
     for (let i = -g.N; i <= g.N; i++) if (i) { c.fillText(MX.sgn('\u202D' + MX.dig(i) + '\u202C'), X(i), Y(0) + 4); c.textAlign = 'right'; c.textBaseline = 'middle'; c.fillText(MX.sgn('\u202D' + MX.dig(i) + '\u202C'), X(0) - 5, Y(i)); c.textAlign = 'center'; c.textBaseline = 'top' }
-    c.font = `800 18px ${SANS}`; c.fillStyle = '#1d2640'; U.fm(c, 'x', X(g.N) + 16, Y(0), 22, '#1d2640'); U.fm(c, 'y', X(0), Y(g.N) - 18, 22, '#1d2640');
+    c.font = `800 18px ${SANS}`; c.fillStyle = '#1d2640'; U.fm(c, 'x', X(g.N) + 28, Y(0) - 4, 24, '#1d2640'); U.fm(c, 'y', X(0), Y(g.N) - 28, 24, '#1d2640');
     if (d.join && pts.length > 1) { c.strokeStyle = '#2f5bd3'; c.lineWidth = 3; c.fillStyle = alpha('#2f5bd3', .12); c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(X(p.x), Y(p.y)) : c.moveTo(X(p.x), Y(p.y))); if (pts.length > 2) { c.closePath(); c.fill() } c.stroke() }
-    pts.forEach((p, i) => { const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[i % 26]; c.fillStyle = d.sel === i ? '#e07b16' : '#e0242f'; c.beginPath(); c.arc(X(p.x), Y(p.y), 8, 0, TAU); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 2; c.stroke();
+    pts.forEach((p, i) => { const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[i % 26]; c.fillStyle = '#e0242f'; c.beginPath(); c.arc(X(p.x), Y(p.y), 9, 0, TAU); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 2; c.stroke();
       if (d.lb !== 0) U.fm(c, `${L}(${p.x}, ${p.y})`, X(p.x) + 10, Y(p.y) - 16, 19, '#1d2640', 'l') });
   }
-  SZ.mani = d => ({ dn: [1060, 660], at: [880, 520], pb: [820, 520], tg: [760, 560], cp: [640, 640], fb: [800, 560], fc: [900, 560], ct: [880, 500], rd: [900, 520], mn: [1040, 620], gi: [1080, 700] })[d.set || 'dn'] || [800, 520];
+  SZ.mani = d => { if (d.set === 'cp') return [720, 720]; const b = (d.items || []).length ? all(d.items) : [0, 0, 220, 120], z = d.zm || 1; return [(b[2] - b[0]) * z, (b[3] - b[1]) * z + (d.sum ? SH * z : 0)] };
   MX.kinds.mani = { label: 'قطع حرة' };
 
   /* ---------- palette & insertion ---------- */
   const SETS = {
     dn: { title: 'قطع دينز', add: ['u', 'r', 'f', 'k'] },
-    at: { title: 'القطع الجبرية', add: ['ax2', 'ax', 'a1'] },
+    at: { title: 'القطع الجبرية', add: ['ax2', 'ax', 'a1', 'ax2-', 'ax-', 'a1-'] },
     pb: { title: 'أشكال الأنماط', add: ['hex', 'trap', 'rh', 'tri', 'sq', 'th'] },
     tg: { title: 'التانجرام', add: [] },
     cp: { title: 'المستوى الإحداثي', add: [] },
@@ -150,9 +153,8 @@
     ct: { title: 'عدّادات موجب وسالب', add: ['ct', 'ct-'] }, rd: { title: 'قضبان الأعداد', add: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(v => 'rd.' + v) },
     mn: { title: 'النقود', add: [] }, gi: { title: 'بلاط إسلامي', add: ['gd', 'gp', 'gh', 'gb', 'gr'] }
   };
-  const mk = (k, p) => { const [t, v] = k.replace(/-$/, '').split('.'), o = { t, x: p.x, y: p.y, a: 0 }; if (v) o.v = +v; if (/-$/.test(k)) o.n = 1; return o };
+  const mk = (k, p) => { const q = k.replace(/-$/, ''), j = q.indexOf('.'), t = j < 0 ? q : q.slice(0, j), v = j < 0 ? '' : q.slice(j + 1), o = { t, x: p.x, y: p.y, a: 0 }; if (v) o.v = +v; if (/-$/.test(k)) o.n = 1; return o };
   const STEP = (set, it) => set === 'tg' ? 45 : set === 'gi' ? 36 : set === 'fc' ? 360 / it.v : ['fb', 'rd', 'dn', 'at', 'mn'].includes(set) ? 90 : 30;
-  const at0 = { fb: () => [mk('fb.2', { x: 40 + FW / 4, y: 91 }), mk('fb.4', { x: 40 + FW * 5 / 8, y: 91 })], fc: () => [mk('fc.2', { x: 300, y: 300 }), Object.assign(mk('fc.4', { x: 300, y: 300 }), { a: 180 })], ct: () => [0, 1, 2, 3, 4].map(i => mk('ct', { x: 120 + i * 70, y: 150 })).concat([0, 1, 2].map(i => mk('ct-', { x: 120 + i * 70, y: 240 }))), rd: () => [mk('rd.7', { x: 190, y: 130 }), mk('rd.3', { x: 370, y: 130 }), mk('rd.10', { x: 244, y: 166 })], mn: () => [mk('mn.50', { x: 160, y: 140 }), mk('mn.10', { x: 350, y: 140 }), mk('mc.1', { x: 490, y: 140 })], gi: () => rosette(540, 350) };
   /* a decagon with ten pentagons around it: the classic opening of a girih pattern */
   function rosette(X, Y) {
     const D = SHAPE.gd, out = [{ t: 'gd', x: X, y: Y, a: 0 }], ap = GE / (2 * Math.tan(Math.PI / 10)), ap5 = GE / (2 * Math.tan(Math.PI / 5));
@@ -173,20 +175,41 @@
       return { t, x: r3(ox + c[0]), y: r3(oy + c[1]), a: Math.round(((a * 180 / Math.PI) % 360 + 360) % 360), f };
     });
   }
-  const run0 = MX.run;
-  MX.run = function (k) {
-    if (!SETS[k]) return run0(k);
-    const [w, h] = SZ.mani({ set: k });
-    const items = at0[k] ? at0[k]() : k === 'tg' ? tangram(w, h) : k === 'dn' ? [{ t: 'r', x: 240, y: 250, a: 0 }, { t: 'r', x: 280, y: 250, a: 0 }, { t: 'u', x: 360, y: 180, a: 0 }, { t: 'u', x: 392, y: 180, a: 0 }, { t: 'u', x: 424, y: 180, a: 0 }] : [];
-    return MX.insert({ k: 'mani', d: { set: k, items } });
+  const Z0 = { dn: 1.5, ct: 1.5, at: 1.7, fc: 1.5, fb: 1.35, rd: 1.8, mn: 1.4, pb: 1.7, tg: 2, gi: 1.2 };
+  const list = L => L.map(k => mk(k, { x: 0, y: 0 })), START = {
+    dn: () => list(['f', 'r', 'r', 'u', 'u', 'u']), fb: () => list(['fb.1', 'fb.2', 'fb.4']), fc: () => list(['fc.2', 'fc.4']), ct: () => list(['ct', 'ct', 'ct', 'ct', 'ct', 'ct-', 'ct-', 'ct-']), rd: () => list(['rd.7', 'rd.3']), mn: () => list(['mn.50', 'mn.10', 'mc.1']),
+    at: () => list(['ax2', 'ax', 'ax', 'a1', 'a1', 'a1']), tg: () => tangram(TL, TL), gi: () => rosette(0, 0), pb: () => [{ t: 'hex', x: 0, y: 0, a: 0 }, { t: 'trap', x: 130, y: 25, a: 0 }, { t: 'rh', x: 260, y: 25, a: 0 }, { t: 'tri', x: 370, y: 25, a: 0 }, { t: 'sq', x: 460, y: 20, a: 0 }], cp: () => []
   };
-  MX.TILES.push(['fb', '▬', 'قطع الكسور', 'قطع ١ و½ و⅓… ترصّها وتقارنها وتجمعها', '#e0463a'], ['fc', '◔', 'دائرة الكسور', 'قطاعات تكمل بها الواحد الصحيح', '#f08a24'], ['ct', '⊕', 'عدّادات + و −', 'الأعداد الصحيحة والأزواج الصفرية', '#e6b325'], ['rd', '▭', 'قضبان الأعداد', 'مكوّنات العدد والجمع والضرب', '#2f9e6a'], ['mn', '💵', 'النقود', 'عملات ١١ دولة عربية', '#3d7be0'], ['gi', '✦', 'بلاط إسلامي', 'زخارف هندسية من خمس قطع', '#12a5b0']);
-  MX.TILES.push(['dn', '🧱', 'قطع دينز', 'آحاد وعشرات ومئات تكسرها وتجمعها', '#2f9e6a'], ['at', '🟩', 'القطع الجبرية', 'x² و x و ١ والأزواج الصفرية', '#3d7be0'], ['pb', '🔷', 'أشكال الأنماط', 'سداسي ومعين وشبه منحرف تلفّها وتركّبها', '#f08a24'], ['tg', '🧩', 'التانجرام', 'سبع قطع تكوّن منها أشكالًا', '#e0463a'], ['cp', '📍', 'المستوى الإحداثي', 'المس لوضع نقطة واقرأ إحداثياتها', '#7b3fc4']);
-  MX.CATS.splice(1, 0, ['قطع تتحرك بحرية', ['dn', 'fb', 'fc', 'ct', 'rd', 'mn', 'at', 'cp', 'pb', 'tg', 'gi']]);
+  /* a new set, ready to be put on the board */
+  MX.maniNew = function (set, items) { const d = { set, items: items || START[set](), zm: Z0[set] || 1.1 }; if (set === 'cp') { delete d.zm; return { k: 'mani', d } } if (TIDY[set]) d.items = TIDY[set](d.items, MX.ntDef === 'ar'); const b = all(d.items); d.items = d.items.map(q => Object.assign({}, q, { x: r3(q.x - b[0]), y: r3(q.y - b[1]) })); return { k: 'mani', d } };
 
   /* ---------- touching the tray: drag, double-tap, tap ---------- */
   const hitAt = (items, x, y) => { for (let i = items.length - 1; i >= 0; i--) if (inPoly(MX.maniPoly(items[i]), x, y)) return i; let best = -1, bd = 1e9; items.forEach((it, i) => { const P = MX.maniPoly(it); P.forEach((p, j) => { const q = P[(j + 1) % P.length], dx = q[0] - p[0], dy = q[1] - p[1], L = dx * dx + dy * dy || 1, u = clamp(((x - p[0]) * dx + (y - p[1]) * dy) / L, 0, 1), dd = Math.hypot(p[0] + u * dx - x, p[1] + u * dy - y); if (dd < bd) { bd = dd; best = i } }) }); return bd < 14 ? best : -1 };   // touches near a thin piece still count
   const bbox = it => { const P = MX.maniPoly(it); let a = 1e9, b = 1e9, c = -1e9, d = -1e9; P.forEach(([x, y]) => { a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y) }); return [a, b, c, d] };
+  const all = items => items.reduce((a, q) => { const b = bbox(q); return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])] }, [1e9, 1e9, -1e9, -1e9]);
+  /* neat places, the way they are drawn in the textbooks */
+  const TIDY = {
+    dn(L) {
+      const by = t => L.filter(q => q.t === t).map(q => Object.assign({}, q, { a: 0 })), out = []; let X = 0; const put = (q, x, y) => out.push(Object.assign(q, { x: r3(x), y: r3(y) })), K = by('k'), F = by('f'), T = by('r'), O = by('u');
+      K.forEach((q, i) => put(q, X + 140 + i * 74, 100)); if (K.length) X += 280 + (K.length - 1) * 74 + 34; F.forEach((q, i) => put(q, X + 120 + i * 30, 120)); if (F.length) X += 240 + (F.length - 1) * 30 + 34;
+      T.forEach((q, i) => put(q, X + 12 + i * 32, 120)); if (T.length) X += T.length * 32 + 24; O.forEach((q, i) => put(q, X + 12 + Math.floor(i / 5) * 34, 12 + (i % 5) * 34)); return out;
+    },
+    at(L, ar) {
+      const out = []; let X = 0; [0, 1].forEach(n => { const by = t => L.filter(q => q.t === t && (q.n ? 1 : 0) === n), A = by('ax2'), B = by('ax'), C = by('a1'), y = 0; A.forEach((q, i) => out.push(Object.assign({}, q, { a: 0, x: X + 59 + i * 126, y: y + 59 }))); X += A.length * 126 + (A.length ? 10 : 0); B.forEach((q, i) => out.push(Object.assign({}, q, { a: 0, x: X + 20 + i * 47, y: y + 59 }))); X += B.length * 47 + (B.length ? 10 : 0); C.forEach((q, i) => out.push(Object.assign({}, q, { a: 0, x: X + 20 + Math.floor(i / 3) * 45, y: y + 20 + (i % 3) * 39 }))); X += Math.ceil(C.length / 3) * 45 + (C.length ? 10 : 0); if (!n && X) X += 26 });
+      return ar ? out.map(q => Object.assign(q, { x: -q.x })) : out;
+    },
+    ct(L, ar) { const P = L.filter(q => !q.n), N = L.filter(q => q.n), out = [], sg = ar ? -1 : 1, row = (A, y) => { A.forEach((q, i) => out.push(Object.assign({}, q, { x: sg * (i % 10) * 62, y: y + Math.floor(i / 10) * 62 }))); return y + Math.ceil(A.length / 10) * 62 }; row(N, row(P, 0) + (P.length ? 6 : 0)); return out },
+    fb(L, ar) { const R = []; L.slice().sort((a, b) => a.v - b.v).forEach(q => { let r = R.find(r => r.v === q.v && r.n < q.v); if (!r) R.push(r = { v: q.v, n: 0, y: R.length }); q = Object.assign({}, q, { a: 0, x: FW / q.v * (r.n + .5), y: r.y * (FH + 6) }); r.n++; (r.L = r.L || []).push(q) }); return R.flatMap(r => r.L).map(q => ar ? Object.assign(q, { x: FW - q.x }) : q) },
+    fc(L) { const C = []; L.slice().sort((a, b) => a.v - b.v).forEach(q => { let r = C.find(r => r.s + 1 / q.v <= 1.0001); if (!r) C.push(r = { s: 0, i: C.length, L: [] }); r.L.push(Object.assign({}, q, { x: r.i * (FR * 2 + 34), y: 0, a: Math.round(r.s * 36000) / 100 })); r.s += 1 / q.v }); return C.flatMap(r => r.L) },
+    rd(L, ar) { const R = []; L.forEach(q => { let r = R[R.length - 1]; if (!r || r.n + q.v > 10) R.push(r = { n: 0, y: R.length * (RU + 8), L: [] }); r.L.push(Object.assign({}, q, { a: 0, x: (r.n + q.v / 2) * RU, y: r.y })); r.n += q.v }); return R.flatMap(r => r.L).map(q => ar ? Object.assign(q, { x: -q.x }) : q) },
+    mn(L, ar) { const N = L.filter(q => q.t === 'mn').sort((a, b) => b.v - a.v), C = L.filter(q => q.t === 'mc').sort((a, b) => b.v - a.v), sg = ar ? -1 : 1, out = N.map((q, i) => Object.assign({}, q, { a: 0, x: sg * (i % 5) * 178, y: Math.floor(i / 5) * 90 })), y = Math.ceil(N.length / 5) * 90 - (N.length ? 4 : 0); C.forEach((q, i) => out.push(Object.assign({}, q, { a: 0, x: sg * ((i % 11) * 74 - (N.length ? 52 : 0)), y: y + Math.floor(i / 11) * 72 }))); return out }
+  };
+  /* pieces → the object's new pieces and frame; "in" keeps everything on the board */
+  function hug(o, items, keepIn, patch) {
+    const d = Object.assign({}, o.d, patch), f = fr(o.p), sum = d.sum ? SH : 0; let z = d.zm || 1; if (!items.length) return [Object.assign({ items }, patch), { p: [f[0], f[1], f[0] + 220 * z, f[1] + 120 * z] }];
+    const b = all(items); let x = f[0] + b[0] * z, y = f[1] + b[1] * z; if (keepIn) { const k = Math.min(1, (W - 24) / ((b[2] - b[0]) * z), (H - 146) / ((b[3] - b[1] + sum) * z)); if (k < 1) z = Math.floor(z * k * 1000) / 1000 } const w = (b[2] - b[0]) * z, h = (b[3] - b[1] + sum) * z; if (keepIn) { x = clamp(x, 12, Math.max(12, W - 12 - w)); y = clamp(y, 12, Math.max(12, H - 134 - h)) }
+    return [Object.assign({ items: items.map(q => Object.assign({}, q, { x: r3(q.x - b[0]), y: r3(q.y - b[1]) })), zm: z }, patch), { p: [x, y, x + w, y + h].map(v => Math.round(v * 10) / 10) }];
+  }
   function free(items, w, h, t, v) {             // the first empty spot, reading from the top
     const S = shapeOf({ t: t || 'u', v }), xs = S.map(p => p[0]), ys = S.map(p => p[1]), hw = (Math.max(...xs) - Math.min(...xs)) / 2, hh = (Math.max(...ys) - Math.min(...ys)) / 2, B = items.map(bbox);
     for (let y = 60 + hh; y < h - hh - 6; y += 14) for (let x = 16 + hw; x < w - hw - 6; x += 14) if (!B.some(b => x + hw + 6 > b[0] && x - hw - 6 < b[2] && y + hh + 6 > b[1] && y - hh - 6 < b[3])) return { x: r3(x), y: r3(y) };
@@ -219,113 +242,79 @@
     return best && Math.hypot(best[0], best[1]) > .3 ? best : null;
   }
   let lastTap = { t: 0, i: -1 };
+  const SEL = new Map(), selOf = (o, id) => { const i = SEL.get(id); return i != null && (o.d.items || [])[i] ? i : null };         // the piece in hand (this device only)
+  const PV = it => ({ r: 1, f: 1, k: 1 })[it.t];
   LIVE.mani = {
-    tapHint: 'اسحب القطع بيدك — المس مرتين للتدوير أو الكسر',
-    surface: o => (o.d || {}).pen !== 1,
-    sDown(o, x, y, w, h) {
-      const d = o.d || {}, items = d.items || [];
-      if (d.set === 'cp') { const g = planeGeo(d, w, h), gx = Math.round((x - g.cx) / g.sc), gy = Math.round((g.cy - y) / g.sc), i = items.findIndex(p => Math.hypot(g.cx + p.x * g.sc - x, g.cy - p.y * g.sc - y) < 16); return { i, g, add: i < 0 && Math.abs(gx) <= g.N && Math.abs(gy) <= g.N ? { x: gx, y: gy } : null } }
-      const i = hitAt(items, x, y); if (i < 0) return { i: -1, x0: x, y0: y };
-      if ((d.ms || []).includes(i)) return { i, grp: d.ms.slice(), from: items.map(q => [q.x, q.y]), x0: x, y0: y };
-      return { i, dx: items[i].x - x, dy: items[i].y - y };
+    surface: () => true,
+    holds: (o, x, y, w, h) => o.d.set === 'cp' ? ptAt(o, x, y, w, h) >= 0 : hitAt(o.d.items || [], x, y) >= 0,
+    touches: (o, x, y, w, h) => o.d.set === 'cp' ? x > 0 && y > 0 && x < w && y < h : hitAt(o.d.items || [], x, y) >= 0,
+    reach: (o, x, y, w, h) => (x > -12 && y > -12 && x < w + 12 && y < h + 12) || (o.d.set !== 'cp' && hitAt(o.d.items || [], x, y) >= 0),
+    leave(o, A) { SEL.delete(A.id); if (o.d.set !== 'cp' && !(o.d.items || []).length) { A.board.map.delete(A.id); A.board.sink.remove(A.id); A.board.mark(A.board.target) } },
+    over(c, o, id) { const i = selOf(o, id); if (i == null || o.d.set === 'cp') return; const f = fr(o.p), z = o.d.zm || 1, P = MX.maniPoly(o.d.items[i]); c.save(); c.translate(f[0], f[1]); c.scale(z, z); c.beginPath(); P.forEach((p, k) => k ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.lineJoin = 'round'; c.strokeStyle = '#fff'; c.lineWidth = 7 / z; c.stroke(); c.strokeStyle = '#6b4ee6'; c.lineWidth = 3.6 / z; c.stroke(); c.restore() },
+    sDown(o, x, y, w, h, A) {
+      const d = o.d, items = d.items || []; if (d.set === 'cp') { const i = ptAt(o, x, y, w, h); SEL.set(A.id, i); return { i, g: planeGeo(d, w, h) } }
+      const i = hitAt(items, x, y); return i < 0 ? null : { i, id: A.id, dx: items[i].x - x, dy: items[i].y - y };
     },
-    sMove(o, g, x, y, w, h) {
-      const d = o.d || {}, items = (d.items || []).slice(); if (g.i < 0) return d.set === 'cp' ? null : { mq: [r3(g.x0), r3(g.y0), r3(x), r3(y)], sel: null, ms: null };
-      if (g.grp) { g.grp.forEach(k => { if (items[k]) items[k] = Object.assign({}, items[k], { x: r3(g.from[k][0] + x - g.x0), y: r3(g.from[k][1] + y - g.y0) }) }); return { items } }
-      if (d.set === 'cp') { const p = { x: clamp(Math.round((x - g.g.cx) / g.g.sc), -g.g.N, g.g.N), y: clamp(Math.round((g.g.cy - y) / g.g.sc), -g.g.N, g.g.N) }; items[g.i] = p; return { items, sel: g.i } }
-      if (!g.top) { const it = items.splice(g.i, 1)[0]; items.push(it); g.i = items.length - 1; g.top = 1 }
-      items[g.i] = Object.assign({}, items[g.i], { x: r3(x + g.dx), y: r3(y + g.dy) }); return { items, sel: g.i, ms: null };
+    sMove(o, g, x, y) {
+      const items = (o.d.items || []).slice(); if (o.d.set === 'cp') { items[g.i] = { x: clamp(Math.round((x - g.g.cx) / g.g.sc), -g.g.N, g.g.N), y: clamp(Math.round((g.g.cy - y) / g.g.sc), -g.g.N, g.g.N) }; return { items } }
+      if (!g.top) { const it = items.splice(g.i, 1)[0]; items.push(it); g.i = items.length - 1; g.top = 1; SEL.set(g.id, g.i) } items[g.i] = Object.assign({}, items[g.i], { x: r3(x + g.dx), y: r3(y + g.dy) }); return { items, tidy: 0 };
     },
     sUp(o, g, x, y, w, h, A, moved) {
-      const d = o.d || {}, items = (d.items || []).slice();
-      if (moved && g.i < 0 && d.set !== 'cp') { const q = d.mq; A.cancelLive(); if (!q) return; const [a, b, c, e] = [Math.min(q[0], q[2]), Math.min(q[1], q[3]), Math.max(q[0], q[2]), Math.max(q[1], q[3])], ms = items.map((it, i) => it.x > a && it.x < c && it.y > b && it.y < e ? i : -1).filter(i => i >= 0); return A.set(ms.length === 1 ? { sel: ms[0], ms: null, mq: null } : { ms: ms.length ? ms : null, sel: null, mq: null }) }
-      if (moved && g.grp) { const sn = d.snap !== 0 ? snapTo(items, g.i, new Set(g.grp)) : null; if (sn) A.setLive({ items: items.map((q, k) => g.grp.includes(k) ? Object.assign({}, q, { x: r3(q.x + sn[0]), y: r3(q.y + sn[1]) }) : q) }); return A.endLive() }
-      if (moved) { if (g.i >= 0 && d.set !== 'cp') { const it = items[g.i]; if (it && (it.x < -20 || it.y < -20 || it.x > w + 20 || it.y > h + 20)) { items.splice(g.i, 1); A.setLive({ items, sel: null }); say('حُذفت القطعة') } else if (it && d.snap !== 0 && !['ct', 'mc', 'mn'].includes(it.t)) { const sn = snapTo(items, g.i); if (sn) { items[g.i] = Object.assign({}, it, { x: r3(it.x + sn[0]), y: r3(it.y + sn[1]) }); A.setLive({ items }) } } } return A.endLive() }
-      const now = performance.now(), dbl = now - lastTap.t < 380 && lastTap.i === g.i && g.i >= 0; lastTap = { t: now, i: g.i };
-      if (d.set === 'cp') { if (dbl) { items.splice(g.i, 1); lastTap.t = 0; return A.set({ items, sel: null }) } if (g.i >= 0) return A.set({ sel: g.i }); if (g.add) { items.push(g.add); return A.set({ items, sel: items.length - 1 }) } return }
-      if (g.i < 0) return d.sel != null || d.ms ? A.set({ sel: null, ms: null }) : null;
-      if (!dbl) return d.sel !== g.i || d.ms ? A.set({ sel: g.i, ms: null }) : null;
-      lastTap.t = 0; const it = items[g.i];
-      if (d.set === 'dn') { const b = breakUp(items, g.i); if (b) { say('كسرناها ١٠ قطع'); return A.set({ items: b, sel: null }) } return }
-      if (d.set === 'at' || d.set === 'ct') { items[g.i] = Object.assign({}, it, { n: it.n ? 0 : 1 }); return A.set({ items, sel: g.i }) }
-      if (it.t === 'mc' || it.t === 'mn') return; items[g.i] = Object.assign({}, it, { a: Math.round(((it.a || 0) + STEP(d.set, it)) * 100) / 100 % 360 }); return A.set({ items, sel: g.i });
+      const d = o.d; if (moved) return d.set === 'cp' ? A.endLive() : LIVE.mani.settle(o, g.i, A);
+      const items = (d.items || []).slice(), now = performance.now(), dbl = now - lastTap.t < 380 && lastTap.i === g.i; lastTap = { t: now, i: g.i }; SEL.set(A.id, g.i);
+      if (dbl) { lastTap.t = 0; const it = items[g.i]; if (d.set === 'cp') return LIVE.mani.del(o, A); return LIVE.mani.act(d.set === 'dn' ? 'brk' : d.set === 'at' || d.set === 'ct' ? 'neg' : it.t === 'mc' || it.t === 'mn' ? '' : 'rot:1', o, A) } MX.livePanel();
     },
-    input(k, v, o, A) { if (k === 'cur' && MON[v]) A.set({ cur: v, items: [], sel: null, ms: null }) },
-    knobs(o, w, h) {
-      const d = o.d || {}, it = d.sel != null && (d.items || [])[d.sel]; if (!it || d.set === 'cp' || d.pen === 1) return []; const b = bbox(it), L = [];
-      if (['pb', 'tg', 'gi', 'fc', 'fb', 'rd'].includes(d.set)) L.push(['rot:1', '↻', 'دوّر']); if (['pb', 'tg'].includes(d.set)) L.push(['flip', '⇋', 'اقلب']); if (d.set === 'at' || d.set === 'ct') L.push(['neg', '±', 'اعكس الإشارة']); if (d.set === 'dn' && it.t !== 'u') L.push(['brk', '✂', 'اكسرها ١٠']); L.push(['dup', '⧉', 'كرّر'], ['del', '🗑', 'احذف']);
-      const X = clamp((b[0] + b[2]) / 2 - (L.length - 1) * 25, 26, w - L.length * 50), y = b[1] - 32 > 14 ? b[1] - 32 : b[3] + 32; return L.map(([id, ic, tip], i) => ({ id, ic, tip, x: X + i * 50, y }));
+    /* a dropped piece: off the board = gone, near another one = it sticks */
+    settle(o, i, A) {
+      const f = fr(o.p), z = o.d.zm || 1; let items = o.d.items.slice(), it = items[i]; if (!it) return; const bx = f[0] + it.x * z, by = f[1] + it.y * z; if (bx < 0 || by < 0 || bx > W || by > H) { items.splice(i, 1); SEL.delete(A.id) } else if (!['ct', 'mc', 'mn'].includes(it.t)) { const sn = snapTo(items, i); if (sn) items[i] = Object.assign({}, it, { x: r3(it.x + sn[0]), y: r3(it.y + sn[1]) }) }
+      const q = hug(o, items); A.setLive(q[0], q[1]); A.endLive();
     },
-    knobTap(o, id, A) { LIVE.mani.act(id, o, A) },
-    ui(o, A) {
-      const d = o.d || {}, set = d.set || 'dn', S = SETS[set], items = d.items || [], sel = d.sel != null && items[d.sel] ? d.sel : null;
-      if (set === 'cp') return `<p class="mxlnote">المس المستوى لوضع نقطة، اسحبها لتحريكها، والمسها مرتين لحذفها.</p>`
-        + H.row('المدى', H.seg([['cr:5', A.dig(5), 5], ['cr:6', A.dig(6), 6], ['cr:10', A.dig(10), 10]], clamp(d.R | 0 || 6, 3, 15)))
-        + `<div class="mxlrow2">${H.btn('join', d.join ? 'افصل النقاط' : '🔗 اربط النقاط بشكل')}${H.btn('lb', d.lb === 0 ? 'أظهر الإحداثيات' : '؟ أخفِ الإحداثيات')}${H.btn('clr', '↺ مسح النقاط', 'red')}</div>`
-        + `<p class="mxlnote">${items.map((p, i) => A.fm(`${'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[i % 26]}(${p.x}, ${p.y})`, 17)).join(' &nbsp; ') || '—'}</p>`;
-      const LB = t => { const [k, v] = t.split('.'); return set === 'at' ? A.fm({ ax2: 'x^2', ax: 'x', a1: '1' }[t], 20) : set === 'fb' || set === 'fc' ? A.fm(v === '1' ? '1' : '1/' + v, 17) : set === 'rd' ? `<i class="mxdt0" style="background:${RODC[+v]}"></i>${A.dig(v)}` : t === 'ct' ? '🟡 +' : t === 'ct-' ? '🔴 −' : NAME[k] };
-      const M0 = MON[d.cur || 'sar'], S2 = set === 'mn' ? M0[2].map(v => 'mn.' + v).concat(M0[3].map(v => 'mc.' + v)) : S.add;
-      const add = (set === 'mn' ? H.row('العملة', `<select class="mxli" data-in="cur">${Object.keys(MON).map(k => `<option value="${k}"${k === (d.cur || 'sar') ? ' selected' : ''}>${MON[k][0]} — ${MON[k][1]}</option>`).join('')}</select>`) : '') + (S2.length ? H.row('أضف', S2.map(t => H.btn('ad:' + t, set === 'mn' ? A.dig(t.split('.').slice(1).join('.')) + (t.startsWith('mc') ? ' 🪙' : '') : LB(t))).join('')) : '');
-      const tools = sel != null ? `<div class="mxlrow2">${['pb', 'tg', 'gi', 'fc', 'fb', 'rd'].includes(set) ? H.btn('rot:-1', '↺ دوّر') + H.btn('rot:1', '↻ دوّر') + H.btn('flip', '⇋ اقلب') : ''}${set === 'at' || set === 'ct' ? H.btn('neg', '± اعكس الإشارة') : ''}${set === 'dn' && items[sel].t !== 'u' ? H.btn('brk', '✂ اكسرها ١٠') : ''}${H.btn('dup', '⧉ كرّر')}${H.btn('del', '🗑 احذف', 'red')}</div>` : '';
-      const extra = set === 'dn' ? `<div class="mxlrow2">${H.btn('grp', '🔗 اجمع كل ١٠ في قطعة')}${H.btn('rnd', '🎲 عدد عشوائي')}</div><p class="mxlnote">المس العشرة مرتين لتكسرها ١٠ آحاد.</p>`
-        : set === 'at' ? `<div class="mxlrow2">${H.btn('zp', '⚖ احذف الأزواج الصفرية')}</div><p class="mxlnote">المس القطعة مرتين لتعكس إشارتها (الأحمر سالب).</p>`
-        : set === 'tg' ? `<div class="mxlrow2">${H.btn('tgr', '↺ رجّع المربع')}${H.btn('tgs', '🎲 بعثر القطع')}</div><p class="mxlnote">المس القطعة مرتين لتدويرها ٤٥°.</p>`
-        : set === 'ct' ? `<div class="mxlrow2">${H.btn('zp', '⚖ احذف الأزواج الصفرية', 'big')}${H.btn('rnd', '🎲 مسألة عشوائية')}</div><p class="mxlnote">كل موجب مع سالب = صفر. المس العدّاد مرتين لتعكس إشارته.</p>`
-        : set === 'fb' ? `<div class="mxlrow2">${H.btn('wall', '🧱 جدار الكسور')}${H.btn('rnd', '🎲 مسألة جمع')}${H.btn('lbl', d.lb === 0 ? 'أظهر الأسماء' : 'أخفِ الأسماء')}</div><p class="mxlnote">رصّ القطع بجوار بعضها لتكوّن الواحد الصحيح (الإطار المتقطع).</p>`
-        : set === 'fc' ? `<div class="mxlrow2">${H.btn('rnd', '🎲 مسألة جمع')}${H.btn('lbl', d.lb === 0 ? 'أظهر الأسماء' : 'أخفِ الأسماء')}</div><p class="mxlnote">القطاع الجديد يلتصق بالدائرة وحده لو له مكان.</p>`
-        : set === 'rd' ? `<div class="mxlrow2">${H.btn('pairs', '🔟 مكوّنات العشرة')}${H.btn('lbl', d.lb === 0 ? 'أظهر الأعداد' : 'أخفِ الأعداد')}${H.btn('tk', d.tk === 0 ? 'أظهر الأقسام' : 'أخفِ الأقسام')}</div>`
-        : set === 'mn' ? `<div class="mxlrow2">${H.btn('rnd', '🎲 مبلغ عشوائي')}${H.btn('srt', '↕ رتّب')}</div>`
-        : set === 'gi' ? `<div class="mxlrow2">${H.btn('ros', '✺ وردة البداية')}${H.btn('st', ['خطوط ذهبية', 'الخطوط فقط', 'ألوان البلاط'][d.st || 0])}</div><p class="mxlnote">كل الأضلاع متساوية: قرّب قطعتين فتلتصقان وتكتمل الزخرفة. المس مرتين للتدوير ٣٦°.</p>`
-        : `<p class="mxlnote">المس القطعة مرتين لتدويرها ٣٠°.</p>`;
-      const grp = (d.ms || []).length > 1 ? `<p class="mxlnote">محدّد ${A.dig(d.ms.length)} قطع — اسحبها معًا.</p><div class="mxlrow2">${H.btn('gdup', '⧉ كرّر المجموعة')}${H.btn('gdel', '🗑 احذفها', 'red')}</div>` : '';
-      return add + tools + grp + extra + (['dn', 'at', 'fb', 'fc', 'ct', 'rd', 'mn'].includes(set) ? `<div class="mxlrow2">${H.btn('qz', d.qz ? '👁 أظهر الناتج' : '؟ أخفِ الناتج واسأل الطلاب')}</div>` : '') + `<div class="mxlrow2">${H.btn('snap', d.snap === 0 ? '🧲 شغّل المغناطيس' : '🧲 المغناطيس شغال — أوقفه')}${H.btn('hd', d.hd === 0 ? 'أظهر العدّ' : 'إخفاء العدّ')}${H.btn('pen', '✏️ اكتب فوق القطع')}${H.btn('clr', '🧹 مسح الكل', 'red')}</div>`;
-    },
+    pull(o, k, x, y) { const items = (o.d.items || []).concat(mk(k, { x, y })); if (MX.hand.cur) SEL.set(MX.hand.cur.id, items.length - 1); return { items, tidy: 0 } },
+    tap(o, x, y, w, h, A) { const d = o.d; if (d.set === 'cp') { const g = planeGeo(d, w, h), gx = Math.round((x - g.cx) / g.sc), gy = Math.round((g.cy - y) / g.sc); if (SEL.get(A.id) != null) { SEL.delete(A.id) } if (Math.abs(gx) <= g.N && Math.abs(gy) <= g.N) return A.set({ items: (d.items || []).concat({ x: gx, y: gy }) }) } SEL.delete(A.id); MX.livePanel() },
+    del(o, A) { const i = selOf(o, A.id); if (i == null) return false; const items = o.d.items.slice(); items.splice(i, 1); SEL.delete(A.id); lay(A, items); return true },
+    dup(o, A) { const i = selOf(o, A.id); if (i == null || o.d.set === 'cp') return false; const it = o.d.items[i], items = o.d.items.concat(Object.assign({}, it, { x: it.x + 26, y: it.y + 26 })); if (o.d.tidy === 0 || !TIDY[o.d.set]) SEL.set(A.id, items.length - 1); lay(A, items); return true },
     act(a, o, A) {
-      const d = o.d || {}, set = d.set || 'dn', items = (d.items || []).map(x => Object.assign({}, x)), sel = d.sel, f = fr(o.p), w = f[2] - f[0], h = f[3] - f[1];
-      if (a.startsWith('ad:')) { const k = a.slice(3), z = mk(k, { x: 0, y: 0 }), row1 = z.t === 'fb' ? items.filter(q => q.t === 'fb' && Math.abs(q.y - 91) < 3) : [], end = row1.reduce((m, q) => Math.max(m, bbox(q)[2]), 40), p = z.t === 'fb' && end + FW / z.v <= 40 + FW + .5 ? { x: r3(end + FW / z.v / 2), y: 91 } : free(items, w, h, z.t, z.v); items.push(mk(k, p)); if (z.t === 'fc') { const c0 = items.slice(0, -1).filter(q => q.t === 'fc').pop(); if (c0) { const L = items[items.length - 1], used = items.slice(0, -1).filter(q => q.t === 'fc' && Math.hypot(q.x - c0.x, q.y - c0.y) < 1); const tot = used.reduce((s, q) => s + 1 / q.v, 0); if (tot + 1 / z.v <= 1.0001) { L.x = c0.x; L.y = c0.y; L.a = Math.round(((c0.a || 0) + 360 / c0.v) * 100) / 100 % 360 } } } return A.set({ items, sel: items.length - 1, ms: null }); }
-      if (a === 'clr') return A.set({ items: set === 'tg' ? tangram(w, h) : [], sel: null, ms: null });
-      if (a === 'qz') return A.set({ qz: d.qz ? 0 : 1 }); if (a === 'lbl') return A.set({ lb: d.lb === 0 ? 1 : 0 }); if (a === 'tk') return A.set({ tk: d.tk === 0 ? 1 : 0 }); if (a === 'st') return A.set({ st: ((d.st || 0) + 1) % 3 });
-      if (a === 'ros') return A.set({ items: rosette(w / 2, h / 2), sel: null, ms: null });
-      if (a === 'wall') { const L = [1, 2, 3, 4, 5, 6, 8, 10, 12], it = [], hh = Math.min(FH, (h - 80) / 9); L.forEach((v, j) => { for (let i = 0; i < v; i++) it.push(mk('fb.' + v, { x: r3(40 + FW / v * (i + .5)), y: r3(24 + FH / 2 + j * FH) })) }); const need = 9 * FH + 100, g = A.grow(0, need); return A.set({ items: it, sel: null, ms: null, hd: 0 }, g ? { p: g } : null) }
-      if (a === 'pairs') { const it = []; for (let i = 1; i < 10; i++) { it.push(mk('rd.' + i, { x: 60 + RU * i / 2, y: 60 + i * (RU + 6) }), mk('rd.' + (10 - i), { x: 60 + RU * i + RU * (10 - i) / 2, y: 60 + i * (RU + 6) })) } return A.set({ items: it, sel: null, ms: null, hd: 0 }) }
-      if (a === 'srt') { const it = items.slice().sort((p, q) => q.v - p.v), out = []; it.forEach(q => { const p = free(out, w, h, q.t, q.v); out.push(Object.assign(q, { x: p.x, y: p.y, a: 0 })) }); return A.set({ items: out, sel: null, ms: null }) }
-      if (a === 'rnd' && set !== 'dn') { let L = []; if (set === 'ct') { const p = 2 + rnd(8), q = 2 + rnd(8); for (let i = 0; i < p; i++) L.push('ct'); for (let i = 0; i < q; i++) L.push('ct-') } else if (set === 'mn') { const M0 = MON[d.cur || 'sar']; for (let i = 0; i < 3 + rnd(4); i++) L.push('mn.' + M0[2][rnd(M0[2].length)]); for (let i = 0; i < 1 + rnd(3); i++) L.push('mc.' + M0[3][rnd(M0[3].length)]) } else { const [x, y] = [[2, 4], [3, 6], [2, 6], [4, 8], [5, 10], [3, 12], [4, 12], [2, 3], [3, 4], [2, 5]][rnd(10)]; L = [set + '.' + x, set + '.' + y] } if (set === 'fc') { const [p, q] = L.map(k => +k.slice(3)); return A.set({ items: [mk('fc.' + p, { x: w * .36, y: h / 2 }), Object.assign(mk('fc.' + q, { x: w * .36, y: h / 2 }), { a: 360 / p })], sel: null, ms: null, qz: 1, hd: 1 }) }
-        const out = []; if (set === 'fb') { let X = 40; L.forEach(k => { const v = +k.slice(3); out.push(mk(k, { x: r3(X + FW / v / 2), y: 91 })); X += FW / v }) } else if (set === 'ct') { let p = 0, q = 0; L.forEach(k => out.push(mk(k, k === 'ct' ? { x: 70 + (p++) * 66, y: 150 } : { x: 70 + (q++) * 66, y: 230 }))) } else L.forEach(k => { const z = mk(k, { x: 0, y: 0 }); out.push(mk(k, free(out, w, h, z.t, z.v))) }); return A.set({ items: out, sel: null, ms: null, qz: 1, hd: 1 }) }
-      if (a === 'gdel') return A.set({ items: items.filter((_, i) => !(d.ms || []).includes(i)), ms: null, sel: null });
-      if (a === 'gdup') { const n0 = items.length, add = (d.ms || []).map(i => Object.assign({}, items[i], { x: items[i].x + 30, y: items[i].y + 30 })); return A.set({ items: items.concat(add), ms: add.map((_, i) => n0 + i), sel: null }) }
-      if (a === 'hd') return A.set({ hd: d.hd === 0 ? 1 : 0 });
-      if (a === 'snap') return A.set({ snap: d.snap === 0 ? 1 : 0 });
-      if (a === 'pen') { say('اكتب الآن فوق القطع — افتح ⚡ واضغط «✋ رجّع السحب» للعودة'); return A.set({ pen: 1 }) }
-      if (a === 'hand') return A.set({ pen: 0 });
-      if (a === 'join') return A.set({ join: !d.join });
-      if (a === 'lb') return A.set({ lb: d.lb === 0 ? 1 : 0 });
-      if (a.startsWith('cr:')) return A.set({ R: +a.slice(3), items: items.filter(p => Math.abs(p.x) <= +a.slice(3) && Math.abs(p.y) <= +a.slice(3)) });
-      if (a === 'grp') { const g = group(items); if (!g) return say('لا توجد ١٠ قطع متشابهة لتجميعها'); return A.set({ items: g, sel: null }) }
-      if (a === 'rnd') { const v = 100 + rnd(900), out = []; let n = 0; const put = (t, k) => { for (let i = 0; i < k; i++) { const p = free(out, w, h, t); out.push({ t, x: p.x, y: p.y, a: 0 }); n++ } }; put('f', Math.floor(v / 100)); put('r', Math.floor(v / 10) % 10); put('u', v % 10); return A.set({ items: out, sel: null }) }
-      if (a === 'zp1') { for (const t of ['ct', 'ax2', 'ax', 'a1']) { const p = items.findIndex(q => q.t === t && !q.n), q = items.findIndex(z => z.t === t && z.n); if (p >= 0 && q >= 0) return A.set({ items: items.filter((_, i) => i !== p && i !== q), sel: null, ms: null }) } return say('لا يوجد زوج صفري') }
-      if (a === 'zp') { const z = zeroPairs(items); if (!z) return say('لا توجد أزواج صفرية'); return A.set({ items: z, sel: null }) }
-      if (a === 'tgr') return A.set({ items: tangram(w, h), sel: null });
-      if (a === 'tgs') return A.set({ items: items.map(it => Object.assign({}, it, { x: r3(90 + Math.random() * (w - 180)), y: r3(90 + Math.random() * (h - 180)), a: 45 * rnd(8) })), sel: null });
-      if (sel == null || !items[sel]) return;
-      const it = items[sel];
-      if (a.startsWith('rot:')) { it.a = ((it.a || 0) + +a.slice(4) * STEP(set, it) + 720) % 360; return A.set({ items }) }
-      if (a === 'flip') { it.f = it.f ? 0 : 1; return A.set({ items }) }
-      if (a === 'neg') { it.n = it.n ? 0 : 1; return A.set({ items }) }
-      if (a === 'brk') { const b = breakUp(items, sel); if (b) return A.set({ items: b, sel: null }); return }
-      if (a === 'dup') { items.push(Object.assign({}, it, { x: it.x + 24, y: it.y + 24 })); return A.set({ items, sel: items.length - 1 }) }
-      if (a === 'del') { items.splice(sel, 1); return A.set({ items, sel: null }) }
+      const d = o.d, set = d.set || 'dn', items = (d.items || []).map(x => Object.assign({}, x)), sel = selOf(o, A.id);
+      if (a.startsWith('ad:')) { const k = a.slice(3), z = mk(k, { x: 0, y: 0 }); if (d.tidy === 0 || !TIDY[set]) { const b = items.length ? all(items) : [0, 0, 0, 0], q = items.map(t => Object.assign({}, t, { x: t.x - b[0], y: t.y - b[1] })), p = free(q, Math.max(520, b[2] - b[0] + 140), Math.max(200, b[3] - b[1] + 30), z.t, z.v); Object.assign(z, { x: p.x + b[0], y: p.y + b[1] }) } items.push(z); SEL.delete(A.id); return lay(A, items) }
+      if (a === 'tidy') { SEL.delete(A.id); return glide(A, items, { tidy: 1 }) }
+      if (a === 'clr') { SEL.delete(A.id); return set === 'tg' ? glide(A, tangram(TL, TL).map((q, i) => q), {}) : lay(A, [], { tidy: 1 }) }
+      if (a === 'sum') { const n = d.sum ? 0 : 1, q = hug(o, items, true, { sum: n }); return A.set(q[0], q[1]) } if (a === 'qz') { const q = hug(o, items, true, { sum: d.sum === 2 ? 1 : 2 }); return A.set(q[0], q[1]) }
+      if (a === 'lbl') return A.set({ lb: d.lb === 0 ? 1 : 0 }); if (a === 'tk') return A.set({ tk: d.tk === 0 ? 1 : 0 }); if (a.startsWith('st:')) return A.set({ st: +a.slice(3) }); if (a.startsWith('cur:')) { SEL.delete(A.id); return lay(A, list(['mn.' + MON[a.slice(4)][2][0], 'mc.' + MON[a.slice(4)][3][0]]), { cur: a.slice(4), tidy: 1 }) }
+      if (a === 'ros') { SEL.delete(A.id); return lay(A, rosette(0, 0), {}) } if (a === 'wall') { SEL.delete(A.id); return lay(A, list([1, 2, 3, 4, 5, 6, 8, 10, 12].flatMap(v => Array(v).fill('fb.' + v))), { tidy: 1 }) }
+      if (a === 'pairs') { SEL.delete(A.id); return lay(A, list([1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap(v => ['rd.' + v, 'rd.' + (10 - v)])), { tidy: 1 }) }
+      if (a === 'join') return A.set({ join: !d.join }); if (a === 'lb') return A.set({ lb: d.lb === 0 ? 1 : 0 }); if (a.startsWith('cr:')) { const R = +a.slice(3); return A.set({ R, items: items.filter(p => Math.abs(p.x) <= R && Math.abs(p.y) <= R) }) } if (a === 'pc') { SEL.delete(A.id); return A.set({ items: [] }) }
+      if (a === 'grp') { const g = group(items); if (!g) return say('لا توجد ١٠ قطع متشابهة لتجميعها'); SEL.delete(A.id); return lay(A, g) } if (a === 'zp') { const q = zeroPairs(items); if (!q) return say('لا توجد أزواج صفرية'); SEL.delete(A.id); return lay(A, q) }
+      if (a === 'tgs') return lay(A, items.map(it => Object.assign({}, it, { x: r3(Math.random() * 420), y: r3(Math.random() * 230), a: 45 * rnd(8) })));
+      if (sel == null) return; const it = items[sel];
+      if (a.startsWith('rot:')) { it.a = ((it.a || 0) + +a.slice(4) * STEP(set, it) + 720) % 360; return glide(A, items, { tidy: 0 }) } if (a === 'flip') { it.f = it.f ? 0 : 1; return A.set({ items }) } if (a === 'neg') { it.n = it.n ? 0 : 1; if (d.tidy !== 0) SEL.delete(A.id); return lay(A, items) } if (a === 'brk') { const b = breakUp(items, sel); if (!b) return; SEL.delete(A.id); return lay(A, b) }
     }
   };
-  // a tray switched to writing shows "back to dragging" in its panel
-  const ui0 = LIVE.mani.ui; LIVE.mani.ui = (o, A) => (o.d || {}).pen === 1 ? `<p class="mxlnote">الكتابة فوق القطع مفعّلة.</p><div class="mxlrow2">${H.btn('hand', '✋ رجّع سحب القطع', 'big')}</div>` : ui0(o, A);
+  const ptAt = (o, x, y, w, h) => { const g = planeGeo(o.d, w, h); return (o.d.items || []).findIndex(p => Math.hypot(g.cx + p.x * g.sc - x, g.cy - p.y * g.sc - y) < 24) };
+  function place1(o, items, patch) { const d = Object.assign({}, o.d, patch), T = TIDY[d.set]; if (T && d.tidy !== 0) items = T(items, o.nt === 'ar'); if (T && d.tidy !== 0 && items.length) { const b = all(items); items = items.map(q => Object.assign({}, q, { x: r3(q.x - b[0]), y: r3(q.y - b[1]) })) } return hug(o, items, true, patch || {}) }
+  function lay(A, items, patch) { const o = A.get(), q = place1(o, items, patch); A.set(q[0], q[1]) }
+  /* the same pieces moving to their new places */
+  function glide(A, items, patch) { const o = A.get(), q = place1(o, items, patch), to = Object.assign({}, o, q[1], { d: Object.assign({}, o.d, q[0]) }), f0 = fr(o.p), f1 = fr(to.p), z0 = o.d.zm || 1, z1 = to.d.zm || 1; if (items.length !== (o.d.items || []).length) return A.set(q[0], q[1]);
+    const from = o.d.items.map(t => Object.assign({}, t, { x: (f0[0] + t.x * z0 - f1[0]) / z1, y: (f0[1] + t.y * z0 - f1[1]) / z1 })), key = t => t.t + (t.v || '') + (t.n || 0), L = from.slice(), a = to.d.items.map(t => { const i = L.findIndex(q => q && key(q) === key(t)); if (i < 0) return t; const r = L[i]; L[i] = null; return r }), mix = (p, q, t) => p + (q - p) * t, turn = (p, q, t) => p + ((((q - p) % 360) + 540) % 360 - 180) * t;
+    A.anim(220, t => { const e = 1 - Math.pow(1 - t, 3); return Object.assign({}, to, { d: Object.assign({}, to.d, { items: to.d.items.map((q, i) => Object.assign({}, q, { x: mix(a[i].x, q.x, e), y: mix(a[i].y, q.y, e), a: turn(a[i].a || 0, q.a || 0, e) })) }) }) }, () => A.set(q[0], q[1])) }
+
+  /* ---------- the bar ---------- */
+  MX.pieceThumb = function (cv, k, o) {
+    const it = mk(k, { x: 0, y: 0 }), b = bbox(it), w = b[2] - b[0], h = b[3] - b[1], mw = it.t === 'mn' ? 60 : 58, z = Math.min(mw / w, 42 / h, it.t === 'u' ? .8 : it.t === 'a1' ? .7 : 1), W0 = Math.max(26, w * z + 6), c = cv.getContext('2d'); cv.width = W0 * 2; cv.height = 88; cv.style.width = W0 + 'px'; c.scale(2, 2); c.translate(W0 / 2 - (b[0] + b[2]) / 2 * z, 22 - (b[1] + b[3]) / 2 * z); c.scale(z, z);
+    if (it.t === 'rd' || it.t[0] === 'a') {
+      const g = it.t === 'ax' ? 30 : 46, m = g / 2, bx = it.t === 'rd' ? [2, 5, 42, 34] : it.t === 'ax2' ? [4, 3, 38, 38] : it.t === 'ax' ? [6, 3, 18, 38] : [11, 10, 24, 24], cl = it.t === 'rd' ? RODC[it.v] : it.n ? '#e0463a' : COL[it.t]; cv.width = g * 2; cv.style.width = g + 'px'; c.setTransform(2, 0, 0, 2, 0, 0); c.beginPath(); c.roundRect ? c.roundRect(...bx, 5) : c.rect(...bx); c.fillStyle = cl; c.fill(); if (it.v === 1) { c.strokeStyle = '#cfc9b4'; c.lineWidth = 1.5; c.stroke() }
+      if (it.t === 'rd') U.txt(c, MX.dig(it.v), m, 22, 19, 'center', [1, 3, 5].includes(it.v) ? '#3b3320' : '#fff', { b: 1 }); else U.fm(c, (it.n ? '-' : '') + { ax2: 'x^2', ax: 'x', a1: '1' }[it.t], m, 22, it.t === 'ax2' ? 17 : 15, '#fff'); return }
+    if (it.t === 'fb' || it.t === 'fc') { const cl = FC[it.v]; c.setTransform(2, 0, 0, 2, 0, 0); const g = 46; cv.width = g * 2; cv.style.width = g + 'px'; c.scale(2, 2); if (it.t === 'fc') { c.beginPath(); c.moveTo(23, 22); c.arc(23, 22, 19, -Math.PI / 2, -Math.PI / 2 + TAU / it.v); c.closePath(); c.fillStyle = cl; c.fill(); c.beginPath(); c.arc(23, 22, 19, 0, TAU); c.strokeStyle = '#d5daea'; c.lineWidth = 1.5; c.stroke(); if (it.v > 2) U.fm(c, '1/' + it.v, it.v > 3 ? 14 : 13, it.v > 3 ? 26 : 25, 13, '#39435f'); else U.fm(c, it.v === 1 ? '1' : '1/2', it.v === 1 ? 23 : 32, 22, it.v === 1 ? 18 : 13, '#fff') } else { c.beginPath(); c.roundRect ? c.roundRect(2, 5, 42, 34, 7) : c.rect(2, 5, 42, 34); c.fillStyle = cl; c.fill(); U.fm(c, it.v === 1 ? '1' : '1/' + it.v, 23, 22, 17, '#fff') } return }
+    piece(c, it, false, 0, 0, Object.assign({}, o.d, { lb: 1 }));
+  };
+  MX.BAR.mani = function (o, A) {
+    const B = MX.B, d = o.d, set = d.set || 'dn', items = d.items || [], sel = selOf(o, A.id), it = sel != null ? items[sel] : null;
+    if (set === 'cp') return B.sg('المدى', [['cr:5', A.dig(5), 5], ['cr:8', A.dig(8), 8], ['cr:10', A.dig(10), 10]], clamp(d.R | 0 || 6, 3, 15)) + B.b('⌗', 'الإحداثيات', 'lb', { on: d.lb !== 0 }) + B.b('⬠', 'وصّل النقاط', 'join', { on: d.join }) + B.b('↺', 'امسح النقاط', 'pc', { off: !items.length });
+    const M0 = MON[d.cur || 'sar'], keys = set === 'mn' ? M0[2].slice().reverse().map(v => 'mn.' + v).concat(M0[3].map(v => 'mc.' + v)) : SETS[set].add, mine = it ? (['pb', 'tg', 'gi', 'fc', 'fb', 'rd'].includes(set) ? B.b('↻', 'لفّ', 'rot:1') : '') + (['pb', 'tg'].includes(set) ? B.b('⇋', 'اقلب', 'flip') : '') + (set === 'at' || set === 'ct' ? B.b('±', 'اعكس', 'neg') : '') + (set === 'dn' && PV(it) ? B.b('✂', 'فكّها ' + A.dig(10), 'brk') : '') : '';
+    return (mine ? mine + B.sp : '') + (set === 'mn' ? B.pop('¤', M0[0], 'cur', B.hd('عملة البلد') + B.rw(...Object.keys(MON).map(k => B.pk(MON[k][0], 'cur:' + k, k === (d.cur || 'sar'))))) : '') + keys.map(k => B.pc(k, 'أضف', 'ad:' + k)).join('') + (keys.length ? B.sp : '')
+      + (set === 'dn' ? B.b('🔗', 'اجمع ١٠'.replace('١٠', A.dig(10)), 'grp') : '') + (set === 'at' || set === 'ct' ? B.b('⊘', 'أزواج صفرية', 'zp') : '') + (set === 'fb' ? B.b('▤', 'الجدار', 'wall') : '') + (set === 'rd' ? B.b('⊞', 'مكوّنات ' + A.dig(10), 'pairs') : '') + (set === 'tg' ? B.b('◩', 'المربع', 'clr') + B.b('✣', 'بعثر', 'tgs') : '') + (set === 'gi' ? B.b('✺', 'وردة', 'ros') + B.sg('الشكل', [['st:0', 'ملوّن', 0], ['st:1', 'مذهّب', 1], ['st:2', 'خطوط', 2]], d.st || 0) : '')
+      + (TIDY[set] ? B.b('≡', 'رتّب', 'tidy') + B.b('=', 'الناتج', 'sum', { on: !!d.sum }) + (d.sum ? B.b('؟', d.sum === 2 ? 'أظهره' : 'أخفه', 'qz', { on: d.sum === 2 }) : '') : '') + (set !== 'tg' && set !== 'gi' && items.length ? B.b('↺', 'امسح', 'clr') : '');
+  };
   MX.MANI = SETS;
-  const smp = (set, items, p) => ({ k: 'mani', d: { set, items, hd: 0 }, p: [0, 0, p[0], p[1]] });
-  MX.SAMPLE = Object.assign(MX.SAMPLE || {}, {
-    dn: smp('dn', [{ t: 'f', x: 130, y: 135, a: 0 }, { t: 'r', x: 285, y: 135, a: 0 }, { t: 'r', x: 320, y: 135, a: 0 }, { t: 'u', x: 370, y: 40, a: 0 }, { t: 'u', x: 370, y: 74, a: 0 }, { t: 'u', x: 370, y: 108, a: 0 }], [400, 270]),
-    fb: smp('fb', [[1], [2, 2], [3, 3, 3], [4, 4, 4, 4]].flatMap((r0, j) => r0.map((v, i) => mk('fb.' + v, { x: 20 + FW / v * (i + .5), y: 40 + j * FH }))), [760, 250]), fc: smp('fc', [mk('fc.2', { x: 150, y: 145 }), Object.assign(mk('fc.4', { x: 150, y: 145 }), { a: 180 }), Object.assign(mk('fc.8', { x: 150, y: 145 }), { a: 270 })], [300, 290]),
-    ct: smp('ct', at0.ct(), [520, 340]), rd: smp('rd', at0.rd(), [450, 250]), mn: smp('mn', at0.mn(), [580, 270]), at: smp('at', [{ t: 'ax2', x: 80, y: 80, a: 0 }, { t: 'ax', x: 170, y: 80, a: 0 }, { t: 'ax', x: 216, y: 80, a: 0, n: 1 }, { t: 'a1', x: 270, y: 45, a: 0 }], [310, 160]),
-    pb: smp('pb', [{ t: 'hex', x: 80, y: 90, a: 0 }, { t: 'rh', x: 210, y: 60, a: 0 }, { t: 'trap', x: 220, y: 130, a: 0 }, { t: 'tri', x: 330, y: 65, a: 0 }, { t: 'sq', x: 340, y: 135, a: 0 }], [400, 190]), tg: smp('tg', tangram(380, 280), [380, 280]), gi: Object.assign(smp('gi', rosette(240, 240), [480, 480]), {}),
-    cp: { k: 'mani', d: { set: 'cp', R: 4, items: [{ x: 2, y: 3 }, { x: -3, y: -1 }] }, p: [0, 0, 340, 340] }
-  });
-  MX.INFO = Object.assign(MX.INFO || {}, { fb: ['pm', 'كسور شريط جدار مقارنة جمع كسر متكافئ'], fc: ['pm', 'كسور دائرة قطاع بيتزا'], ct: ['m', 'اعداد صحيحة موجب سالب زوج صفري'], rd: ['p', 'كويزنير قضبان مكونات عشرة جمع'], mn: ['p', 'نقود فلوس عملة ريال جنيه درهم دينار شراء باقي'], gi: ['pms', 'زخرفة اسلامية جيره تبليط فن تماثل نجمة'] });
+  const LS = { dn: ['f', 'r', 'r', 'u', 'u', 'u'], fb: ['fb.1', 'fb.2', 'fb.2', 'fb.3', 'fb.3', 'fb.3', 'fb.4', 'fb.4', 'fb.4', 'fb.4'], fc: ['fc.2', 'fc.4', 'fc.8'], ct: null, rd: ['rd.7', 'rd.3', 'rd.4', 'rd.6'], mn: null, at: null, pb: null, tg: null, gi: null };
+  MX.SAMPLE = MX.SAMPLE || {}; Object.keys(SETS).forEach(k => { MX.SAMPLE[k] = { make: () => MX.maniNew(k), pic: () => { const o = MX.maniNew(k, LS[k] ? list(LS[k]) : k === 'cp' ? [{ x: 2, y: 3 }, { x: -3, y: -2 }] : null); if (k === 'cp') o.d.R = 4; return o } } });
 })(window);
