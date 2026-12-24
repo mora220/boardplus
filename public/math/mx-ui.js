@@ -163,6 +163,7 @@
   function endManip() { if (!M) return; try { if (G.MXHIDE) G.MXHIDE.clear(); M.board.mark(M.board.target) } catch (e) { } removeEventListener('keydown', M.keyh); M.ov.remove(); M.bar.remove(); document.querySelectorAll('.mxlive').forEach(n => n.remove()); M = null; document.querySelectorAll('.mxdock button[data-tile="move"]').forEach(b => b.classList.remove('on')) }
   MX.endManip = endManip;
   MX.manip = who => { const c = ctxFor(who); if (!c) return; MX.cur = c; manip(c, null) };
+  MX.manipId = (who, id) => { const c = ctxFor(who); if (!c) return; MX.cur = c; manip(c, id) };
   MX.isManip = () => !!M;
 
   /* =========================================================  dock (tile menu)  */
@@ -190,7 +191,7 @@
     const c = ctxFor(who); if (!c || !c.board || !c.board.map) { say('افتح حصة أولًا', true); return } MX.cur = c;
     btn.setAttribute('data-mxbtn', '1');
     const el = document.createElement('div'); el.className = 'mxdock'; el.dir = 'rtl';
-    el.innerHTML = `<div class="mxdh"><b>أدوات الرياضيات</b><span class="mxdg"><button data-dg="ar" class="${MX.digits === 'ar' ? 'on' : ''}">١٢٣</button><button data-dg="en" class="${MX.digits === 'en' ? 'on' : ''}">123</button></span><button class="mxx" data-x title="إغلاق">✕</button></div>
+    el.innerHTML = `<div class="mxdh"><b>أدوات الرياضيات</b><span class="mxdg"><button data-dg="ar" class="${MX.digits === 'ar' ? 'on' : ''}">١٢٣</button><button data-dg="en" class="${MX.digits === 'en' ? 'on' : ''}">123</button></span><span class="mxdg" title="اتجاه الكتابة للأدوات الجديدة (خط الأعداد والجداول ولوحة المئة والرسوم)"><button data-dr="rtl" class="${MX.dirDef === 'rtl' ? 'on' : ''}" title="من اليمين لليسار">⇠ ع</button><button data-dr="ltr" class="${MX.dirDef !== 'rtl' ? 'on' : ''}" title="من اليسار لليمين">E ⇢</button></span><button class="mxx" data-x title="إغلاق">✕</button></div>
       ${MX.CATS.map(([t, ks]) => { const L = ks.map(k => TILES.find(x => x[0] === k)).filter(Boolean); return L.length ? `<div class="mxcat">${t}</div><div class="mxgrid">${L.map(([k, g, n, s, col]) => `<button data-tile="${k}" style="--c:${col}" title="${s}"><i>${g}</i><span>${n}</span></button>`).join('')}</div>` : '' }).join('')}`;
     document.body.appendChild(el); dockEl = el;
     const r = btn.getBoundingClientRect(), w = Math.min(540, innerWidth - 16); el.style.width = w + 'px';
@@ -199,6 +200,7 @@
     el.addEventListener('click', e => {
       if (e.target.closest('[data-x]')) return closeDock();
       const g = e.target.closest('[data-dg]'); if (g) { MX.setDigits(g.dataset.dg); el.querySelectorAll('[data-dg]').forEach(b => b.classList.toggle('on', b === g)); try { c.board.mark() } catch (er) { } return }
+      const dr = e.target.closest('[data-dr]'); if (dr) { if (MX.setDir) MX.setDir(dr.dataset.dr); el.querySelectorAll('[data-dr]').forEach(b => b.classList.toggle('on', b === dr)); return }
       const t = e.target.closest('[data-tile]'); if (!t) return; const k = t.dataset.tile; closeDock(); MX.run(k);
     });
     setTimeout(() => document.addEventListener('pointerdown', outside, true), 0);

@@ -13,12 +13,12 @@
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   function txt(c, str, x, y, fs, al, col, o) {       // plain label (numbers)
     o = o || {}; c.save(); c.font = `${o.b ? 700 : 500} ${fs}px ${o.serif ? SERIF : SANS}`; if (o.it) c.font = 'italic ' + c.font;
-    c.fillStyle = col || '#44506a'; c.textAlign = al || 'center'; c.textBaseline = o.base || 'middle'; c.direction = 'ltr'; c.fillText('\u202D' + str + '\u202C', x, y); c.restore();
+    c.fillStyle = col || '#44506a'; c.textAlign = al || 'center'; c.textBaseline = o.base || 'middle'; c.direction = 'ltr'; MX.fT(c, '\u202D' + str + '\u202C', x, y); c.restore();
   }
   function fm(c, str, cx, cy, z, col, al) {           // formula label, centred (or left/right aligned) on cy
     c.save(); c.fillStyle = col || INK; c.strokeStyle = col || INK; const b = MX.fmSize(str, z);
     let x = cx - b.w / 2; if (al === 'l') x = cx; else if (al === 'r') x = cx - b.w;
-    MX.fmDraw(c, str, x, cy - b.h / 2, z); c.restore(); return b;
+    if (MX._flip) { c.translate(2 * x + b.w, 0); c.scale(-1, 1) } MX.fmDraw(c, str, x, cy - b.h / 2, z); c.restore(); return b;
   }
   function arrowHead(c, x, y, ang, len, wid) {
     c.beginPath(); c.moveTo(x, y); c.lineTo(x - len * Math.cos(ang) + wid * Math.sin(ang), y - len * Math.sin(ang) - wid * Math.cos(ang));
@@ -541,6 +541,7 @@
     ctx.save(); ctx.scale(k, k); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.fillStyle = ctx.strokeStyle = s.c || INK;
     try {
       if (s.a && ROT.has(s.k)) { const q = fr(s.p), cx = (q[0] + q[2]) / 2, cy = (q[1] + q[3]) / 2; ctx.translate(cx, cy); ctx.rotate(rad(s.a)); ctx.translate(-cx, -cy) }
+      if (flipOf(s) && s.p) mirror(ctx, fr(s.p));
       f(ctx, s);
     } catch (e) { if (G.console && !MX._warned) { MX._warned = 1; console.warn('mx draw', s.k, e) } }
     ctx.restore();
@@ -556,7 +557,18 @@
       ctx.imageSmoothingQuality = 'high'; ctx.drawImage(cv, zb[0] - PAD, zb[1] - PAD, cv.width / k, cv.height / k); ctx.restore(); return true;
     } catch (e) { return false }
   };
-  MX.draw = function (ctx, s, k) {
+  MX.FLIP = new Set(['nl', 'tb', 'hund', 'chart', 'prob']);
+  MX.fT = (c, t, x, y) => {             // fillText that stays readable inside a mirrored (right-to-left) object
+    if (!MX._flip) return c.fillText(t, x, y);
+    c.save(); c.translate(x, y); c.scale(-1, 1); const a = c.textAlign; c.textAlign = a === 'left' ? 'right' : a === 'right' ? 'left' : a === 'start' ? 'end' : a === 'end' ? 'start' : a; c.fillText(t, 0, 0); c.restore();
+  };
+  const flipOf = s => s.dir === 'rtl' && MX.FLIP.has(s.k);
+  function withObj(s, fn) {             // the object's own digits (١٢٣ / 123) and direction, then back to the viewer's choice
+    const dg = MX.digits, fl = MX._flip; if (s.dg === 'ar' || s.dg === 'en') MX.digits = s.dg; MX._flip = false;
+    try { return fn() } finally { MX.digits = dg; MX._flip = fl }
+  }
+  const mirror = (c, b) => { c.translate(b[0] + b[2], 0); c.scale(-1, 1); MX._flip = true };
+  const draw0 = function (ctx, s, k) {
     const f = R[s.k]; if (!f) return;
     let z, zb; try { z = zeroed(s); zb = box(z) } catch (e) { return direct(ctx, s, k, f) }
     const w = Math.ceil((zb[2] - zb[0] + 2 * PAD) * k), h = Math.ceil((zb[3] - zb[1] + 2 * PAD) * k);
@@ -566,6 +578,7 @@
     else {
       cv = document.createElement('canvas'); cv.width = w; cv.height = h; const cc = cv.getContext('2d');
       cc.scale(k, k); cc.translate(PAD - zb[0], PAD - zb[1]); cc.lineCap = 'round'; cc.lineJoin = 'round'; cc.fillStyle = cc.strokeStyle = s.c || INK;
+      if (flipOf(s)) mirror(cc, fr(z.p));
       try { f(cc, z) } catch (e) { if (G.console && !MX._warned) { MX._warned = 1; console.warn('mx draw', s.k, e) } }
       BM.set(key, cv); while (BM.size > 90) BM.delete(BM.keys().next().value);
     }
@@ -574,4 +587,6 @@
     if (s.a && ROT.has(s.k)) { const q = fr(z.p), cx = (q[0] + q[2]) / 2, cy = (q[1] + q[3]) / 2; ctx.translate(cx, cy); ctx.rotate(rad(s.a)); ctx.translate(-cx, -cy) }
     ctx.drawImage(cv, zb[0] - PAD, zb[1] - PAD, w / k, h / k); ctx.restore();
   };
+  MX.draw = (ctx, s, k) => withObj(s, () => draw0(ctx, s, k));
+  const stretch0 = MX.drawStretch; MX.drawStretch = (ctx, s, k, o) => withObj(o, () => stretch0(ctx, s, k, o));
 })(window);

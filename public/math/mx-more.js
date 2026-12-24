@@ -5,7 +5,7 @@
   const MX = G.MX, U = MX.U, R = MX.R, { fr, alpha, clamp, INK, SANS, TAU, rad, fm } = U, PAL = MX.PAL, dig = s => MX.dig(s);
   const SZ = MX.SZ = {};
   const AR = /[\u0621-\u064a\u066e-\u06ff]/;
-  function lab(c, t, x, y, fs, al, col, b) { t = dig(t); c.save(); c.font = `${b ? 700 : 500} ${fs}px ${SANS}`; c.fillStyle = col || '#44506a'; c.textAlign = al || 'center'; c.textBaseline = 'middle'; if (AR.test(t)) { c.direction = 'rtl'; c.fillText(t, x, y) } else { c.direction = 'ltr'; c.fillText('\u202D' + t + '\u202C', x, y) } c.restore() }
+  function lab(c, t, x, y, fs, al, col, b) { t = dig(t); c.save(); c.font = `${b ? 700 : 500} ${fs}px ${SANS}`; c.fillStyle = col || '#44506a'; c.textAlign = al || 'center'; c.textBaseline = 'middle'; if (AR.test(t)) { c.direction = 'rtl'; MX.fT(c, t, x, y) } else { c.direction = 'ltr'; MX.fT(c, '\u202D' + t + '\u202C', x, y) } c.restore() }
   const nums = v => (Array.isArray(v) ? v : String(v || '').split(/[\s,،;]+/)).map(Number).filter(x => isFinite(x));
   const niceStep = v => { const p = Math.pow(10, Math.floor(Math.log10(v))), f = v / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p };
   const fmtN = v => dig(String(Math.round(v * 100) / 100));
@@ -95,23 +95,73 @@
   };
 
   /* ======================================================================  PROBABILITY  */
-  SZ.prob = d => d.kind === 'spin' ? [380, 400] : [Math.max(160, Math.min(6, (d.vals || []).length || 1) * 130 + 30), 160];
+  /* the outcomes of one trial (dice: the face or the sum; coins: the face or the number of heads; spinner: a label),
+     with their theoretical probabilities — shared by the board drawing and the live panel (mx-live.js) */
+  MX.probSpace = function (d) {
+    const k = d.kind || 'dice', vals = d.vals && d.vals.length ? d.vals : [k === 'coin' ? 'H' : '1'];
+    if (k === 'spin') { const keys = [], cnt = {}; vals.forEach(v => { v = String(v); if (!(v in cnt)) { keys.push(v); cnt[v] = 0 } cnt[v]++ }); return { keys, theo: keys.map(x => cnt[x] / vals.length), den: vals.length, num: keys.map(x => cnt[x]), axis: '' } }
+    const n = clamp(vals.length, 1, 4);
+    if (k === 'coin') {
+      if (n === 1) return { keys: ['شعار', 'كتابة'], theo: [.5, .5], den: 2, num: [1, 1], axis: '' };
+      const C = (a, b) => { let r = 1; for (let i = 1; i <= b; i++) r = r * (a - b + i) / i; return r }, keys = [], theo = [], num = [];
+      for (let h = 0; h <= n; h++) { keys.push(String(h)); num.push(C(n, h)); theo.push(C(n, h) / Math.pow(2, n)) } return { keys, theo, den: Math.pow(2, n), num, axis: 'عدد مرات الشعار' };
+    }
+    if (n === 1) return { keys: ['1', '2', '3', '4', '5', '6'], theo: Array(6).fill(1 / 6), den: 6, num: Array(6).fill(1), axis: '' };
+    let dist = [1]; for (let t = 0; t < n; t++) { const nx = Array(dist.length + 6).fill(0); dist.forEach((w, i) => { for (let f = 1; f <= 6; f++) nx[i + f] += w }); dist = nx }
+    const keys = [], theo = [], num = [], den = Math.pow(6, n); dist.forEach((w, sum) => { if (w) { keys.push(String(sum)); num.push(w); theo.push(w / den) } });
+    return { keys, theo, den, num, axis: 'المجموع' };
+  };
+  MX.probKey = function (d) {                // the outcome currently shown
+    const k = d.kind || 'dice', vals = d.vals && d.vals.length ? d.vals : ['1'];
+    if (k === 'spin') { const n = vals.length, a = (((d.at == null ? 30 : d.at) % 360) + 360) % 360; return String(vals[Math.min(n - 1, Math.floor(a / (360 / n)))]) }
+    if (k === 'coin') { const heads = v => !/^(t|ك|كتابة|tail)/i.test(String(v)); return vals.length === 1 ? (heads(vals[0]) ? 'شعار' : 'كتابة') : String(vals.filter(heads).length) }
+    return String(vals.reduce((a, v) => a + (clamp(Math.round(+v) || 1, 1, 6)), 0));
+  };
+  function probStats(c, s, X, Y, Wd, Hd) {
+    const d = s.d || {}, st = d.st || { c: {}, n: 0 }, sp = MX.probSpace(d), n = st.n || 0, col = s.c || INK, K = sp.keys.length;
+    c.save(); c.fillStyle = '#f7f9fd'; c.strokeStyle = alpha(col, .12); c.lineWidth = 2; c.beginPath(); c.roundRect ? c.roundRect(X, Y, Wd, Hd, 14) : c.rect(X, Y, Wd, Hd); c.fill(); c.stroke(); c.restore();
+    lab(c, 'عدد المحاولات: ' + n, X + Wd / 2, Y + 24, 22, 'center', col, true);
+    const fq = sp.keys.map(k => n ? (st.c[k] || 0) / n : 0), top = Math.max(.05, ...fq, ...(d.th === false ? [] : sp.theo)), ym = Math.min(1, Math.ceil(top * 10 + .0001) / 10);
+    const px = X + 54, py = Y + 50, pw = Wd - 70, ph = Hd - 50 - (sp.axis ? 62 : 40), bw = pw / K;
+    c.lineWidth = 1.2; for (let t = 0; t <= 4; t++) { const v = ym * t / 4, yy = py + ph - v / ym * ph; c.strokeStyle = '#e3e8f1'; c.beginPath(); c.moveTo(px, yy); c.lineTo(px + pw, yy); c.stroke(); lab(c, Math.round(v * 100) + '%', px - 8, yy, 15, 'right', '#7a859c') }
+    const fs = Math.max(12, Math.min(22, bw * .42));
+    sp.keys.forEach((k, i) => {
+      const x = px + i * bw, h = fq[i] / ym * ph, g = Math.min(10, bw * .14);
+      c.fillStyle = alpha(PAL[i % 6], .85); if (h > 0) { c.beginPath(); c.roundRect ? c.roundRect(x + g, py + ph - h, bw - 2 * g, h, [5, 5, 0, 0]) : c.rect(x + g, py + ph - h, bw - 2 * g, h); c.fill() }
+      if (n) lab(c, String(st.c[k] || 0), x + bw / 2, py + ph - h - 12, fs * .8, 'center', INK, true);
+      if (d.th !== false) { const ty = py + ph - sp.theo[i] / ym * ph; c.save(); c.strokeStyle = INK; c.lineWidth = 2.5; c.setLineDash([7, 5]); c.beginPath(); c.moveTo(x + 3, ty); c.lineTo(x + bw - 3, ty); c.stroke(); c.restore() }
+      lab(c, k, x + bw / 2, py + ph + 18, fs, 'center', INK, true);
+    });
+    c.strokeStyle = col; c.lineWidth = 2.5; c.beginPath(); c.moveTo(px, py - 4); c.lineTo(px, py + ph); c.lineTo(px + pw, py + ph); c.stroke();
+    if (sp.axis) lab(c, sp.axis, px + pw / 2, py + ph + 44, 17, 'center', '#56617a', true);
+    if (d.th !== false) { const ly = Y + 24; c.save(); c.strokeStyle = INK; c.lineWidth = 2.5; c.setLineDash([7, 5]); c.beginPath(); c.moveTo(X + Wd - 112, ly); c.lineTo(X + Wd - 84, ly); c.stroke(); c.restore(); lab(c, 'النظري', X + Wd - 48, ly, 15, 'center', '#56617a') }
+  }
+  SZ.prob = d => d.kind === 'spin' ? (d.live ? [780, 420] : [380, 400]) : d.live ? [Math.max(560, Math.min(4, (d.vals || []).length || 1) * 130 + 60), 520] : [Math.max(160, Math.min(6, (d.vals || []).length || 1) * 130 + 30), 160];
   function pips(c, x, y, sz, v, col) {
     const r = sz * .09, o = sz * .26, P = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]], 5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]] }[v] || [];
     c.fillStyle = col; P.forEach(([a, b]) => { c.beginPath(); c.arc(x + a * o, y + b * o, r, 0, TAU); c.fill() });
   }
   R.prob = function (c, s) {
-    const d = s.d || {}, { x0, y0, W, H } = frame(s), col = s.c || INK;
+    const d = s.d || {}, F = frame(s), col = s.c || INK, live = d.live || d.st;
+    let { x0, y0, W, H } = F;
     if (d.kind === 'spin') {
-      const labs = d.vals && d.vals.length ? d.vals : ['1', '2', '3', '4'], n = labs.length, cx = x0 + W / 2, cy = y0 + H / 2 + 10, r = Math.min(W, H) / 2 - 36;
-      labs.forEach((t, i) => { const a0 = i * TAU / n - Math.PI / 2, a1 = (i + 1) * TAU / n - Math.PI / 2; c.fillStyle = alpha(PAL[i % 6], .8); c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, r, a0, a1); c.closePath(); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 4; c.stroke(); const m = (a0 + a1) / 2; lab(c, t, cx + Math.cos(m) * r * .62, cy + Math.sin(m) * r * .62, Math.min(34, r * .26), 'center', '#fff', true) });
+      if (live) { const side = Math.min(H, W * .46); probStats(c, s, x0 + side + 14, y0 + 6, W - side - 20, H - 12); W = side; H = side }
+      const labs = d.vals && d.vals.length ? d.vals : ['1', '2', '3', '4'], n = labs.length, cx = x0 + W / 2, cy = y0 + H / 2 + (live ? 0 : 10), r = Math.min(W, H) / 2 - (live ? 22 : 36);
+      labs.forEach((t, i) => { const a0 = i * TAU / n - Math.PI / 2, a1 = (i + 1) * TAU / n - Math.PI / 2; c.fillStyle = alpha(PAL[i % 6], .8); c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, r, a0, a1); c.closePath(); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 3; c.stroke(); const am = (a0 + a1) / 2; lab(c, t, cx + Math.cos(am) * r * .64, cy + Math.sin(am) * r * .64, Math.max(16, Math.min(34, r * 1.6 / Math.max(n, 3))), 'center', '#fff', true) });
       c.strokeStyle = col; c.lineWidth = lw(s); c.beginPath(); c.arc(cx, cy, r, 0, TAU); c.stroke();
-      const a = rad(d.at == null ? 30 : d.at) - Math.PI / 2; c.lineWidth = 8; c.strokeStyle = INK; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a) * r * .86, cy + Math.sin(a) * r * .86); c.stroke(); c.fillStyle = INK; c.beginPath(); c.arc(cx, cy, 13, 0, TAU); c.fill(); U.arrowHead(c, cx + Math.cos(a) * r * .95, cy + Math.sin(a) * r * .95, a, 24, 12); return;
+      const a = rad(d.at == null ? 30 : d.at) - Math.PI / 2; c.lineWidth = 8; c.strokeStyle = INK; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a) * r * .86, cy + Math.sin(a) * r * .86); c.stroke(); c.fillStyle = INK; c.beginPath(); c.arc(cx, cy, 13, 0, TAU); c.fill();
+      c.beginPath(); c.moveTo(cx + Math.cos(a) * r * .98, cy + Math.sin(a) * r * .98); c.lineTo(cx + Math.cos(a - .1) * r * .78, cy + Math.sin(a - .1) * r * .78); c.lineTo(cx + Math.cos(a + .1) * r * .78, cy + Math.sin(a + .1) * r * .78); c.closePath(); c.fill();
+      return;
     }
-    const vals = d.vals && d.vals.length ? d.vals.slice(0, 6) : [d.kind === 'coin' ? 'H' : 1], sz = 112; vals.forEach((v, i) => {
-      const cx = x0 + 15 + sz / 2 + 8 + i * 130, cy = y0 + H / 2;
+    const vals = d.vals && d.vals.length ? d.vals.slice(0, live ? 4 : 6) : [d.kind === 'coin' ? 'H' : 1], sz = 112, band = live ? 150 : H;
+    if (live) probStats(c, s, x0 + 6, y0 + band, W - 12, H - band - 6);
+    const sx = live ? x0 + (W - vals.length * 130) / 2 + 9 : x0 + 15 + 8;
+    vals.forEach((v, i) => {
+      const cx = sx + sz / 2 + i * 130, cy = y0 + band / 2, rot = live && d.spin ? ((i * 37 + (+d.spin || 0) * 53) % 40 - 20) * Math.PI / 180 : 0;
+      c.save(); if (rot) { c.translate(cx, cy); c.rotate(rot); c.translate(-cx, -cy) }
       if (d.kind === 'coin') { const heads = !/^(t|ك|كتابة|tail)/i.test(String(v)); c.fillStyle = heads ? '#f3c34a' : '#d8d8de'; c.beginPath(); c.arc(cx, cy, sz / 2 - 4, 0, TAU); c.fill(); c.strokeStyle = col; c.lineWidth = lw(s); c.stroke(); c.lineWidth = 2; c.strokeStyle = alpha(col, .4); c.beginPath(); c.arc(cx, cy, sz / 2 - 14, 0, TAU); c.stroke(); lab(c, heads ? 'شعار' : 'كتابة', cx, cy, 26, 'center', INK, true) }
       else { c.fillStyle = '#fff'; c.beginPath(); c.roundRect ? c.roundRect(cx - sz / 2 + 4, cy - sz / 2 + 4, sz - 8, sz - 8, 20) : c.rect(cx - sz / 2 + 4, cy - sz / 2 + 4, sz - 8, sz - 8); c.fill(); c.strokeStyle = col; c.lineWidth = lw(s) + 1; c.stroke(); pips(c, cx, cy, sz, clamp(Math.round(+v) || 1, 1, 6), PAL[i % 2 ? 0 : 1] === PAL[1] ? INK : '#c02a2a') }
+      c.restore();
     });
   };
 
@@ -141,8 +191,10 @@
       c.strokeStyle = alpha(col, .5); c.lineWidth = 1.5; c.beginPath(); for (let i = 0; i <= N + 1; i++) { c.moveTo(x0 + 10 + i * cw, y0 + 10); c.lineTo(x0 + 10 + i * cw, y0 + 10 + (N + 1) * rh); c.moveTo(x0 + 10, y0 + 10 + i * rh); c.lineTo(x0 + 10 + (N + 1) * cw, y0 + 10 + i * rh) } c.stroke(); return;
     }
     const from = d.from == null ? 1 : d.from, cw = (W - 20) / 10, rh = (H - 20) / 10, mul = d.n || 0, upto = d.upto || 0;
-    for (let k = 0; k < 100; k++) { const v = from + k, i = k % 10, j = Math.floor(k / 10), x = x0 + 10 + i * cw, y = y0 + 10 + j * rh; const hit = mul > 1 && v % mul === 0, sh = upto && v <= upto;
-      if (hit) { c.fillStyle = alpha(PAL[d.sk === 1 ? 3 : 0], .55); c.fillRect(x, y, cw, rh) } else if (sh) { c.fillStyle = alpha(PAL[1], .25); c.fillRect(x, y, cw, rh) } lab(c, String(v), x + cw / 2, y + rh / 2, Math.min(cw * .42, rh * .5, 34), 'center', hit ? '#fff' : INK, hit) }
+    const mk = new Set((d.mk || []).map(Number)), isP = v => { if (v < 2 || v % 1) return false; for (let q = 2; q * q <= v; q++) if (v % q === 0) return false; return true };
+    for (let k = 0; k < 100; k++) { const v = from + k, i = k % 10, j = Math.floor(k / 10), x = x0 + 10 + i * cw, y = y0 + 10 + j * rh; const hit = mul > 1 && v % mul === 0, sh = upto && v <= upto, tk = mk.has(v), pr = d.pr && isP(v), dim = d.pr && !pr && v > 1;
+      if (tk) { c.fillStyle = alpha(PAL[2], .8); c.fillRect(x, y, cw, rh) } else if (hit) { c.fillStyle = alpha(PAL[d.sk === 1 ? 3 : 0], .55); c.fillRect(x, y, cw, rh) } else if (pr) { c.fillStyle = alpha(PAL[4], .5); c.fillRect(x, y, cw, rh) } else if (sh) { c.fillStyle = alpha(PAL[1], .25); c.fillRect(x, y, cw, rh) }
+      lab(c, String(v), x + cw / 2, y + rh / 2, Math.min(cw * .42, rh * .5, 34), 'center', tk || hit || pr ? '#fff' : dim ? '#b4bccb' : INK, tk || hit || pr) }
     c.strokeStyle = alpha(col, .55); c.lineWidth = 1.5; c.beginPath(); for (let i = 0; i <= 10; i++) { c.moveTo(x0 + 10 + i * cw, y0 + 10); c.lineTo(x0 + 10 + i * cw, y0 + H - 10); c.moveTo(x0 + 10, y0 + 10 + i * rh); c.lineTo(x0 + W - 10, y0 + 10 + i * rh) } c.stroke(); c.lineWidth = lw(s); c.strokeStyle = col; c.strokeRect(x0 + 10, y0 + 10, W - 20, H - 20);
   };
 
