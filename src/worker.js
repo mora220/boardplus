@@ -455,6 +455,7 @@ export class Room extends DurableObject {
       if (getIn(this.tree, ['roster', s[1]]) == null) return false;
       if (v == null || (s.length === 3 && s[2] === 'm' && v === true)) return true;     // leaving or muting is always fine
       if (getIn(this.tree, ['meta', 'vmic']) !== true) return false;      // talking needs the teacher's permission
+      if (getIn(this.tree, ['vblock', s[1]]) === true) return false;     // a student the teacher silenced stays silent until unblocked
       if (s.length === 3) return s[2] === 'm' && typeof v === 'boolean';
       return typeof v === 'object' && JSON.stringify(v).length < 300 && Object.keys(v).every(k => ['s', 'tr', 'm', 'n'].includes(k));
     }
