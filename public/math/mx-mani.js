@@ -136,6 +136,16 @@
     for (const t of ['ax2', 'ax', 'a1']) { for (; ;) { const p = out.findIndex(it => it.t === t && !it.n), q = out.findIndex(it => it.t === t && it.n); if (p < 0 || q < 0) break; out.splice(Math.max(p, q), 1); out.splice(Math.min(p, q), 1); n++ } }
     return n ? out : null;
   }
+  /* magnetic snapping: a dropped piece moves the little bit needed so its nearest corner sits exactly on a corner (or on an edge) of a piece next to it */
+  function snapTo(items, i) {
+    const P = MX.maniPoly(items[i]), R0 = 18; let best = null, bd = R0;
+    items.forEach((q, j) => { if (j === i) return; const Q = MX.maniPoly(q);
+      P.forEach(p => {
+        Q.forEach(v => { const dd = Math.hypot(v[0] - p[0], v[1] - p[1]); if (dd < bd) { bd = dd; best = [v[0] - p[0], v[1] - p[1]] } });
+        if (!best || bd > 6) Q.forEach((v, k) => { const u = Q[(k + 1) % Q.length], dx = u[0] - v[0], dy = u[1] - v[1], L = dx * dx + dy * dy || 1, t = clamp(((p[0] - v[0]) * dx + (p[1] - v[1]) * dy) / L, 0, 1), cx = v[0] + t * dx, cy = v[1] + t * dy, dd = Math.hypot(cx - p[0], cy - p[1]); if (dd < bd * .7) { bd = dd / .7; best = [cx - p[0], cy - p[1]] } });
+      }) });
+    return best && Math.hypot(best[0], best[1]) > .3 ? best : null;
+  }
   let lastTap = { t: 0, i: -1 };
   LIVE.mani = {
     tapHint: 'اسحب القطع بيدك — المس مرتين للتدوير أو الكسر',
@@ -154,7 +164,7 @@
     },
     sUp(o, g, x, y, w, h, A, moved) {
       const d = o.d || {}, items = (d.items || []).slice();
-      if (moved) { if (g.i >= 0 && d.set !== 'cp') { const it = items[g.i]; if (it && (it.x < -20 || it.y < -20 || it.x > w + 20 || it.y > h + 20)) { items.splice(g.i, 1); A.setLive({ items, sel: null }); say('حُذفت القطعة') } } return A.endLive() }
+      if (moved) { if (g.i >= 0 && d.set !== 'cp') { const it = items[g.i]; if (it && (it.x < -20 || it.y < -20 || it.x > w + 20 || it.y > h + 20)) { items.splice(g.i, 1); A.setLive({ items, sel: null }); say('حُذفت القطعة') } else if (it && d.snap !== 0) { const sn = snapTo(items, g.i); if (sn) { items[g.i] = Object.assign({}, it, { x: r3(it.x + sn[0]), y: r3(it.y + sn[1]) }); A.setLive({ items }) } } } return A.endLive() }
       const now = performance.now(), dbl = now - lastTap.t < 380 && lastTap.i === g.i && g.i >= 0; lastTap = { t: now, i: g.i };
       if (d.set === 'cp') { if (dbl) { items.splice(g.i, 1); lastTap.t = 0; return A.set({ items, sel: null }) } if (g.i >= 0) return A.set({ sel: g.i }); if (g.add) { items.push(g.add); return A.set({ items, sel: items.length - 1 }) } return }
       if (g.i < 0) return d.sel != null ? A.set({ sel: null }) : null;
@@ -176,13 +186,14 @@
         : set === 'at' ? `<div class="mxlrow2">${H.btn('zp', '⚖ احذف الأزواج الصفرية')}</div><p class="mxlnote">المس القطعة مرتين لتعكس إشارتها (الأحمر سالب).</p>`
         : set === 'tg' ? `<div class="mxlrow2">${H.btn('tgr', '↺ رجّع المربع')}${H.btn('tgs', '🎲 بعثر القطع')}</div><p class="mxlnote">المس القطعة مرتين لتدويرها ٤٥°.</p>`
         : `<p class="mxlnote">المس القطعة مرتين لتدويرها ٣٠°.</p>`;
-      return add + tools + extra + `<div class="mxlrow2">${H.btn('hd', d.hd === 0 ? 'أظهر العدّ' : 'إخفاء العدّ')}${H.btn('pen', '✏️ اكتب فوق القطع')}${H.btn('clr', '🧹 مسح الكل', 'red')}</div>`;
+      return add + tools + extra + `<div class="mxlrow2">${H.btn('snap', d.snap === 0 ? '🧲 شغّل المغناطيس' : '🧲 المغناطيس شغال — أوقفه')}${H.btn('hd', d.hd === 0 ? 'أظهر العدّ' : 'إخفاء العدّ')}${H.btn('pen', '✏️ اكتب فوق القطع')}${H.btn('clr', '🧹 مسح الكل', 'red')}</div>`;
     },
     act(a, o, A) {
       const d = o.d || {}, set = d.set || 'dn', items = (d.items || []).map(x => Object.assign({}, x)), sel = d.sel, f = fr(o.p), w = f[2] - f[0], h = f[3] - f[1];
       if (a.startsWith('ad:')) { const t = a.slice(3), p = free(items, w, h, t); items.push({ t, x: p.x, y: p.y, a: 0 }); return A.set({ items, sel: items.length - 1 }) }
       if (a === 'clr') return A.set({ items: set === 'tg' ? tangram(w, h) : [], sel: null });
       if (a === 'hd') return A.set({ hd: d.hd === 0 ? 1 : 0 });
+      if (a === 'snap') return A.set({ snap: d.snap === 0 ? 1 : 0 });
       if (a === 'pen') { say('اكتب الآن فوق القطع — افتح ⚡ واضغط «✋ رجّع السحب» للعودة'); return A.set({ pen: 1 }) }
       if (a === 'hand') return A.set({ pen: 0 });
       if (a === 'join') return A.set({ join: !d.join });
