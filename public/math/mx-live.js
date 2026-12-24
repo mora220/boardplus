@@ -83,13 +83,50 @@
         if (!bx) return;
         b.style.left = clamp(bx[2], 0, BW()) / BW() * 100 + '%'; b.style.top = clamp(bx[1], 0, BH()) / BH() * 100 + '%';
         b.classList.toggle('on', !!(P && P.id === id));
+        knobs(el, who, board, id, o);
       });
       el.querySelectorAll('[data-lv]').forEach(b => { if (!seen.has(b.dataset.lv)) b.remove() });
+      el.querySelectorAll('[data-kn]').forEach(b => { if (!seen.has(b.dataset.kn)) b.remove() });
     });
     if (P && (!live.has(P.id) || !P.A.get())) close();
     else if (P) { place(); syncPanel() }
   }
   setInterval(tick, 450);
+
+
+  /* ---------- handles: drag the tool's own parts on the board (clock hands, angle ray, points, fraction parts, corners) ---------- */
+  function toBoard(o, x, y) {
+    const f = fr(o.p), w = f[2] - f[0], h = f[3] - f[1]; if (o.dir === 'rtl' && MX.FLIP.has(o.k)) x = w - x;
+    if (o.a) { const cx = w / 2, cy = h / 2, a = o.a * Math.PI / 180, dx = x - cx, dy = y - cy; x = cx + dx * Math.cos(a) - dy * Math.sin(a); y = cy + dx * Math.sin(a) + dy * Math.cos(a) }
+    return [f[0] + x, f[1] + y];
+  }
+  function toLocal(o, bx, by) {
+    const f = fr(o.p), w = f[2] - f[0], h = f[3] - f[1]; let x = bx - f[0], y = by - f[1];
+    if (o.a) { const cx = w / 2, cy = h / 2, a = -o.a * Math.PI / 180, dx = x - cx, dy = y - cy; x = cx + dx * Math.cos(a) - dy * Math.sin(a); y = cy + dx * Math.sin(a) + dy * Math.cos(a) }
+    if (o.dir === 'rtl' && MX.FLIP.has(o.k)) x = w - x;
+    return [x, y, w, h];
+  }
+  function knobs(el, who, board, id, o) {
+    const L = LIVE[o.k]; if (!L || !L.knobs || !o.p) return;
+    let K = []; const f = fr(o.p); try { K = L.knobs(o, f[2] - f[0], f[3] - f[1]) || [] } catch (e) { }
+    const have = new Map(); el.querySelectorAll(`[data-kn="${CSS.escape(id)}"]`).forEach(b => have.set(b.dataset.k, b));
+    K.forEach(k => {
+      let b = have.get(String(k.id)); have.delete(String(k.id));
+      if (!b) {
+        b = document.createElement('div'); b.className = 'mxkn' + (k.sm ? ' sm' : ''); b.dataset.kn = id; b.dataset.k = k.id; el.appendChild(b);
+        b.addEventListener('pointerdown', e => {
+          e.preventDefault(); e.stopPropagation(); const ob = board.map.get(id); if (!ob) return; const Lk = LIVE[ob.k], A = api(board, id, who);
+          const [x, y, w, h] = toLocal(ob, ...board.pt(e)); const g = Lk.knobGrab ? Lk.knobGrab(ob, b.dataset.k, x, y, w, h) : {}; let moved = false; b.setPointerCapture(e.pointerId); b.classList.add('drag');
+          const mv = ev => { const o2 = board.map.get(id); if (!o2 || !Lk.knobMove) return; const [x2, y2, w2, h2] = toLocal(o2, ...board.pt(ev)); if (!moved && Math.hypot(x2 - x, y2 - y) < 4) return; moved = true; const pt = Lk.knobMove(o2, b.dataset.k, x2, y2, w2, h2, g); if (pt) { A.setLive(pt); knobs(el, who, board, id, board.map.get(id)) } };
+          const up = () => { b.removeEventListener('pointermove', mv); b.removeEventListener('pointerup', up); b.removeEventListener('pointercancel', up); b.classList.remove('drag'); if (moved) A.endLive(); else if (Lk.knobTap) Lk.knobTap(board.map.get(id), b.dataset.k, A); if (P && P.id === id) refresh() };
+          b.addEventListener('pointermove', mv); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
+        });
+      }
+      const [bx, by] = toBoard(o, k.x, k.y); b.style.left = bx / BW() * 100 + '%'; b.style.top = by / BH() * 100 + '%'; b.style.setProperty('--kc', k.c || '#e07b16'); b.title = k.tip || 'اسحب';
+      b.classList.toggle('on', !!k.on);
+    });
+    have.forEach(b => b.remove());
+  }
 
   /* ---------- the panel ---------- */
   let P = null;                  // { id, who, board, A, el, tapEl, sig }
@@ -605,12 +642,58 @@
     tap(o, x, y, w, h, A) { const d = o.d || {}, R = clamp(d.r | 0 || 3, 1, 14), C = clamp(d.c | 0 || 3, 1, 12), i = Math.floor(x / (w / C)), j = Math.floor(y / (h / R)); if (i < 0 || i >= C || j < 0 || j >= R) return; const k = j + ',' + i, hid = (d.hid || []).slice(), at = hid.indexOf(k); if (at >= 0) hid.splice(at, 1); else hid.push(k); A.set({ hid }) }
   };
 
+
+  /* =====================================================================  HANDLES per tool  */
+  const angOf = (x, y, cx, cy) => ((Math.atan2(x - cx, -(y - cy)) * 180 / Math.PI) + 360) % 360;      // 0 = up, clockwise
+  Object.assign(LIVE.clock, {
+    knobs(o, w, h) { const d = o.d || {}, R0 = Math.min(w, h - (d.digital ? 70 : 0)) / 2 - 10, cx = w / 2, cy = R0 + 10, [hh, mm] = hm(d), ha = ((hh % 12) + mm / 60) * Math.PI / 6 - Math.PI / 2, ma = mm * Math.PI / 30 - Math.PI / 2;
+      return [{ id: 'h', x: cx + Math.cos(ha) * R0 * .5, y: cy + Math.sin(ha) * R0 * .5, c: '#1d2640', tip: 'اسحب عقرب الساعات' }, { id: 'm', x: cx + Math.cos(ma) * R0 * .75, y: cy + Math.sin(ma) * R0 * .75, c: '#e0242f', tip: 'اسحب عقرب الدقائق' }] },
+    knobMove(o, id, x, y, w, h) { const d = o.d || {}, R0 = Math.min(w, h - (d.digital ? 70 : 0)) / 2 - 10, a = angOf(x, y, w / 2, R0 + 10), [hh, m0] = hm(d);
+      if (id === 'm') { const mm = Math.round(a / 6) % 60; let h2 = hh; if (m0 >= 45 && mm < 15) h2 = hh + 1; else if (m0 < 15 && mm >= 45) h2 = hh - 1; return norm(h2, mm) }
+      let h2 = Math.round(a / 30 - m0 / 60); h2 = ((h2 % 12) + 12) % 12 || 12; return { h: h2, m: m0 } }
+  });
+  function agGeo(deg, w, h) { const a2 = -deg * Math.PI / 180, ex = Math.cos(a2), ey = Math.sin(a2), bx0 = Math.min(0, ex), bx1 = Math.max(1, ex), by0 = Math.min(0, ey), by1 = Math.max(0, ey), ext = Math.max(40, Math.min(w * .78 / (bx1 - bx0), h * .74 / (by1 - by0 || 1), 520));
+    return { vx: (w - (bx1 - bx0) * ext) / 2 - bx0 * ext, vy: (h - (by1 - by0) * ext) / 2 - by0 * ext, ext, ex, ey } }
+  Object.assign(LIVE.ag, {
+    knobs(o, w, h) { const g = agGeo(clamp(num((o.d || {}).deg, 60), 1, 359), w, h); return [{ id: 'r', x: g.vx + g.ext * g.ex, y: g.vy + g.ext * g.ey, tip: 'اسحب الضلع لتغيير الزاوية' }] },
+    knobGrab(o, id, x, y, w, h) { return agGeo(clamp(num((o.d || {}).deg, 60), 1, 359), w, h) },
+    knobMove(o, id, x, y, w, h, g) { let dg = Math.atan2(-(y - g.vy), x - g.vx) * 180 / Math.PI; dg = Math.round((dg + 360) % 360); return { deg: clamp(dg, 1, 359) } }
+  });
+  Object.assign(LIVE.uc, {
+    knobs(o, w, h) { const d = o.d || {}, r = Math.min(w, h) / 2 - (d.coords ? 120 : 62), t = (+d.deg || 0) * Math.PI / 180; return [{ id: 'p', x: w / 2 + r * Math.cos(t), y: h / 2 - r * Math.sin(t), c: '#e0242f', tip: 'اسحب النقطة على الدائرة' }] },
+    knobMove(o, id, x, y, w, h) { let dg = Math.atan2(-(y - h / 2), x - w / 2) * 180 / Math.PI; dg = (dg + 360) % 360; const sp = [0, 30, 45, 60, 90, 120, 135, 150, 180, 210, 225, 240, 270, 300, 315, 330, 360].find(v => Math.abs(v - dg) < 2.5); return { deg: Math.round(sp != null ? sp % 360 : dg) } }
+  });
+  Object.assign(LIVE.nl, {
+    knobs(o, w, h) { const d = o.d || {}, r = nlRange(d), m = 46, X = v => m + (v - r.a) / (r.b - r.a) * (w - 2 * m); return (d.pts || []).map((p, i) => ({ id: String(i), x: X(+p.v), y: h * .52, c: p.c || '#e0242f', tip: 'اسحب النقطة' })) },
+    knobMove(o, id, x, y, w, h) { const d = o.d || {}, r = nlRange(d), m = 46, v0 = clamp(r.a + (x - m) / (w - 2 * m) * (r.b - r.a), r.a, r.b), v = Math.round((r.a + Math.round((v0 - r.a) / r.fine) * r.fine) * 1e6) / 1e6, pts = (d.pts || []).map(p => Object.assign({}, p)); if (!pts[+id]) return null; pts[+id].v = v; return { pts } }
+  });
+  function frParts(o, w, h) {
+    const d = o.d || {}, kind = d.kind || 'pie', n = clamp(d.n | 0 || 4, 1, kind === 'set' ? 40 : 24), lw = Math.max(2, o.w || 4), lblH = d.lbl === 0 || kind === 'wall' ? 0 : Math.min(h * .28, 80), bh = h - lblH, out = [];
+    if (n > 16) return out;
+    if (kind === 'pie') { const r = Math.min(w, bh) / 2 - lw, cx = w / 2, cy = bh / 2; for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + (i + .5) * 2 * Math.PI / n, rr = n === 1 ? 0 : r * .62; out.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]) } }
+    else if (kind === 'bar') { const ww = w - lw * 2, hh = Math.min(bh * .8, ww / Math.max(2.4, n * .5)), by = (bh - hh) / 2; for (let i = 0; i < n; i++) out.push([lw + ww * (i + .5) / n, by + hh / 2]) }
+    else if (kind === 'grid') { const cols = clamp(d.cols | 0 || Math.ceil(Math.sqrt(n)), 1, n), rows = Math.ceil(n / cols), cs = Math.min((w - lw * 2) / cols, bh / rows), bx = (w - cs * cols) / 2, by = (bh - cs * rows) / 2; for (let i = 0; i < n; i++) out.push([bx + (i % cols + .5) * cs, by + (Math.floor(i / cols) + .5) * cs]) }
+    return out;
+  }
+  Object.assign(LIVE.fr, {
+    knobs(o, w, h) { const k = clamp((o.d || {}).k | 0, 0, 40); return frParts(o, w, h).map(([x, y], i) => ({ id: String(i), x, y, sm: 1, on: i < k, c: i < k ? '#2f5bd3' : '#9aa6bf', tip: 'المس الجزء لتلوين الكسر حتى هنا' })) },
+    knobTap(o, id, A) { const d = o.d || {}, i = +id, k = clamp(d.k | 0, 0, 40); A.set({ k: k === i + 1 ? i : i + 1 }) }
+  });
+  Object.assign(LIVE.sh, {
+    tapOk: () => false,
+    knobs(o, w, h) { const d = o.d || {}; if (!MX.POLY || !MX.POLY[d.s]) return []; const cv = d.cv || MX.polyStart(o) || []; return cv.map((q, i) => ({ id: String(i), x: q[0] * w, y: q[1] * h, tip: 'اسحب الرأس' })) },
+    knobMove(o, id, x, y, w, h) { const d = o.d || {}, cv = (d.cv || MX.polyStart(o) || []).map(q => q.slice()); if (!cv[+id]) return null; cv[+id] = [Math.round(clamp(x / w, .02, .98) * 1000) / 1000, Math.round(clamp(y / h, .02, .98) * 1000) / 1000]; return { cv, ma: d.cv ? (d.ma === 0 ? 0 : 1) : 1 } }
+  });
+
   /* ---------- styles ---------- */
   const css = document.createElement('style'); css.id = 'mxlivecss';
   css.textContent = `
   .mxlv{position:absolute;inset:0;pointer-events:none;z-index:6}
   .mxlvb{position:absolute;transform:translate(-45%,-55%);pointer-events:auto;width:30px;height:30px;border-radius:50%;border:2px solid #fff;background:#7b3fc4;color:#fff;font-size:15px;line-height:1;display:grid;place-items:center;box-shadow:0 3px 10px rgba(60,30,120,.35);cursor:pointer;opacity:.82;padding:0}
   .mxlvb:hover,.mxlvb.on{opacity:1;transform:translate(-45%,-55%) scale(1.12);background:#e07b16}
+  .mxkn{position:absolute;pointer-events:auto;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;background:var(--kc);border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.35);cursor:grab;opacity:.78;touch-action:none;transition:transform .12s,opacity .12s}
+  .mxkn:hover,.mxkn.drag{opacity:1;transform:scale(1.3)}.mxkn.drag{cursor:grabbing}
+  .mxkn.sm{width:18px;height:18px;margin:-9px 0 0 -9px;border-width:2px;opacity:.55}.mxkn.sm.on{opacity:.9}
   .mxltap{position:absolute;z-index:5;border:2px dashed rgba(224,123,22,.7);border-radius:12px;cursor:pointer;background:rgba(224,123,22,.04);touch-action:none}
   .mxlp{position:fixed;z-index:9998;background:#fff;border-radius:18px;box-shadow:0 14px 40px rgba(20,30,60,.28);border:1px solid #e6e9f2;font-family:inherit;max-height:calc(100vh - 16px);overflow:auto;color:#1d2640}
   .mxlh{display:flex;align-items:center;gap:6px;padding:10px 12px;border-bottom:1px solid #eef0f6;position:sticky;top:0;background:#fff;z-index:1;flex-wrap:wrap}

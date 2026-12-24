@@ -3265,7 +3265,7 @@ function trace(ctx, p, k) {
 }
 const isAr = s => /[؀-ۿ]/.test(s);
 /* ======================= math tools (from BoardMath), loaded on demand ======================= */
-const MXL = { p: null }, MXV = '98fff19a';
+const MXL = { p: null }, MXV = '8e4d871c';
 function mxLoad() {
   if (window.MX && window.MX.openDock) return Promise.resolve(window.MX); if (MXL.p) return MXL.p;
   const css = fetch('math/mx.css?v=' + MXV).then(r => r.text()).then(t => { const st = document.createElement('style'); st.id = 'mxcss'; st.textContent = t; document.head.appendChild(st) });   // as text: works whatever type the server gives the file
@@ -14586,7 +14586,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '5a771d8193';
+const BUILD = '6556ca6c10';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();
