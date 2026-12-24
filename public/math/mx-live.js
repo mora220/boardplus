@@ -40,6 +40,11 @@
         refresh();
       },
       set(patch, top) { const o = A.get(); if (!o) return; A.replace(Object.assign({}, o, top || {}, { d: Object.assign({}, o.d || {}, patch) })) },
+      setLive(patch) {                            // while a slider moves: show + send (throttled), no history yet
+        const o = A.get(); if (!o) return; if (!A.base) A.base = o; const nv = Object.assign({}, o, { d: Object.assign({}, o.d || {}, patch) });
+        board.map.set(id, nv); board.mark(board.target); keep(id); const now = performance.now(); if (!(now - (A.sent || 0) < 120)) { A.sent = now; board.sink.write(id, nv) } clearTimeout(A.lt); A.lt = setTimeout(() => board.sink.write(id, board.map.get(id)), 160);
+      },
+      endLive() { const before = A.base, nv = A.get(); A.base = null; if (!before || !nv) return; put(board, id, nv); board.record({ undo: () => { put(board, id, before); refresh() }, redo: () => { put(board, id, nv); refresh() } }); refresh() },
       grow(w, h) {                                // make the frame at least w × h (keeps the top-left corner)
         const o = A.get(); if (!o || !o.p) return null; const f = fr(o.p); if (f[2] - f[0] >= w && f[3] - f[1] >= h) return null;
         return [f[0], f[1], f[0] + Math.max(w, f[2] - f[0]), f[1] + Math.max(h, f[3] - f[1])];
@@ -88,7 +93,7 @@
 
   /* ---------- the panel ---------- */
   let P = null;                  // { id, who, board, A, el, tapEl, sig }
-  const TITLE = { prob: 'احتمالات', clock: 'ساعة', hund: 'لوحة المئة', pv: 'جدول المنازل' };
+  const TITLE = { prob: 'احتمالات', clock: 'ساعة', hund: 'لوحة المئة', pv: 'جدول المنازل', fr: 'نماذج الكسور', nl: 'خط الأعداد', bal: 'ميزان المعادلات', area: 'نموذج المساحة', ft: 'شجرة العوامل', uc: 'دائرة الوحدة', ag: 'زاوية', graph: 'رسم الدوال', tf: 'تحويلات هندسية', chart: 'رسم بياني' };
   function titleOf(o) { return TITLE[o.k] || ((MX.kinds[o.k] || {}).label) || ((MX.TILES || []).find(t => t[0] === o.k) || [])[2] || 'أداة رياضية' }
   function open(who, board, id) {
     if (P && P.id === id) return close();
@@ -96,7 +101,7 @@
     const A = api(board, id, who), el = document.createElement('div'); el.className = 'mxlp'; el.dir = 'rtl';
     P = { id, who, board, A, el, sig: '' }; document.body.appendChild(el);
     el.addEventListener('pointerdown', e => e.stopPropagation());
-    el.addEventListener('click', onClick); el.addEventListener('change', onChange);
+    el.addEventListener('click', onClick); el.addEventListener('change', onChange); el.addEventListener('input', onInput);
     render(); place(); tick();
   }
   function close() { if (!P) return; P.el.remove(); if (P.tapEl) P.tapEl.remove(); P = null; document.querySelectorAll('.mxlvb.on').forEach(b => b.classList.remove('on')) }
@@ -115,7 +120,7 @@
     tapLayer(o, L);
   }
   function syncPanel() {                         // the object changed (undo, another device, an animation) → redraw the panel
-    if (!P || P.A.busy) return; const o = P.A.get(); if (!o) return; const sig = JSON.stringify(o); if (sig === P.sig) return;
+    if (!P || P.A.busy || P.A.base) return; const o = P.A.get(); if (!o) return; const sig = JSON.stringify(o); if (sig === P.sig) return;
     const f = document.activeElement; if (f && P.el.contains(f) && /INPUT|SELECT/.test(f.tagName)) return;
     render();
   }
@@ -157,7 +162,13 @@
     if (a === 'edit') { const k = MX.kinds[o.k]; if (k && k.edit) k.edit(o, nv => A.replace(Object.assign({}, nv, { dg: o.dg, dir: o.dir }))); return }
     const L = LIVE[o.k]; if (L && L.act) { if (A.busy) return; try { L.act(a, o, A, b) } catch (er) { console.warn('mx live', er) } }
   }
+  function onInput(e) {                         // range sliders: live
+    const t = e.target.closest('[data-rg]'); if (!t || !P) return; const o = P.A.get(), L = o && LIVE[o.k];
+    const out = t.parentElement.querySelector('output'); if (out) out.textContent = P.A.dig(t.value);
+    if (L && L.slide) try { P.A.setLive(L.slide(t.dataset.rg, +t.value, o)) } catch (er) { console.warn('mx live', er) }
+  }
   function onChange(e) {
+    if (e.target.closest('[data-rg]')) { if (P) P.A.endLive(); return }
     const t = e.target.closest('[data-in]'); if (!t || !P) return; const o = P.A.get(), L = o && LIVE[o.k];
     if (L && L.input) try { L.input(t.dataset.in, t.value, o, P.A, t) } catch (er) { console.warn('mx live', er) }
   }
@@ -315,6 +326,193 @@
     input(k, val, o, A) { const t = String(val).replace(/[٠-٩]/g, x => '٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/[٫,]/g, '.').replace(/[^\d.]/g, ''); if (t && isFinite(+t)) A.set({ num: t }); else say('اكتب عددًا صحيحًا أو عشريًا', true) }
   };
 
+
+  const rng = (key, v, a, b, st, label) => `<label class="mxlsl"><span>${label}</span><input type="range" dir="ltr" data-rg="${key}" min="${a}" max="${b}" step="${st}" value="${v}"><output>${esc(P ? P.A.dig(v) : v)}</output></label>`;
+  const num = (v, d) => { const n = +String(v == null ? '' : v).replace(/[٠-٩]/g, x => '٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/[٫]/g, '.'); return isFinite(n) ? n : d };
+
+  /* =====================================================================  FRACTION MODELS  */
+  LIVE.fr = {
+    ui(o, A) {
+      const d = o.d || {}, kind = d.kind || 'pie', n = clamp(d.n | 0 || 4, 1, kind === 'set' ? 40 : 24), k = clamp(d.k | 0, 0, n);
+      if (kind === 'wall') return `<p class="mxlnote">جدار الكسور يقارن الكسور ببعضها — غيّر نوع النموذج لتلوين الأجزاء.</p>` + row('النموذج', seg([['fk:pie', 'دائرة', 'pie'], ['fk:bar', 'شريط', 'bar'], ['fk:grid', 'شبكة', 'grid'], ['fk:set', 'مجموعة', 'set'], ['fk:wall', 'جدار', 'wall']], kind));
+      return `<div class="mxlbig">${A.dig(k)} / ${A.dig(n)}</div>`
+        + row('النموذج', seg([['fk:pie', 'دائرة', 'pie'], ['fk:bar', 'شريط', 'bar'], ['fk:grid', 'شبكة', 'grid'], ['fk:set', 'مجموعة', 'set'], ['fk:wall', 'جدار', 'wall']], kind))
+        + row('المقام (الأجزاء)', `${btn('fn:-1', '−')}<b class="mxlv1">${A.dig(n)}</b>${btn('fn:1', '+')}`)
+        + row('البسط (الملوّن)', `${btn('fkk:-1', '−')}<b class="mxlv1">${A.dig(k)}</b>${btn('fkk:1', '+')}`)
+        + `<div class="mxlrow2">${btn('eq2', 'كسر مكافئ ×' + A.dig(2))}${btn('simp', 'بسّط')}${btn('rnd', '🎲 كسر عشوائي')}</div>`
+        + `<p class="mxlnote">${A.dig(k)}/${A.dig(n)} = ${A.dig(Math.round(k / n * 1000) / 10)}% ${k > n ? '' : ''}</p>`;
+    },
+    act(a, o, A) {
+      const d = o.d || {}, kind = d.kind || 'pie', mx = kind === 'set' ? 40 : 24, n = clamp(d.n | 0 || 4, 1, mx), k = clamp(d.k | 0, 0, n);
+      if (a.startsWith('fk:')) return A.set({ kind: a.slice(3) });
+      if (a.startsWith('fn:')) { const nn = clamp(n + +a.slice(3), 1, mx); return A.set({ n: nn, k: Math.min(k, nn) }) }
+      if (a.startsWith('fkk:')) return A.set({ k: clamp(k + +a.slice(4), 0, n) });
+      if (a === 'eq2') { if (n * 2 > mx) return say('عدد الأجزاء كبير جدًا'); return A.set({ n: n * 2, k: k * 2 }) }
+      if (a === 'simp') { const g = (x, y) => y ? g(y, x % y) : x, q = g(k, n) || 1; if (q === 1) return say('الكسر في أبسط صورة'); return A.set({ n: n / q, k: k / q }) }
+      if (a === 'rnd') { const nn = 2 + rnd(Math.min(10, mx - 1)); return A.set({ n: nn, k: 1 + rnd(nn) }) }
+    }
+  };
+
+  /* =====================================================================  NUMBER LINE  */
+  const nlRange = d => { let a = num(d.a, 0), b = num(d.b, 10); if (!(b > a)) b = a + 1; const den = Math.max(1, d.den | 0 || 4); let st = num(d.st, d.mode === 'frac' ? 1 / den : 1); if (!(st > 0)) st = 1; return { a, b, st, fine: st / (Math.max(0, d.sub | 0) + 1) } };
+  LIVE.nl = {
+    tapHint: 'المس الخط لوضع نقطة',
+    ui(o, A) {
+      const d = o.d || {}, r = nlRange(d), J = d.jumps || [], last = J.length ? +J[J.length - 1].b : (d.js != null ? d.js : r.a);
+      return row('يبدأ / ينتهي', `<input class="mxli sm" data-in="a" value="${esc(r.a)}" dir="ltr"><input class="mxli sm" data-in="b" value="${esc(r.b)}" dir="ltr">`)
+        + row('القفزة', `<input class="mxli sm" data-in="js" value="${esc(d.jst != null ? d.jst : r.st)}" dir="ltr" title="طول القفزة">${btn('jp:1', '↷ قفزة للأمام')}${btn('jp:-1', '↶ للخلف')}`)
+        + `<p class="mxlnote">القفزات تبدأ من ${A.dig(last)} — النقاط: ${A.dig((d.pts || []).length)} — القفزات: ${A.dig(J.length)}</p>`
+        + `<div class="mxlrow2">${btn('ju', '↩ تراجع عن آخر قفزة')}${btn('qz', (d.pts || []).some(p => p.sv === 2) ? 'أظهر قيم النقاط' : '؟ أخفِ قيم النقاط')}${btn('clr', '↺ مسح القفزات والنقاط', 'red')}</div>`
+        + `<p class="mxlnote">المس خط الأعداد على السبورة لوضع نقطة، والمسها مرة ثانية لحذفها.</p>`;
+    },
+    act(a, o, A) {
+      const d = o.d || {}, r = nlRange(d), J = (d.jumps || []).slice();
+      if (a.startsWith('jp:')) { const L = num(d.jst, r.st) * +a.slice(3), from = J.length ? +J[J.length - 1].b : r.a, to = Math.round((from + L) * 1e6) / 1e6; if (to < r.a - 1e-9 || to > r.b + 1e-9) return say('القفزة تخرج عن خط الأعداد'); J.push({ a: from, b: to, l: (L > 0 ? '+' : '') + MX.fmt(L), dn: L < 0 ? 1 : 0 }); return A.set({ jumps: J }) }
+      if (a === 'ju') { if (!J.length) return; J.pop(); return A.set({ jumps: J }) }
+      if (a === 'qz') { const hide = !(d.pts || []).some(p => p.sv === 2); return A.set({ pts: (d.pts || []).map(p => Object.assign({}, p, { sv: hide ? 2 : 1 })) }) }
+      if (a === 'clr') return A.set({ jumps: [], pts: [] });
+    },
+    input(k, val, o, A) {
+      const v = num(val, NaN); if (!isFinite(v)) return say('اكتب عددًا', true); const d = o.d || {};
+      if (k === 'js') { if (!(v > 0)) return say('طول القفزة أكبر من صفر', true); return A.set({ jst: v }) }
+      const r = nlRange(d), a = k === 'a' ? v : r.a, b = k === 'b' ? v : r.b; if (!(b > a)) return say('النهاية أكبر من البداية', true);
+      if ((b - a) / r.st > 60) return A.set({ a, b, st: (function () { let s = 1; while ((b - a) / s > 20) s *= s === 1 || String(s)[0] === '5' ? 2 : 2.5; return s })(), jumps: [] });
+      A.set({ a, b, jumps: [] });
+    },
+    tap(o, x, y, w, h, A) {
+      const d = o.d || {}, r = nlRange(d), m = 46, v0 = r.a + (x - m) / (w - 2 * m) * (r.b - r.a); if (v0 < r.a - r.fine / 2 || v0 > r.b + r.fine / 2) return;
+      const v = Math.round(Math.round((v0 - r.a) / r.fine) * r.fine * 1e6) / 1e6 + r.a, pts = (d.pts || []).slice(), at = pts.findIndex(p => Math.abs(p.v - v) < r.fine / 2);
+      if (at >= 0) pts.splice(at, 1); else pts.push({ v: Math.round(v * 1e6) / 1e6, sv: 1 });
+      A.set({ pts });
+    }
+  };
+
+  /* =====================================================================  BALANCE (equations as a scale)  */
+  const side = (x, n) => { const t = []; if (x) t.push((x === 1 ? '' : x === -1 ? '-' : x) + 'x'); if (n || !x) t.push(n < 0 && t.length ? '- ' + (-n) : (t.length ? '+ ' : '') + n); return t.join(' ') };
+  LIVE.bal = {
+    ui(o, A) {
+      const d = o.d || {}, q = d.q;
+      if (!q) return `<p class="mxlnote">حوّل الميزان لمعادلة تحلّها خطوة بخطوة: ما تفعله بكفة تفعله بالأخرى.</p><div class="mxlrow2">${btn('new', '⚖ معادلة جديدة', 'big')}</div>`;
+      const ok = q.lx === 1 && q.ln === 0 && q.rx === 0, bal = q.lx * q.xv + q.ln === q.rx * q.xv + q.rn;
+      return `<div class="mxlbig" dir="ltr">${esc(A.dig(side(q.lx, q.ln)))} ${bal ? '=' : '≠'} ${esc(A.dig(side(q.rx, q.rn)))}</div>`
+        + row('على الكفتين', `${btn('b:n:-1', '−' + A.dig(1))}${btn('b:n:1', '+' + A.dig(1))}${btn('b:x:-1', '−x')}${btn('b:x:1', '+x')}`)
+        + row('', `${btn('b:d:2', '÷' + A.dig(2))}${btn('b:d:3', '÷' + A.dig(3))}${btn('b:d:0', '÷ معامل x')}${btn('b:m:2', '×' + A.dig(2))}`)
+        + row('كفة واحدة', `${btn('b:L:1', '+' + A.dig(1) + ' للكفة الأولى')}${btn('b:R:1', '+' + A.dig(1) + ' للكفة الثانية')}`)
+        + (ok ? `<p class="mxlnote" style="color:#1f9d55;font-weight:700">🎉 حُلّت المعادلة: x = ${A.dig(q.rn)}</p>` : '')
+        + `<div class="mxlrow2">${btn('new', '⚖ معادلة جديدة')}${btn('show', d.sx ? 'إخفاء قيمة x' : 'أظهر قيمة x')}</div>`;
+    },
+    act(a, o, A) {
+      const d = o.d || {}; let q = d.q ? Object.assign({}, d.q) : null;
+      const out = q2 => { const bal = q2.lx * q2.xv + q2.ln, bar = q2.rx * q2.xv + q2.rn; return { q: q2, l: side(q2.lx, q2.ln), r: side(q2.rx, q2.rn) + (d.sx ? '' : ''), t: bal === bar ? 'eq' : bal > bar ? 'l' : 'r' } };
+      if (a === 'new') { const xv = 1 + rnd(9), lx = 1 + rnd(3), ln = 1 + rnd(9); return A.set(out({ xv, lx, ln, rx: 0, rn: lx * xv + ln })) }
+      if (a === 'show') { if (!q) return; const r = !d.sx; const o2 = out(q); return A.set(Object.assign(o2, { sx: r, r: o2.r + (r ? `   (x = ${q.xv})` : '') })) }
+      if (!q) return;
+      const [, op, v] = a.split(':'), n = +v;
+      if (op === 'n') { q.ln += n; q.rn += n } else if (op === 'x') { q.lx += n; q.rx += n } else if (op === 'L') q.ln += n; else if (op === 'R') q.rn += n;
+      else if (op === 'm') { q.lx *= n; q.ln *= n; q.rx *= n; q.rn *= n }
+      else if (op === 'd') { const k = n || q.lx || 1; if ([q.lx, q.ln, q.rx, q.rn].some(t => t % k)) return say('القسمة لا تعطي أعدادًا صحيحة — جرّب خطوة أخرى'); q.lx /= k; q.ln /= k; q.rx /= k; q.rn /= k }
+      A.set(Object.assign(out(q), { sx: false }));
+    }
+  };
+
+  /* =====================================================================  AREA MODEL / FACTOR TREE  */
+  LIVE.area = {
+    ui(o, A) {
+      const d = o.d || {}, a = Math.abs(+d.a || 0), b = Math.abs(+d.b || 0);
+      return `<div class="mxlbig" dir="ltr">${A.dig(a)} × ${A.dig(b)} = ${A.dig(a * b)}</div>`
+        + row('العدد الأول', `${btn('a:a:-10', '−' + A.dig(10))}${btn('a:a:-1', '−' + A.dig(1))}${btn('a:a:1', '+' + A.dig(1))}${btn('a:a:10', '+' + A.dig(10))}`)
+        + row('العدد الثاني', `${btn('a:b:-10', '−' + A.dig(10))}${btn('a:b:-1', '−' + A.dig(1))}${btn('a:b:1', '+' + A.dig(1))}${btn('a:b:10', '+' + A.dig(10))}`)
+        + `<div class="mxlrow2">${btn('rnd', '🎲 مسألة عشوائية')}${btn('split', d.split === 0 ? 'جزّئ حسب المنازل' : 'بدون تجزئة')}${btn('tot', d.total === 0 ? 'أظهر الناتج' : '؟ أخفِ الناتج')}</div>`;
+    },
+    act(a, o, A) {
+      const d = o.d || {};
+      if (a.startsWith('a:')) { const [, k, v] = a.split(':'); return A.set({ [k]: clamp(Math.abs(+d[k] || 0) + +v, 1, 9999) }) }
+      if (a === 'rnd') return A.set({ a: 11 + rnd(89), b: 2 + rnd(98) });
+      if (a === 'split') return A.set({ split: d.split === 0 ? 1 : 0 });
+      if (a === 'tot') return A.set({ total: d.total === 0 ? 1 : 0 });
+    }
+  };
+  LIVE.ft = {
+    ui(o, A) {
+      const d = o.d || {}, n = clamp(Math.round(+d.n) || 60, 2, 99999);
+      return `<div class="mxlbig">${A.dig(n)}</div>` + row('العدد', `${btn('n:-1', '−')}${btn('n:1', '+')}<input class="mxli sm" data-in="n" value="${n}" dir="ltr">`)
+        + `<div class="mxlrow2">${btn('rnd', '🎲 عدد عشوائي')}${btn('n:x2', '×' + A.dig(2))}</div>`;
+    },
+    act(a, o, A) { const n = clamp(Math.round(+(o.d || {}).n) || 60, 2, 99999); if (a === 'rnd') return A.set({ n: [12, 18, 24, 30, 36, 40, 48, 54, 60, 72, 84, 90, 96, 100, 120, 144, 180, 210, 360][rnd(19)] }); if (a === 'n:x2') return A.set({ n: Math.min(99999, n * 2) }); if (a.startsWith('n:')) return A.set({ n: clamp(n + +a.slice(2), 2, 99999) }) },
+    input(k, v, o, A) { const n = Math.round(num(v, 0)); if (n >= 2 && n <= 99999) A.set({ n }); else say('من ٢ إلى ٩٩٩٩٩', true) }
+  };
+
+  /* =====================================================================  UNIT CIRCLE / ANGLE  */
+  LIVE.uc = {
+    ui(o, A) {
+      const d = o.d || {}, deg = ((+d.deg || 0) % 360 + 360) % 360, t = deg * Math.PI / 180, f = v => A.dig((Math.round(v * 1000) / 1000).toString());
+      return rng('deg', deg, 0, 360, 1, 'الزاوية θ')
+        + row('زوايا خاصة', [0, 30, 45, 60, 90, 120, 135, 150, 180, 270].map(v => btn('u:' + v, A.dig(v) + '°')).join(''))
+        + `<p class="mxlnote" dir="ltr">sin θ = ${f(Math.sin(t))} · cos θ = ${f(Math.cos(t))}${Math.abs(Math.cos(t)) > 1e-9 ? ' · tan θ = ' + f(Math.tan(t)) : ''}</p>`
+        + `<div class="mxlrow2">${btn('run', '▶ دوران كامل')}</div>`;
+    },
+    slide: (k, v) => ({ deg: v }),
+    act(a, o, A) { if (a.startsWith('u:')) return A.set({ deg: +a.slice(2) }); if (a === 'run') { const d0 = +(o.d || {}).deg || 0; A.anim(5000, (t, o0) => Object.assign({}, o0, { d: Object.assign({}, o0.d, { deg: Math.round(d0 + 360 * t) % 360 }) }), () => A.set({ deg: d0 })) } }
+  };
+  LIVE.ag = {
+    ui(o, A) {
+      const d = o.d || {}, deg = clamp(num(d.deg, 60), 1, 359), kind = deg < 90 ? 'حادة' : deg === 90 ? 'قائمة' : deg < 180 ? 'منفرجة' : deg === 180 ? 'مستقيمة' : 'منعكسة';
+      return `<div class="mxlbig">${A.dig(deg)}° <small style="font-size:16px;color:#5f6b84">${kind}</small></div>` + rng('deg', deg, 1, 359, 1, 'القياس')
+        + row('', [30, 45, 60, 90, 120, 135, 180, 270].map(v => btn('g:' + v, A.dig(v) + '°')).join(''))
+        + `<div class="mxlrow2">${btn('rnd', '🎲 زاوية عشوائية')}${btn('run', '▶ من ٠ إلى ٣٦٠')}</div>`;
+    },
+    slide: (k, v) => ({ deg: v }),
+    act(a, o, A) { if (a.startsWith('g:')) return A.set({ deg: +a.slice(2) }); if (a === 'rnd') return A.set({ deg: 5 * (2 + rnd(68)) }); if (a === 'run') { const d0 = num((o.d || {}).deg, 60); A.anim(5000, (t, o0) => Object.assign({}, o0, { d: Object.assign({}, o0.d, { deg: Math.max(1, Math.round(359 * t)) }) }), () => A.set({ deg: d0 })) } }
+  };
+
+  /* =====================================================================  GRAPHS: parameters as live sliders  */
+  function gParams(d) { const set = new Set(); (d.fns || []).forEach(f => { try { const q = MX.parseEq(f.e, !!d.deg); (q.c.par || []).forEach(p => set.add(p)); if (q.bound) (q.bound.c.par || []).forEach(p => set.add(p)) } catch (e) { } }); return [...set].sort() }
+  LIVE.graph = {
+    ui(o, A) {
+      const d = o.d || {}, ps = gParams(d), P0 = d.par || {};
+      const eqs = (d.fns || []).map((f, i) => `<div class="mxlr"><span class="mxdot" style="background:${esc(f.c || '#2f5bd3')}"></span><input class="mxli" data-in="e${i}" value="${esc(f.e)}" dir="ltr"></div>`).join('');
+      return eqs + (ps.length ? ps.map(p => rng('p:' + p, P0[p] != null ? P0[p] : 1, -10, 10, .1, p)).join('') + `<div class="mxlrow2">${btn('anim', '▶ حرّك ' + ps[0])}${btn('p0', '↺ القيم ١')}</div>` : `<p class="mxlnote">اكتب معادلة فيها حرف مثل y = a·x² + b لتظهر له شريحة تحرّك الرسم مباشرة.</p>`)
+        + `<div class="mxlrow2">${btn('add', '＋ معادلة')}${btn('zi', '🔍＋ تكبير')}${btn('zo', '🔍− تصغير')}</div>`;
+    },
+    slide: (k, v, o) => ({ par: Object.assign({}, (o.d || {}).par, { [k.slice(2)]: v }) }),
+    act(a, o, A) {
+      const d = o.d || {};
+      if (a === 'add') return A.set({ fns: (d.fns || []).concat([{ e: 'y=a*x+1', c: MX.PAL[(d.fns || []).length % 6] }]) });
+      if (a === 'p0') return A.set({ par: {} });
+      if (a === 'zi' || a === 'zo') { const f = a === 'zi' ? .5 : 2, c = k => ((+d[k + 'min'] || -10) + (+d[k + 'max'] || 10)) / 2, h = k => ((+d[k + 'max'] || 10) - (+d[k + 'min'] || -10)) / 2 * f; return A.set({ xmin: c('x') - h('x'), xmax: c('x') + h('x'), ymin: c('y') - h('y'), ymax: c('y') + h('y') }) }
+      if (a === 'anim') { const p = gParams(d)[0]; if (!p) return; const v0 = (d.par || {})[p] != null ? d.par[p] : 1; A.anim(5000, (t, o0) => Object.assign({}, o0, { d: Object.assign({}, o0.d, { par: Object.assign({}, o0.d.par, { [p]: Math.round((-5 + 10 * (t < .5 ? t * 2 : 2 - t * 2)) * 10) / 10 }) }) }), () => A.set({ par: Object.assign({}, d.par, { [p]: v0 }) })) }
+    },
+    input(k, v, o, A) { const i = +k.slice(1), fns = ((o.d || {}).fns || []).map(f => Object.assign({}, f)); if (!fns[i]) return; if (!String(v).trim()) fns.splice(i, 1); else { try { MX.parseEq(v, !!(o.d || {}).deg) } catch (e) { return say('المعادلة غير مفهومة', true) } fns[i].e = v } A.set({ fns }) }
+  };
+
+  /* =====================================================================  TRANSFORMATIONS  */
+  LIVE.tf = {
+    ui(o, A) {
+      const d = o.d || {}, t = d.type || 'trans';
+      return row('التحويل', seg([['t:trans', 'انسحاب', 'trans'], ['t:refx', 'انعكاس x', 'refx'], ['t:refy', 'انعكاس y', 'refy'], ['t:rot', 'دوران', 'rot'], ['t:dil', 'تمدد', 'dil']], t))
+        + (t === 'trans' ? rng('a', d.a == null ? 3 : +d.a, -8, 8, 1, 'أفقي') + rng('b', d.b == null ? 2 : +d.b, -8, 8, 1, 'رأسي') : t === 'rot' ? rng('a', d.a == null ? 90 : +d.a, -270, 270, 90, 'الزاوية') : t === 'dil' ? rng('a', d.a == null ? 2 : +d.a, .5, 3, .5, 'المعامل') : '')
+        + `<div class="mxlrow2">${btn('arr', d.arrows === 0 ? 'أظهر الأسهم' : 'إخفاء الأسهم')}</div>`;
+    },
+    slide: (k, v) => ({ [k]: v }),
+    act(a, o, A) { const d = o.d || {}; if (a.startsWith('t:')) { const t = a.slice(2); return A.set({ type: t, a: t === 'rot' ? 90 : t === 'dil' ? 2 : 3, b: 2 }) } if (a === 'arr') return A.set({ arrows: d.arrows === 0 ? 1 : 0 }) }
+  };
+
+  /* =====================================================================  CHARTS: change the data with +/−  */
+  LIVE.chart = {
+    ui(o, A) {
+      const d = o.d || {}, rows = d.rows || [], t = d.type || 'bar';
+      if (['hist', 'dot', 'box'].includes(t)) return row('النوع', seg([['ct:bar', 'أعمدة', 'bar'], ['ct:line', 'خط', 'line'], ['ct:pie', 'دائري', 'pie'], ['ct:hist', 'مدرج', 'hist'], ['ct:dot', 'نقطي', 'dot'], ['ct:box', 'صندوق', 'box']], t)) + `<p class="mxlnote">عدّل الأرقام الخام من «تعديل البيانات».</p>`;
+      return row('النوع', seg([['ct:bar', 'أعمدة', 'bar'], ['ct:hbar', 'أفقي', 'hbar'], ['ct:line', 'خط', 'line'], ['ct:pie', 'دائري', 'pie'], ['ct:dot', 'نقطي', 'dot']], t))
+        + `<table class="mxlt">${rows.map((r, i) => `<tr><td><b>${esc(A.dig(r[0]))}</b></td><td>${btn('cv:' + i + ':-1', '−')}</td><td><b>${A.dig(r[1])}</b></td><td>${btn('cv:' + i + ':1', '+')}</td></tr>`).join('')}</table>`
+        + `<p class="mxlnote">المجموع ${A.dig(rows.reduce((a, r) => a + (+r[1] || 0), 0))} · المتوسط ${A.dig(rows.length ? Math.round(rows.reduce((a, r) => a + (+r[1] || 0), 0) / rows.length * 100) / 100 : 0)} · الأكبر ${A.dig(rows.length ? Math.max(...rows.map(r => +r[1] || 0)) : 0)}</p>`;
+    },
+    act(a, o, A) {
+      const d = o.d || {};
+      if (a.startsWith('ct:')) return A.set({ type: a.slice(3) });
+      if (a.startsWith('cv:')) { const [, i, v] = a.split(':'), rows = (d.rows || []).map(r => r.slice()); if (!rows[+i]) return; rows[+i][1] = Math.max(0, (+rows[+i][1] || 0) + +v); return A.set({ rows }) }
+    }
+  };
+
   /* ---------- styles ---------- */
   const css = document.createElement('style'); css.id = 'mxlivecss';
   css.textContent = `
@@ -342,6 +540,9 @@
   .mxlv1{min-width:34px;text-align:center;font-size:18px}
   .mxlbig{font-size:34px;font-weight:800;text-align:center;color:#1d2640;letter-spacing:1px}
   .mxli{flex:1;min-width:120px;border:1px solid #dfe3ee;border-radius:10px;padding:8px 10px;font:inherit;font-size:16px}
+  .mxli.sm{flex:0 0 76px;min-width:0;text-align:center}
+  .mxlsl{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:700;color:#56617a}.mxlsl span{min-width:60px}.mxlsl input{flex:1;accent-color:#7b3fc4}.mxlsl output{min-width:44px;text-align:center;color:#1d2640;font-size:15px}
+  .mxdot{width:14px;height:14px;border-radius:50%;flex:0 0 14px}
   .mxlnote{margin:0;font-size:13px;color:#5f6b84;line-height:1.6}
   .mxlt{width:100%;border-collapse:collapse;font-size:13.5px;text-align:center}
   .mxlt th{background:#f3eefc;color:#5a2ea6;padding:5px 4px;font-weight:700}.mxlt td{padding:4px;border-bottom:1px solid #f0f2f7}
