@@ -3265,12 +3265,15 @@ function trace(ctx, p, k) {
 }
 const isAr = s => /[؀-ۿ]/.test(s);
 /* ======================= math tools (from BoardMath), loaded on demand ======================= */
-const MXL = { p: null }, MXV = 'cc659452';
+const MXL = { p: null }, MXV = 'b0f88799';
+const MXN = ['expr', 'fm', 'draw', 'ui', 'ed', 'more', 'more-ed', 'calc', 'smooth', 'live', 'mani'];
+function mxAhead() { if (MXL.p || MXL.ah) return; MXL.ah = 1; MXN.map(n => `math/mx-${n}.js?v=${MXV}`).concat('math/mx.css?v=' + MXV).forEach(u => { const l = document.createElement('link'); l.rel = 'prefetch'; l.href = u; document.head.appendChild(l) }) }
+setTimeout(function look() { try { if (ROLE === 't' && T.code) return mxAhead() } catch (e) {} setTimeout(look, 15000) }, 9000);
 function mxLoad() {
   if (window.MX && window.MX.openDock) return Promise.resolve(window.MX); if (MXL.p) return MXL.p;
   const css = fetch('math/mx.css?v=' + MXV).then(r => r.text()).then(t => { const st = document.createElement('style'); st.id = 'mxcss'; st.textContent = t; document.head.appendChild(st) });   // as text: works whatever type the server gives the file
-  const one = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.body.appendChild(s) });
-  MXL.p = ['expr', 'fm', 'draw', 'ui', 'ed', 'more', 'more-ed', 'calc', 'live', 'mani'].reduce((p, n) => p.then(() => one(`math/mx-${n}.js?v=${MXV}`)), css)
+  const one = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.async = false; s.onload = ok; s.onerror = no; document.body.appendChild(s) });   // side by side, run in order
+  MXL.p = Promise.all([css].concat(MXN.map(n => one(`math/mx-${n}.js?v=${MXV}`))))
     .then(() => { try { [typeof tBoard !== 'undefined' ? tBoard : null, typeof S !== 'undefined' ? S.board : null].forEach(b => b && b.mark && b.mark()) } catch (e) {} window.dispatchEvent(new Event('resize')); return window.MX })
     .catch(e => { MXL.p = null; toast('تعذّر تحميل أدوات الرياضيات — تحقق من الإنترنت', true); throw e });
   return MXL.p;
@@ -3340,7 +3343,7 @@ function drawStamp(ctx, s, k) {
     ctx.fillStyle = '#e07b16'; ctx.font = `700 ${z * .9}px "Readex Pro",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(EN ? '?' : '؟', x, y);
   }
 }
-function paintMap(ctx, map, k) { if (!map) return; const hid = window.MXHIDE; [...map.keys()].sort().forEach(id => { if (hid && hid.size && hid.has(id)) return; drawStroke(ctx, map.get(id), k) }) }
+function paintMap(ctx, map, k) { if (!map) return; const lf = window.MXLIFT && MXLIFT.get(map); if (lf && lf.paint(ctx, map, k)) return; const hid = window.MXHIDE; [...map.keys()].sort().forEach(id => { if (hid && hid.size && hid.has(id)) return; drawStroke(ctx, map.get(id), k) }) }
 function bgRect(img, tr) {
   if (tr && tr.w > 0) return { x: tr.x, y: tr.y, w: tr.w, h: tr.w * img.height / img.width };
   const r = Math.min(W / img.width, H / img.height), w = img.width * r, h = img.height * r; return { x: (W - w) / 2, y: (H - h) / 2, w, h };
@@ -3384,7 +3387,7 @@ class Board {
   draw() {
     for (const [n, l] of Object.entries(this.L)) {
       if (!l.dirty) continue; l.dirty = false; l.ctx.clearRect(0, 0, l.cv.width, l.cv.height);
-      if (n === 'bg') { const b = l.data || {}; paintBg(l.ctx, this.k, b.type, b.img, b.tr, b.more) } else paintMap(l.ctx, l.data, this.k);
+      if (n === 'bg') { const b = l.data || {}; paintBg(l.ctx, this.k, b.type, b.img, b.tr, b.more) } else { paintMap(l.ctx, l.data, this.k); if (n === this.target && window.MX && MX.afterDraw) MX.afterDraw() }
     }
   }
   get map() { return this.L[this.target].data }
@@ -3716,10 +3719,10 @@ function runTimer(el, getEnd, quiet, onEnd) {
     prev = left;
   }, 200);
 }
-function syncMap(path, map, onChange, isTeacherOwn) {
+function syncMap(path, map, onChange, glide) {
   return DB.onChild(path, {
     add: (k, v) => { if (!ACTIVE.has(k)) map.set(k, v); onChange('add', k) },
-    change: (k, v) => { if (!ACTIVE.has(k)) map.set(k, v); onChange('change', k) },
+    change: (k, v) => { if (!ACTIVE.has(k)) { const old = map.get(k); map.set(k, v); if (glide && v && v.t === 'mx' && old && window.MX && MX.tween && MX.tween(map, k, old, v, glide)) return onChange('tween', k) } onChange('change', k) },
     remove: k => { map.delete(k); onChange('remove', k) }
   });
 }
@@ -3970,7 +3973,7 @@ function addStudent(sid, info) {
   card.onclick = e => { if (cardMarkClick(s, e)) return; if (e.target.closest('.rm')) { kick(sid); return } if (e.target.closest('.rn')) { renameStudent(sid); return } openFocus(sid) };
   card.onkeydown = e => { if (e.key === 'Enter') openFocus(sid) };
   const b = `sessions/${T.code}`;
-  s.unsubs.push(syncMap(`${b}/sb/${sid}`, s.strokes, () => { queueThumb(sid); if (T.focus === sid) fBoard.mark('s') }));
+  s.unsubs.push(syncMap(`${b}/sb/${sid}`, s.strokes, () => { queueThumb(sid); if (T.focus === sid) fBoard.mark('s') }, () => { if (T.focus !== sid) return false; fBoard.mark('s') }));
   s.unsubs.push(syncMap(`${b}/mk/${sid}`, s.marks, () => { queueThumb(sid); if (T.focus === sid) fBoard.mark('m') }));
   updStudent(sid, info); renderEmpty(); queueThumb(sid);
 }
@@ -12586,7 +12589,7 @@ async function studentJoin(code, name) {
   S.unsubs.push(DB.onValue(`${b}/quiz`, stuQuiz));
   S.unsubs.push(DB.onValue(`${b}/game`, stuGame));
   S.unsubs.push(DB.onValue(`${b}/tinfo/lang`, l => { if ((l === 'en' || l === 'ar') && l !== LANG) { ls.set('rb_lang', l); location.reload() } }));
-  S.unsubs.push(syncMap(b + '/tStrokes', S.tMap, () => S.board.mark('t')));
+  S.unsubs.push(syncMap(b + '/tStrokes', S.tMap, () => S.board.mark('t'), () => S.board && S.board.mark('t')));
   S.unsubs.push(syncMap(`${b}/sb/${sid}`, S.mine, () => S.board.mark('s')));
   let lastT = 0;
   let lastCheer = 0;
@@ -14586,7 +14589,7 @@ function stuAva(card, info) {
 }
 
 /* ======================= the page updates itself when a new version is published ======================= */
-const BUILD = '685c3b2079';
+const BUILD = '48950504c8';
 (function autoUpd() {
   if (BUILD.startsWith('__')) return;
   let fresh = null, act = Date.now();

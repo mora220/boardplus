@@ -28,7 +28,7 @@
 
   /* ---------- writing ---------- */
   function put(board, id, o) { board.map.set(id, o); board.mark(board.target); board.sink.write(id, o) }
-  function keep(id) { try { ACTIVE.add(id); setTimeout(() => ACTIVE.delete(id), 900) } catch (e) { } }
+  const KT = new Map(); function keep(id) { try { ACTIVE.add(id); clearTimeout(KT.get(id)); KT.set(id, setTimeout(() => { KT.delete(id); ACTIVE.delete(id) }, 900)) } catch (e) { } }
   function api(board, id, who) {
     const A = {
       board, id, who,
@@ -41,21 +41,21 @@
       },
       set(patch, top) { const o = A.get(); if (!o) return; A.replace(Object.assign({}, o, top || {}, { d: Object.assign({}, o.d || {}, patch) })) },
       setLive(patch) {                            // while a slider moves: show + send (throttled), no history yet
-        const o = A.get(); if (!o) return; if (!A.base) A.base = o; const nv = Object.assign({}, o, { d: Object.assign({}, o.d || {}, patch) });
-        board.map.set(id, nv); board.mark(board.target); keep(id); const now = performance.now(); if (!(now - (A.sent || 0) < 120)) { A.sent = now; board.sink.write(id, nv) } clearTimeout(A.lt); A.lt = setTimeout(() => board.sink.write(id, board.map.get(id)), 160);
+        const o = A.get(); if (!o) return; if (!A.base) { A.base = o; MX.lift(board.map, id) } const nv = Object.assign({}, o, { d: Object.assign({}, o.d || {}, patch) });
+        board.map.set(id, nv); board.mark(board.target); keep(id); const now = performance.now(); clearTimeout(A.lt); if (!(now - (A.sent || 0) < 110)) { A.sent = now; board.sink.write(id, nv) } else A.lt = setTimeout(() => { A.sent = performance.now(); const c = board.map.get(id); if (A.base && c) board.sink.write(id, c) }, 120);
       },
-      endLive() { const before = A.base, nv = A.get(); A.base = null; if (!before || !nv) return; put(board, id, nv); board.record({ undo: () => { put(board, id, before); refresh() }, redo: () => { put(board, id, nv); refresh() } }); refresh() },
+      endLive() { const before = A.base, nv = A.get(); A.base = null; clearTimeout(A.lt); MX.drop(board.map, id); if (!before || !nv) return; put(board, id, nv); board.record({ undo: () => { put(board, id, before); refresh() }, redo: () => { put(board, id, nv); refresh() } }); refresh() },
       grow(w, h) {                                // make the frame at least w × h (keeps the top-left corner)
         const o = A.get(); if (!o || !o.p) return null; const f = fr(o.p); if (f[2] - f[0] >= w && f[3] - f[1] >= h) return null;
         return [f[0], f[1], f[0] + Math.max(w, f[2] - f[0]), f[1] + Math.max(h, f[3] - f[1])];
       },
       /* a short animation: frames are shown locally and sent every ~140 ms, only the end result goes into the history */
       anim(ms, frameOf, done) {
-        const o0 = A.get(); if (!o0) return; const t0 = performance.now(); let sent = 0; A.busy = true; keep(id);
+        const o0 = A.get(); if (!o0) return; const t0 = performance.now(); let sent = 0; A.busy = true; keep(id); MX.lift(board.map, id);
         const step = now => {
-          const t = Math.min(1, (now - t0) / ms), o = A.get(); if (!o) { A.busy = false; return }
-          if (t < 1) { const f = frameOf(t, o0); board.map.set(id, f); board.mark(board.target); if (now - sent > 140) { sent = now; board.sink.write(id, f) } requestAnimationFrame(step) }
-          else { board.map.set(id, o0); A.busy = false; done() }
+          const t = Math.min(1, (now - t0) / ms), o = A.get(); if (!o) { A.busy = false; MX.drop(board.map, id); return }
+          if (t < 1) { const f = frameOf(t, o0); board.map.set(id, f); board.mark(board.target); if (now - sent > 140) { sent = now; keep(id); board.sink.write(id, f) } requestAnimationFrame(step) }
+          else { board.map.set(id, o0); A.busy = false; MX.drop(board.map, id); done() }
         };
         requestAnimationFrame(step);
       }
@@ -92,7 +92,8 @@
     if (P && (!live.has(P.id) || !P.A.get())) close();
     else if (P) { place(); syncPanel() }
   }
-  setInterval(tick, 450);
+  setInterval(tick, 1500);
+  let tk = 0; MX.afterDraw = () => { if (tk) return; tk = requestAnimationFrame(() => { tk = 0; tick() }) };       // the handles follow the drawing itself
   let nearT = 0;
   document.addEventListener('pointermove', e => {
     if (e.pointerType !== 'mouse') return; const now = performance.now(); if (now - nearT < 80) return; nearT = now;

@@ -608,7 +608,7 @@
   MX.U = { txt, fm, alpha, clamp, fr, num, arrowHead, INK, SANS, SERIF, TAU, rad };
   /* every object is rendered once into an offscreen bitmap in its own coordinates (position-independent),
      so moving / rotating an object on the board is just a drawImage; the bitmap is rebuilt only when its data or size changes. */
-  const PAD = 28, BM = new Map();
+  const PAD = 28, BM = new Map(), BMAX = 1.8e7; let bmPx = 0;     // the picture cache is kept by size (≈70 MB), not only by number
   const zeroed = s => { const n = Object.assign({}, s); delete n.a; if (s.p) { const f = fr(s.p); n.p = [0, 0, f[2] - f[0], f[3] - f[1]] } if (typeof s.x === 'number') { n.x = 0; n.y = 0 } return n };
   function direct(ctx, s, k, f) {
     ctx.save(); ctx.scale(k, k); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.fillStyle = ctx.strokeStyle = s.c || INK;
@@ -653,7 +653,7 @@
       cc.scale(k, k); cc.translate(PAD - zb[0], PAD - zb[1]); cc.lineCap = 'round'; cc.lineJoin = 'round'; cc.fillStyle = cc.strokeStyle = s.c || INK;
       if (flipOf(s)) mirror(cc, fr(z.p));
       try { f(cc, z) } catch (e) { if (G.console && !MX._warned) { MX._warned = 1; console.warn('mx draw', s.k, e) } }
-      BM.set(key, cv); while (BM.size > 90) BM.delete(BM.keys().next().value);
+      BM.set(key, cv); bmPx += w * h; while (BM.size > 1 && (BM.size > 70 || bmPx > BMAX)) { const k0 = BM.keys().next().value, c0 = BM.get(k0); bmPx -= c0.width * c0.height; c0.width = c0.height = 0; BM.delete(k0) }
     }
     const dx = s.p ? fr(s.p)[0] : s.x, dy = s.p ? fr(s.p)[1] : s.y;
     ctx.save(); ctx.scale(k, k); ctx.translate(dx, dy);
@@ -661,5 +661,6 @@
     ctx.drawImage(cv, zb[0] - PAD, zb[1] - PAD, w / k, h / k); ctx.restore();
   };
   MX.draw = (ctx, s, k) => withObj(s, () => draw0(ctx, s, k));
+  MX.drawNow = (ctx, s, k) => withObj(s, () => { const f = R[s.k]; if (f) direct(ctx, s, k, f) });      // straight to the board, nothing kept (moving objects)
   const stretch0 = MX.drawStretch; MX.drawStretch = (ctx, s, k, o) => withObj(o, () => stretch0(ctx, s, k, o));
 })(window);
