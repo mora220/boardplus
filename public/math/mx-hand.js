@@ -105,6 +105,7 @@
 
   /* ---------- one place decides what a touch means ---------- */
   let W8 = null, lastInk = 0;
+  const once = () => { try { if (localStorage.getItem('mx_tip_move')) return; localStorage.setItem('mx_tip_move', '1'); toast('لتحريك الأداة: المسها مرة واحدة الأول، وبعدين اسحبها. السحب من غير ما تمسكها بيكتب فوقها') } catch (e) { } };      // said once, the first time someone writes across a tool
   D.addEventListener('pointerdown', e => {
     if (e.button > 0) return; const t = e.target; if (!t.closest) return;
     if (t.closest('.mxb,.mxpp,.mxfe')) return;
@@ -121,7 +122,7 @@
   D.addEventListener('pointerup', e => {
     const w = W8; if (!w || e.pointerId !== w.pid) return; W8 = null; const tap = Math.hypot(e.clientX - w.x, e.clientY - w.y) < 8 && performance.now() - w.t < 420, now = performance.now(), tl = w.board.tool ? w.board.tool().t : 'pen'; if (['er', 'lasso', 'text', 'stamp'].includes(tl)) return;
     if (!w.ink) { if (tap && w.id && ['laser', 'cut'].includes(tl)) pick(w.who, w.board, w.id); return }
-    if (!tap || (!w.was && !(w.id && now - lastInk > 1600))) { lastInk = now; return }          // real writing (a dot while writing stays a dot)
+    if (!tap || (!w.was && !(w.id && now - lastInk > 1600))) { lastInk = now; if (w.id && !tap) once(); return }          // real writing (a dot while writing stays a dot)
     const b = w.board, i = b.hist.lastIndexOf(w.ink); b.map.delete(w.ink); if (i >= 0) b.hist.splice(i, 1); b.sink.remove(w.ink); b.mark(b.target); if (w.id) pick(w.who, b, w.id);
   });
   D.addEventListener('pointercancel', e => { if (W8 && e.pointerId === W8.pid) W8 = null });
@@ -131,7 +132,9 @@
     const R0 = (e.pointerType === 'mouse' ? 20 : 30) / P.s, K = knobList(o).filter(k => !k.sm && !k.ic).map(k => [near(o, k, p), k]).filter(q => q[0] < R0).sort((a, b) => a[0] - b[0]); if (K.length) return { m: 'knob', k: String(K[0][1].id) };
     const L = LIVE[o.k]; if (L && L.reach ? L.reach(o, ...toLocal(o, p[0], p[1])) : inside(o, p, 10)) return { m: 'body' }; return null;
   }
+  const halt = () => { if (P && P.A.busy && P.A.stopAnim) P.A.stopAnim(); return !(P && P.A.busy) };   // stop a running animation; false if it can't be stopped
   function begin(g, e, p) {
+    if (!halt()) { P.g = null; return }
     const o = obj(), A = P.A, L = LIVE[o.k] || {}, board = P.board, loc = toLocal(o, p[0], p[1]); P.g = g; Object.assign(g, { o, p, moved: false, dx: 0, dy: 0 }); closePop(); if (A.busy) { P.g = null; return }
     if (g.m === 'knob') g.g = L.knobGrab ? L.knobGrab(o, g.k, ...loc) : {};
     else if (g.m === 'body' && L.surface && L.surface(o) && (!L.holds || L.holds(o, ...loc))) { const q = L.sDown(o, ...loc, A); if (q) { g.m = 'surf'; g.g = q } }
@@ -139,7 +142,7 @@
     if (g.m === 'mv') g.m = 'body';
     try { board.ov.setPointerCapture(e.pointerId) } catch (er) { } const pid = e.pointerId; P.el.classList.add('drag');
     const mv = ev => { if (ev.pointerId !== pid || !P) return; ev.preventDefault(); ev.stopPropagation(); const q = pt(board, ev); if (!g.moved) { if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < (ev.pointerType === 'mouse' ? 3 : 6)) return; g.moved = true; if (g.m === 'body') lift(g); if (['se', 'rot'].includes(g.m)) A.base = g.o } step(g, q, ev) };
-    const up = ev => { if (ev.pointerId !== pid) return; ev.stopPropagation(); D.removeEventListener('pointermove', mv, true); D.removeEventListener('pointerup', up, true); D.removeEventListener('pointercancel', up, true); if (!P) return; P.g = null; P.el.classList.remove('drag'); finish(g, pt(board, ev), ev) };
+    const up = ev => { if (ev.pointerId !== pid) return; ev.stopPropagation(); D.removeEventListener('pointermove', mv, true); D.removeEventListener('pointerup', up, true); D.removeEventListener('pointercancel', up, true); if (!P) return; P.g = null; P.el.classList.remove('drag'); finish(g, pt(board, ev), ev); setTimeout(placeBar, 40) };
     D.addEventListener('pointermove', mv, true); D.addEventListener('pointerup', up, true); D.addEventListener('pointercancel', up, true);
   }
   function lift(g) {                       // lines to line up with: the board's middle and the other tools
@@ -151,14 +154,14 @@
   function step(g, q, ev) {
     const o = g.o, A = P.A, L = LIVE[o.k] || {}, cur = obj(); if (!cur) return;
     if (g.m === 'body') {
-      let dx = q[0] - g.p[0], dy = q[1] - g.p[1]; const f = g.f; dx = clamp(dx, 50 - f[2], BW() - 50 - f[0]); dy = clamp(dy, 40 - f[3], BH() - 40 - f[1]);
+      let dx = q[0] - g.p[0], dy = q[1] - g.p[1]; const f = g.f; const kx = Math.max(50, (f[2] - f[0]) * .5), ky = Math.max(40, (f[3] - f[1]) * .5); dx = clamp(dx, kx - f[2], BW() - kx - f[0]); dy = clamp(dy, ky - f[3], BH() - ky - f[1]);      // at least half of it stays on the board
       const sx = turned(o) ? null : snap(g.X, [f[0] + dx, (f[0] + f[2]) / 2 + dx, f[2] + dx]), sy = turned(o) ? null : snap(g.Y, [f[1] + dy, (f[1] + f[3]) / 2 + dy, f[3] + dy]); if (sx) dx += sx[0]; if (sy) dy += sy[0]; guides(sx && sx[1], sy && sy[1]);
       g.dx = dx; g.dy = dy; at(dx, dy); const now = performance.now(); if (now - g.sent > 95) { g.sent = now; MX.liveKeep(P.id); P.board.sink.write(P.id, shift(o, dx, dy)) } return;
     }
     if (g.m === 'knob' || g.m === 'surf' || g.m === 'part') { const loc = toLocal(cur, q[0], q[1]); let pa = null; try { pa = g.m === 'knob' ? L.knobMove && L.knobMove(cur, g.k, ...loc, g.g) : g.m === 'surf' ? L.sMove(cur, g.g, ...loc) : L.move(cur, g.g, ...loc) } catch (e) { console.warn('mx hand', e) } if (pa) A.setLive(pa); return }
     let n = null;
     if (g.m === 'rot') { const f = fr(o.p), cx = (f[0] + f[2]) / 2, cy = (f[1] + f[3]) / 2; let a = Math.atan2(q[1] - cy, q[0] - cx) * 180 / Math.PI + 90; a = ((a + 540) % 360) - 180; const t = Math.round(a / 15) * 15; if (Math.abs(a - t) < 3.5 || ev.shiftKey) a = t; n = Object.assign({}, o, { a: Math.round(a * 10) / 10 }) }
-    else if (g.m === 'se') n = resize(o, g, q);
+    else if (g.m === 'se') n = resize(o, g, [clamp(q[0], 6, BW() - 6), clamp(q[1], 6, BH() - 6)]);      // a corner never leaves the board
     if (n) { P.board.map.set(P.id, n); soon(); const now = performance.now(); if (now - (g.sent || 0) > 90) { g.sent = now; MX.liveKeep(P.id); P.board.sink.write(P.id, n) } }
   }
   function resize(o, g, q) {
@@ -166,7 +169,7 @@
     const f = fr(o.p), w = f[2] - f[0], h = f[3] - f[1];
     if (o.a) { const cx = (f[0] + f[2]) / 2, cy = (f[1] + f[3]) / 2, k = clamp(Math.hypot(q[0] - cx, q[1] - cy) / (Math.hypot(g.p[0] - cx, g.p[1] - cy) || 1), .25, 5); return Object.assign({}, o, { p: [cx - w * k / 2, cy - h * k / 2, cx + w * k / 2, cy + h * k / 2].map(Math.round) }) }
     let nw = Math.max(70, w + q[0] - g.p[0]), nh = Math.max(46, h + q[1] - g.p[1]); const L = LIVE[o.k];
-    if (MX.UNIFORM.has(o.k) || o.k === 'ruler' || (L && L.uniform)) { const k = Math.max(nw / w, nh / h, .18); nw = w * k; nh = h * k; if (o.k === 'mani') return Object.assign({}, o, { d: Object.assign({}, o.d, { zm: clamp(zm(o) * k, .25, 3) }), p: [f[0], f[1], f[0] + w * clamp(zm(o) * k, .25, 3) / zm(o), f[1] + h * clamp(zm(o) * k, .25, 3) / zm(o)] }) }
+    if (MX.UNIFORM.has(o.k) || o.k === 'ruler' || (L && L.uniform)) { const k = Math.max(Math.min(Math.max(nw / w, nh / h), Math.max(1, (BW() - 6 - f[0]) / w), Math.max(1, (BH() - 6 - f[1]) / h)), .18); nw = w * k; nh = h * k; if (o.k === 'mani') return Object.assign({}, o, { d: Object.assign({}, o.d, { zm: clamp(zm(o) * k, .25, 3) }), p: [f[0], f[1], f[0] + w * clamp(zm(o) * k, .25, 3) / zm(o), f[1] + h * clamp(zm(o) * k, .25, 3) / zm(o)] }) }
     return Object.assign({}, o, { p: [f[0], f[1], Math.round(f[0] + nw), Math.round(f[1] + nh)] });
   }
   function finish(g, q, ev) {
@@ -197,7 +200,7 @@
   MX.typed = v => { v = String(v).trim(); const w = v.replace(/جتا|ظتا|قتا|جذر|نق|هـ/g, ''); return /[ء-ي]{3,}/.test(w) ? west(v) : MX.unAr(v).replace(/−/g, '-') };
   const shown = (f, o, A) => { const v = f.v == null ? '' : String(f.v); return f.num ? A.dig(v) : f.math && o.nt === 'ar' && !/[ء-ي]/.test(v) ? A.dig(MX.toAr(v)) : f.math ? A.dig(v) : v };
   function openField(i) {
-    if (!P || P.A.busy) return; closeField(true); closePop(); const o = obj(), F = fieldsOf(o), f = typeof i === 'number' ? F[i] : F.find(q => String(q.id) === String(i)); if (!f) return; const s = P.s, e = D.createElement('input'), b = MX.box(o), R0 = TXT.has(o.k) ? null : 1; e.className = 'mxfe' + (f.under ? ' un' : ''); e.dir = f.math ? (o.nt === 'ar' ? 'rtl' : 'ltr') : f.num ? 'ltr' : 'rtl'; Object.assign(e, { autocomplete: 'off', autocapitalize: 'off', spellcheck: false, enterKeyHint: 'next' }); e.inputMode = f.math && touch() ? 'none' : f.num ? 'decimal' : 'text';
+    if (!P || !halt()) return; closeField(true); closePop(); const o = obj(), F = fieldsOf(o), f = typeof i === 'number' ? F[i] : F.find(q => String(q.id) === String(i)); if (!f) return; const s = P.s, e = D.createElement('input'), b = MX.box(o), R0 = TXT.has(o.k) ? null : 1; e.className = 'mxfe' + (f.under ? ' un' : ''); e.dir = f.math ? (o.nt === 'ar' ? 'rtl' : 'ltr') : f.num ? 'ltr' : 'rtl'; Object.assign(e, { autocomplete: 'off', autocapitalize: 'off', spellcheck: false, enterKeyHint: 'next' }); e.inputMode = f.math && touch() ? 'none' : f.num ? 'decimal' : 'text';
     const c = f.under ? [(b[0] + b[2]) / 2, b[3] + 14 / s + 23 / s] : R0 ? toBoard(o, f.x + f.w / 2, f.y + f.h / 2) : [b[0] + f.x + f.w / 2, b[1] + f.y + f.h / 2], w = f.under ? Math.min(BW() * s - 16, Math.max(420, f.w * s + 60)) : clamp(f.w * s, f.math ? 96 : 58, BW() * s - 16), h = f.under ? 46 : clamp(f.h * s, 32, 64); let x = clamp(c[0] * s - w / 2, 8, Math.max(8, BW() * s - w - 8)), y = clamp(c[1] * s - h / 2, 6, BH() * s - h - (phone() ? 6 : 84));
     if (f.under && y < b[3] * s && y + h > b[1] * s) y = Math.max(6, b[1] * s - h - 14); Object.assign(e.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', fontSize: clamp(h * .48, 16, 32) + 'px' });
     e.value = shown(f, o, P.A); if (f.ph) e.placeholder = f.ph; P.board.host.appendChild(e); field = { e, f, id: f.id, v0: e.value, o0: o };
@@ -253,7 +256,22 @@
   }
   function hint(t) { let e = $('.mxht', P.bar); if (!t) return e && e.remove(); if (!e) { e = D.createElement('div'); e.className = 'mxht'; P.bar.appendChild(e) } if (e.textContent !== t) { const n = e.cloneNode(false); n.textContent = t; n.classList.toggle('stay', !!P.stay); e.replaceWith(n) } }
   function sync() { P.h1 = null }                                     // redrawn when the typing is over
-  function placeBar() { if (!P || !P.bar) return; const S0 = $('.mxbs', P.bar); S0.classList.toggle('scr', S0.scrollWidth > S0.clientWidth + 4); if (P.pop && P.pop.isConnected) placePop() }
+  function placeBar() {
+    if (!P || !P.bar) return; const S0 = $('.mxbs', P.bar), E0 = $('.mxbe', P.bar), scr = S0.scrollWidth > S0.clientWidth + 4; S0.classList.toggle('scr', scr);
+    /* more buttons than room: small arrows at the ends, so the teacher sees there is more */
+    if (scr && !P.bar.querySelector('.mxar')) ['l', 'r'].forEach(sd => { const b = D.createElement('button'); b.type = 'button'; b.className = 'mxar ' + sd; b.title = 'أزرار أخرى'; b.textContent = sd === 'l' ? '‹' : '›'; b.addEventListener('click', ev => { ev.stopPropagation(); S0.scrollBy({ left: (sd === 'l' ? -1 : 1) * S0.clientWidth * .7, behavior: 'smooth' }) }); P.bar.appendChild(b) });
+    P.bar.classList.toggle('hasar', scr); const al = P.bar.querySelector('.mxar.l'); if (al) al.style.left = (E0 ? E0.offsetWidth : 0) + 2 + 'px';
+    const ends = () => { if (!P || !P.bar) return; const x = Math.abs(S0.scrollLeft), max = S0.scrollWidth - S0.clientWidth; P.bar.classList.toggle('atR', x < 4); P.bar.classList.toggle('atL', x > max - 4) };
+    if (!S0.dataset.sw) { S0.dataset.sw = '1'; S0.addEventListener('scroll', ends, { passive: true }) } ends();
+    /* the bar sits at the bottom of the board; when the tool is down there it moves to the top, so it never hides the tool or its corner */
+    if (P.bar.parentNode === P.board.host) {
+      const r = P.ring.getBoundingClientRect(), h = P.board.host.getBoundingClientRect(), bh = P.bar.offsetHeight + 16;
+      const low = Math.max(0, Math.min(r.bottom + 28, h.bottom) - (h.bottom - bh)), high = Math.max(0, (h.top + bh) - Math.max(r.top - 56, h.top)), top = low > 0 && high < low;
+      if (top !== P.bar.classList.contains('top')) P.bar.classList.toggle('top', top);
+      const e = $('.mxht', P.bar); if (e) { e.style.top = e.style.bottom = ''; const a = P.bar.getBoundingClientRect(), q = e.getBoundingClientRect(); if (q.width && q.right > r.left && q.left < r.right && q.bottom > r.top && q.top < r.bottom) { e.style.bottom = 'auto'; e.style.top = (top ? h.bottom - a.top - q.height - 12 : h.top - a.top + 12) + 'px' } }      // a hint that would cover the tool goes to the far edge
+    }
+    if (P.pop && P.pop.isConnected) placePop();
+  }
   /* little pictures of the pieces */
   function thumbs(root) { root.querySelectorAll('canvas[data-pcv]').forEach(cv => { const k = cv.dataset.pcv, o = obj(); if (MX.pieceThumb) try { MX.withObj(o, () => MX.pieceThumb(cv, k, o)) } catch (e) { console.warn('mx piece', k, e) } }) }
   function showPop(id, keep) {
@@ -261,16 +279,17 @@
     if (P.pop.dataset.id !== id || P.ph !== h) { const f = D.activeElement; if (!(keep && f && P.pop.contains(f) && f.matches('input'))) { const y = P.pop.scrollTop; P.pop.innerHTML = h; P.ph = h; if (P.pop.dataset.id === id) P.pop.scrollTop = y; P.pop.dataset.id = id; thumbs(P.pop) } } P.open = id; P.bar.querySelectorAll('[data-pop]').forEach(b => b.classList.toggle('open', b.dataset.pop === id)); placePop();
   }
   function closePop() { if (!P || !P.open) return; P.open = null; if (P.pop) { P.pop.remove(); P.pop = null; P.ph = null } if (P.bar) P.bar.querySelectorAll('.open').forEach(b => b.classList.remove('open')) }
-  function placePop() { const b = P.bar.querySelector(`[data-pop="${P.open}"]`); if (!b || !P.pop) return; const r = b.getBoundingClientRect(), a = P.bar.getBoundingClientRect(), w = P.pop.offsetWidth; P.pop.style.left = clamp(r.left + r.width / 2 - w / 2, 8, innerWidth - w - 8) + 'px'; P.pop.style.bottom = innerHeight - a.top + 8 + 'px'; P.pop.style.maxHeight = Math.min(460, a.top - 16) + 'px' }
+  function placePop() { const b = P.bar.querySelector(`[data-pop="${P.open}"]`); if (!b || !P.pop) return; const r = b.getBoundingClientRect(), a = P.bar.getBoundingClientRect(), w = P.pop.offsetWidth; P.pop.style.left = clamp(r.left + r.width / 2 - w / 2, 8, innerWidth - w - 8) + 'px'; if (P.bar.classList.contains('top')) { P.pop.style.bottom = 'auto'; P.pop.style.top = a.bottom + 8 + 'px'; P.pop.style.maxHeight = Math.min(460, innerHeight - a.bottom - 16) + 'px' } else { P.pop.style.top = 'auto'; P.pop.style.bottom = innerHeight - a.top + 8 + 'px'; P.pop.style.maxHeight = Math.min(460, a.top - 16) + 'px' } }
   function common(a) {
+    if (a === 'done') return drop(); if (!halt()) return;
     const o = obj(), { board, id, who, A } = P;
-    if (a === 'done') return drop(); if (a.startsWith('col:')) return A.replace(Object.assign({}, o, { c: a.slice(4) }));
-    if (P.A.busy) return; const L = LIVE[o.k] || {}; if (a === 'del' && L.del && L.del(o, A)) return; if (a === 'dup' && L.dup && L.dup(o, A)) return;
+    if (a.startsWith('col:')) return A.replace(Object.assign({}, o, { c: a.slice(4) }));
+    const L = LIVE[o.k] || {}; if (a === 'del' && L.del && L.del(o, A)) return; if (a === 'dup' && L.dup && L.dup(o, A)) return;
     if (a === 'del') { drop(); const put = v => { board.map.set(id, v); board.mark(board.target); board.sink.write(id, v) }, del = () => { board.map.delete(id); board.mark(board.target); board.sink.remove(id) }; del(); board.record({ undo: () => put(o), redo: del }); return }
     if (a === 'dup') { const nid = uid(), f = frameOf(o), n = shift(o, f[2] + 40 > BW() ? -40 : 40, f[3] + 40 > BH() ? -40 : 40); drop(); MX.liveKeep(nid); board.commit(nid, n); pick(who, board, nid, { fresh: 1 }) }
   }
-  function tilde(a) { const o = obj(), A = P.A; if (a.startsWith('field:')) return openField(a.slice(6)); if (a === 'lock') { A.replace(Object.assign({}, o, { lk: 1 })); drop(); try { toast('ثُبّتت الأداة: اكتب فوقها براحتك. اضغط عليها مطولًا لفكّها') } catch (e) { } return } if (a.startsWith('nt:')) { const ar = a.slice(3) === 'ar'; MX.setNt(ar ? 'ar' : 'en'); MX.setDigits(ar ? 'ar' : 'en'); return A.replace(Object.assign({}, o, { nt: ar ? 'ar' : 'en', dg: ar ? 'ar' : 'en' })) } if (a.startsWith('dir:')) return A.replace(Object.assign({}, o, { dir: a.slice(4) })) }
-  function run(a, b) { const o = obj(), L = LIVE[o.k]; if (a[0] === '~') return tilde(a.slice(1)); if (P.A.busy) return; if (L && L.act) try { L.act(a, o, P.A, b) } catch (e) { console.warn('mx act', a, e) } }
+  function tilde(a) { if (!halt()) return; const o = obj(), A = P.A; if (a.startsWith('field:')) return openField(a.slice(6)); if (a === 'lock') { A.replace(Object.assign({}, o, { lk: 1 })); drop(); try { toast('ثُبّتت الأداة: اكتب فوقها براحتك. اضغط عليها مطولًا لفكّها') } catch (e) { } return } if (a.startsWith('nt:')) { const ar = a.slice(3) === 'ar'; MX.setNt(ar ? 'ar' : 'en'); MX.setDigits(ar ? 'ar' : 'en'); return A.replace(Object.assign({}, o, { nt: ar ? 'ar' : 'en', dg: ar ? 'ar' : 'en' })) } if (a.startsWith('dir:')) return A.replace(Object.assign({}, o, { dir: a.slice(4) })) }
+  function run(a, b) { const o = obj(), L = LIVE[o.k]; if (a[0] === '~') return tilde(a.slice(1)); if (!halt()) return; const o1 = obj() || o; if (L && L.act) try { L.act(a, o1, P.A, b) } catch (e) { console.warn('mx act', a, e) } }
   function wire(el) {
     el.addEventListener('pointerdown', e => {
       e.stopPropagation(); const r = e.target.closest('[data-rep]'); if (r) { const a = r.dataset.l; let t = setTimeout(function f() { if (!P) return; run(a, r); t = setTimeout(f, 90) }, 420); const off = () => { clearTimeout(t); removeEventListener('pointerup', off, true); removeEventListener('pointercancel', off, true) }; addEventListener('pointerup', off, true); addEventListener('pointercancel', off, true) }
@@ -313,7 +332,7 @@
   .mxhr i{position:absolute;pointer-events:auto;touch-action:none;width:38px;height:38px;display:none}.mxhr i:after{content:"";position:absolute;inset:11px;border-radius:50%;background:#fff;border:2.5px solid #6b4ee6;box-shadow:0 1px 4px rgba(40,30,90,.25);transition:transform .12s}
   .mxhr i:hover:after,.mxh.drag .mxhr i:after{transform:scale(1.15)}
   .mxhr .se{display:block;right:-20px;bottom:-20px;cursor:nwse-resize}.mxhr.noz .se{display:none}
-  .mxhr.rot .rot{display:block;left:50%;top:-50px;margin-left:-19px;cursor:grab}.mxhr.rot .rot:after{background:#6b4ee6;border-color:#fff}.mxhr.rot.low .rot{top:auto;bottom:-50px}
+  .mxhr.rot .rot{display:block;left:50%;top:-50px;margin-left:-19px;cursor:grab}.mxhr.rot .rot:after{background:#6b4ee6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 12a8 8 0 1 1-3-6.2'/%3E%3Cpath d='M20 4v5h-5'/%3E%3C/svg%3E") center/62% no-repeat;border-color:#fff}.mxhr.rot.low .rot{top:auto;bottom:-50px}
   .mxhr.grip .mv{display:block;left:50%;top:-26px;margin-left:-30px;width:60px;height:34px;cursor:move}.mxhr.grip .mv:after{inset:9px 8px;border-radius:9px;background:#6b4ee6;border-color:#fff}
   .mxhk i{position:absolute;left:0;top:0;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:var(--kc);border:3px solid #fff;box-shadow:0 1px 5px rgba(20,20,60,.4)}
   @media (pointer:coarse){.mxhr i{width:46px;height:46px}.mxhr i:after{inset:13px}.mxhr .se{right:-24px;bottom:-24px}.mxhk i{width:22px;height:22px;margin:-11px 0 0 -11px}}
@@ -322,6 +341,9 @@
   .mxb{position:absolute;z-index:30;left:50%;bottom:10px;transform:translate(-50%,24px);opacity:0;transition:transform .2s cubic-bezier(.2,.8,.3,1),opacity .16s;display:flex;align-items:stretch;max-width:calc(100% - 20px);background:#fff;border:1px solid #e8e6f4;border-radius:18px;box-shadow:0 10px 34px -8px rgba(52,40,120,.34),0 1px 3px rgba(40,30,90,.08);font-family:inherit;color:#2a3350;user-select:none;-webkit-user-select:none;touch-action:manipulation}
   .mxb.in{transform:translate(-50%,0);opacity:1}
   body>.mxb{position:fixed;z-index:9000;left:0;right:0;bottom:0;transform:translateY(100%);max-width:none;border-radius:18px 18px 0 0;padding-bottom:env(safe-area-inset-bottom)}body>.mxb.in{transform:none}
+  .mxb.top{bottom:auto;top:10px;transform:translate(-50%,-24px)}.mxb.top.in{transform:translate(-50%,0)}.mxb.top .mxht{bottom:auto;top:calc(100% + 8px)}
+  .mxar{display:none;position:absolute;top:50%;transform:translateY(-50%);z-index:3;width:28px;height:46px;border:0;border-radius:11px;background:#f1eefc;color:#5636d8;font:inherit;font-size:24px;font-weight:800;line-height:1;cursor:pointer;box-shadow:0 1px 5px rgba(50,40,110,.22)}.mxar.r{right:2px}
+  .mxb.hasar .mxar{display:block}.mxb.atR .mxar.r,.mxb.atL .mxar.l{display:none}
   .mxbs{display:flex;align-items:center;gap:2px;padding:6px 6px 6px 4px;overflow-x:auto;scrollbar-width:none;flex:1 1 auto;min-width:0}.mxbs::-webkit-scrollbar{display:none}.mxbs.scr{mask-image:linear-gradient(90deg,transparent 0,#000 22px,#000 calc(100% - 10px),transparent);-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 22px,#000 calc(100% - 10px),transparent)}
   .mxbe{display:flex;align-items:center;gap:2px;padding:6px;border-right:1px solid #eeecf7;flex:none}.mxbs:empty{padding:0}.mxbs:empty+.mxbe{border:0}
   .mxb .bb,.mxpp .bb{border:0;background:transparent;border-radius:12px;min-width:54px;height:54px;padding:4px 7px 3px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:inherit;color:#39435f;cursor:pointer;flex:none}
@@ -341,7 +363,7 @@
   .mxpp .pc{width:34px;height:34px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1.5px #d6d2ea;background:var(--c);cursor:pointer}.mxpp .pc.on{box-shadow:0 0 0 3px #6b4ee6}
   .mxpp .pi{border:0;background:transparent;border-radius:12px;width:82px;padding:7px 3px;display:flex;flex-direction:column;align-items:center;gap:3px;font:inherit;color:#39435f;cursor:pointer}.mxpp .pi svg{width:25px;height:25px}.mxpp .pi span{font-size:12px;font-weight:600;line-height:1.25;text-align:center}.mxpp .pi:hover{background:#f5f3fd}.mxpp .pi.on{background:#6b4ee6;color:#fff}.mxpp .pg{display:flex;flex-wrap:wrap;max-width:346px}
   .dt{width:22px;height:22px;border-radius:50%;display:block;border:2px solid #fff;box-shadow:0 0 0 1.5px #cfd3e6}
-  .mxht:not(.stay){animation:mxht 6s forwards}@keyframes mxht{0%,88%{opacity:1}100%{opacity:0}}
+  .mxht:not(.stay){animation:mxht 4s forwards}@keyframes mxht{0%,88%{opacity:1}100%{opacity:0}}
   .mxht{position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);background:#2a2350;color:#fff;font-size:14px;font-weight:600;padding:6px 14px;border-radius:999px;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
   .mxky{display:flex;gap:3px;align-items:center}.ky{border:0;background:#f5f4fb;border-radius:10px;min-width:39px;height:44px;padding:0 7px;font:inherit;font-size:18px;font-weight:700;color:#26304c;cursor:pointer;touch-action:manipulation}.ky:hover{background:#e6e0fc}.ky:active{transform:scale(.94)}.ky svg{width:22px;height:22px;display:block;margin:auto}.ky.w{font-size:13.5px;color:#5636d8;background:#ece7fd}.ky.ok{background:#6b4ee6;color:#fff;min-width:52px}
   .mxky.t{display:grid;grid-template-columns:repeat(10,1fr);width:100%;gap:4px}.mxky.t .ky{min-width:0;padding:0;height:42px}.mxky.t .ky.n{background:#fff;box-shadow:inset 0 0 0 1.5px #e4e0f5}

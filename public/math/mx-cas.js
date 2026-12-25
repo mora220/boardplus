@@ -37,7 +37,7 @@
   const LAY = new Map(), WD = d => d.tk ? 600 : W0;
   function lay(d) {
     const key = JSON.stringify([d, MX.nt, MX.digits]); let L = LAY.get(key); if (L) return L; const R = rows(d), tk = d.tk, W0 = WD(d), hr = tk || (d.hr && d.ms !== 'me'), cw = hr ? W0 - 120 : 560, nw = 350; let y = 74;
-    L = R.map(q => { const o = Object.assign({}, q); if (q.s) { let z = 37, b = MX.fmSize(q.s, z); if (b.w > cw) { z = Math.max(17, z * cw / b.w); b = MX.fmSize(q.s, z) } o.z = z; o.b = b } const under = tk && q.s && d.ms !== 'me' && q.k !== 'src'; if (q.r && (!hr || !q.s || under)) { const z = q.s ? 20 : 24; o.n = rich(mc, q.r, q.s && !under ? nw : W0 - 150, z); o.nz = z; o.un = under } o.h = under && o.n ? o.b.h + o.n.h + 26 : Math.max(q.s ? o.b.h + 22 : 0, o.n ? o.n.h + 16 : 0, 56); o.y = y; y += o.h; return o });
+    L = R.map(q => { const o = Object.assign({}, q); if (q.s) { let z = 37, b = MX.fmSize(q.s, z); if (b.w > cw) { z = Math.max(17, z * cw / b.w); b = MX.fmSize(q.s, z) } o.z = z; o.b = b } const under = tk && q.s && d.ms !== 'me' && q.k !== 'src'; if (q.r && (!hr || !q.s || under)) { const z = q.s ? 23 : 25; o.n = rich(mc, q.r, q.s && !under ? nw : W0 - 150, z); o.nz = z; o.un = under } o.h = under && o.n ? o.b.h + o.n.h + 26 : Math.max(q.s ? o.b.h + 22 : 0, o.n ? o.n.h + 16 : 0, 56); o.y = y; y += o.h; return o });
     L = { L, h: y + 20 }; if (LAY.size > 80) LAY.clear(); LAY.set(key, L); return L;
   }
   MX.SZ.cas = d => [WD(d), Math.max(200, Math.ceil(lay(d).h))]; MX.kinds.cas = { label: 'جبر خطوة بخطوة' };
@@ -56,7 +56,7 @@
         const m = q.s.split(REL), one = m.length === 3 && !/ أو | , |^sys/.test(q.s), col = q.k === 'ans' ? '#12703c' : q.k === 'bad' ? '#a32b22' : '#17213b'; let x = ax - q.b.w / 2;
         if (one) { const a = MX.fmSize(m[0] + ' ', q.z).w + q.z * .55, lo = hr ? 60 : nx + 14, hi = W0 - 74; x = Math.max(lo, Math.min(hi - q.b.w, rt ? ax - (q.b.w - a) : ax - a)) }
         c.fillStyle = c.strokeStyle = col; MX.fmDraw(c, q.s, x, q.un ? q.y + 10 : cy - q.b.h / 2, q.z);
-        if (q.un) drawRich(c, q.n, 0, q.y + q.b.h + 14, q.nz, '#5f4b86', W0 / 2 - 14); else if (q.n) { const g = q.k === 'src' ? '#7a859c' : q.k === 'bad' ? '#a32b22' : '#5f4b86'; drawRich(c, q.n, nx - 16, cy - q.n.h / 2, q.nz, g) }
+        if (q.un) drawRich(c, q.n, 0, q.y + q.b.h + 14, q.nz, '#47396b', W0 / 2 - 14); else if (q.n) { const g = q.k === 'src' ? '#7a859c' : q.k === 'bad' ? '#a32b22' : '#47396b'; drawRich(c, q.n, nx - 16, cy - q.n.h / 2, q.nz, g) }
       } else if (q.n) drawRich(c, q.n, 0, cy - q.n.h / 2, q.nz, q.k === 'err' || q.k === 'bad' ? '#a32b22' : q.k === 'end' ? '#12703c' : '#44506a', W0 / 2 - 14);
     });
     c.restore();

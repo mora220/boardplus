@@ -30,15 +30,17 @@
   /* a new tool lands in the middle, or in the emptiest spot when the middle is taken */
   function place(o, at, board) {
     if (o.p && !at) return o; let w, h;
-    if (o.k === 'fm' || o.k === 'vo') { const b = MX.box(Object.assign({}, o, { x: 0, y: 0 })); w = b[2] - b[0]; h = b[3] - b[1] } else { [w, h] = sizeOf(o); const z = Math.min((BIG[o.k] || 1) * (board.host.clientWidth < 600 ? 1.45 : 1), (H - 150) / h, (W - 40) / w); if (z > 1) { w *= z; h *= z; if (o.k === 'mani' && o.d.zm) o.d = Object.assign({}, o.d, { zm: Math.round(o.d.zm * z * 1000) / 1000 }) } }
+    if (o.k === 'fm' || o.k === 'vo') { const b = MX.box(Object.assign({}, o, { x: 0, y: 0 })); w = b[2] - b[0]; h = b[3] - b[1]; if (o.k === 'fm' && !String(o.s || '').trim()) { w = Math.max(w, 760); h = Math.max(h, 110) } } else { [w, h] = sizeOf(o); const z = Math.min((BIG[o.k] || 1) * (board.host.clientWidth < 600 ? 1.45 : 1), (H - 150) / h, (W - 40) / w); if (z > 1) { w *= z; h *= z; if (o.k === 'mani' && o.d.zm) o.d = Object.assign({}, o.d, { zm: Math.round(o.d.zm * z * 1000) / 1000 }) } }
     const lo = v => Math.max(8, v), fit = (x, y) => [w > W - 16 ? (W - w) / 2 : clamp(x - w / 2, 8, W - w - 8), h > H - 146 ? lo((H - 126 - h) / 2) : clamp(y - h / 2, 14, H - h - 132)]; let best = null;
     if (at) best = fit(at[0], at[1]);
     else {
-      const B = []; try { board.map.forEach(s => { const b = strokeBox(s); if (b) B.push(b) }) } catch (e) { }
-      const cost = (x, y) => B.reduce((s, b) => s + Math.max(0, Math.min(x + w, b[2]) - Math.max(x, b[0])) * Math.max(0, Math.min(y + h, b[3]) - Math.max(y, b[1])), 0); let c0 = Infinity;
-      [[.5, .45], [.72, .45], [.28, .45], [.5, .26], [.5, .7], [.76, .26], [.24, .26], [.76, .7], [.24, .7]].forEach(([u, v], i) => { const p = fit(u * W, v * H), c = cost(p[0], p[1]) + i * 40; if (c < c0) { c0 = c; best = p } });
+      const B = []; try { const add = s => { const b = strokeBox(s); if (!b) return; if (o.k === 'fm' && s.k === 'fm') b[2] = Math.max(b[2], b[0] + 760); B.push(b) }; board.map.forEach(add); if (typeof S !== 'undefined' && S && S.board === board && S.tMap) S.tMap.forEach(add) /* a student's tool keeps clear of the teacher's writing too */ } catch (e) { }
+      const G = 18, cost = (x, y) => B.reduce((s, b) => s + Math.max(0, Math.min(x + w, b[2] + G) - Math.max(x, b[0] - G)) * Math.max(0, Math.min(y + h, b[3] + G) - Math.max(y, b[1] - G)), 0); let c0 = Infinity;
+      const c = fit(.5 * W, .45 * H), C = [c];                 // the middle first, then every spot on a grid: the emptiest one near the middle wins
+      for (let y = 14; y <= H - h - 132 + 1; y += 30) for (let x = 8; x <= W - w - 8 + 1; x += 40) C.push(fit(x + w / 2, y + h / 2));
+      C.forEach(p => { const k = cost(p[0], p[1]) + Math.hypot(p[0] - c[0], p[1] - c[1]) * 12; if (k < c0) { c0 = k; best = p } });
     }
-    if (o.k === 'fm' || o.k === 'vo') { const b = MX.box(Object.assign({}, o, { x: 0, y: 0 })); o.x = Math.round(best[0] - b[0]); o.y = Math.round(best[1] - b[1]) } else o.p = [best[0], best[1], best[0] + w, best[1] + h].map(Math.round);
+    if (o.k === 'fm' || o.k === 'vo') { const b = MX.box(Object.assign({}, o, { x: 0, y: 0 })); o.x = Math.round(best[0] - b[0]); o.y = Math.round(best[1] - b[1] + (o.k === 'fm' && !String(o.s || '').trim() ? Math.max(0, (h - (b[3] - b[1])) / 2) : 0)) } else o.p = [best[0], best[1], best[0] + w, best[1] + h].map(Math.round);
     return o;
   }
   MX.place = place;

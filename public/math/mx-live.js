@@ -44,11 +44,16 @@
       },
       /* a short animation: frames are shown locally and sent every ~140 ms, only the end result goes into the history */
       anim(ms, frameOf, done) {
-        const o0 = A.get(); if (!o0) return; const t0 = performance.now(); let sent = 0; A.busy = true; keep(id); lift();
+        if (A.busy && A.stopAnim) A.stopAnim();
+        const o0 = A.get(); if (!o0) return; const t0 = performance.now(); let sent = 0, off = false; A.busy = true; keep(id); lift();
+        A.stopAnim = () => {                      // a button, a drag or delete while it plays: back to where it started, at once
+          if (off) return; off = true; A.busy = false; A.stopAnim = null;
+          if (board.map.has(id)) { board.map.set(id, o0); show(); board.sink.write(id, o0) } MX.drop(board.map, id);
+        };
         const step = now => {
-          const t = Math.min(1, (now - t0) / ms), o = A.get(); if (!o) { A.busy = false; MX.drop(board.map, id); return }
+          if (off) return; const t = Math.min(1, (now - t0) / ms), o = A.get(); if (!o) { off = true; A.busy = false; A.stopAnim = null; MX.drop(board.map, id); return }
           if (t < 1) { const f = frameOf(t, o0); board.map.set(id, f); show(); if (now - sent > 140) { sent = now; keep(id); board.sink.write(id, f) } requestAnimationFrame(step) }
-          else { board.map.set(id, o0); A.busy = false; MX.drop(board.map, id); done() }
+          else { off = true; board.map.set(id, o0); A.busy = false; A.stopAnim = null; MX.drop(board.map, id); done() }
         };
         requestAnimationFrame(step);
       }
@@ -263,7 +268,12 @@
       if (a === 'zi' || a === 'zo') { const f = a === 'zi' ? .5 : 2, c = k => ((+d[k + 'min'] || -10) + (+d[k + 'max'] || 10)) / 2, h = k => ((+d[k + 'max'] || 10) - (+d[k + 'min'] || -10)) / 2 * f; return A.set({ xmin: c('x') - h('x'), xmax: c('x') + h('x'), ymin: c('y') - h('y'), ymax: c('y') + h('y') }) }
       if (a === 'anim') { const p = gParams(d)[0]; if (!p) return; const v0 = (d.par || {})[p] != null ? d.par[p] : 1; A.anim(5000, (t, o0) => Object.assign({}, o0, { d: Object.assign({}, o0.d, { par: Object.assign({}, o0.d.par, { [p]: Math.round((-5 + 10 * (t < .5 ? t * 2 : 2 - t * 2)) * 10) / 10 }) }) }), () => A.set({ par: Object.assign({}, d.par, { [p]: v0 }) })) }
     },
-    input(k, v, o, A) { v = MX.unAr(v).replace(/×/g, '*'); const i = +k.slice(1), fns = ((o.d || {}).fns || []).map(f => Object.assign({}, f)); if (!fns[i]) return; if (!String(v).trim()) fns.splice(i, 1); else { try { MX.parseEq(v, !!(o.d || {}).deg) } catch (e) { return say('المعادلة غير مفهومة', true) } fns[i].e = v } A.set({ fns }) }
+    input(k, v, o, A) { v = MX.unAr(v).replace(/×/g, '*'); const i = +k.slice(1), fns = ((o.d || {}).fns || []).map(f => Object.assign({}, f)); if (!fns[i]) return; if (!String(v).trim()) fns.splice(i, 1); else {
+        const parts = String(v).split(/[;؛]/).map(x => x.trim()).filter(Boolean);       // «y=2x+1; y=-x+3»: one line per function
+        for (const p of parts) { try { MX.parseEq(p, !!(o.d || {}).deg) } catch (e) { return say(parts.length > 1 ? 'الدالة «' + p + '» غير مفهومة' : 'المعادلة غير مفهومة', true) } }
+        const COLS = ['#2f5bd3', '#e0457b', '#1f9d55', '#e07b16', '#7b3fc4', '#0e9fb0'], used = () => new Set(fns.map(f => f.c));
+        fns[i].e = parts[0]; parts.slice(1).forEach((p, j) => { const c = COLS.find(c => !used().has(c)) || COLS[(fns.length + j) % COLS.length]; fns.splice(i + 1 + j, 0, { e: p, c }) });
+      } A.set({ fns }) }
   };
 
   /* =====================================================================  TRANSFORMATIONS  */

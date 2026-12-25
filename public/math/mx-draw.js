@@ -247,7 +247,7 @@
       const rows = (d.rows && d.rows.length ? d.rows : [1, 2, 3, 4, 5, 6, 8, 10, 12]).slice(0, 14), rh = H / rows.length, left = 0;
       rows.forEach((q, ri) => {
         q = clamp(q | 0 || 1, 1, 24); const cc = PAL[ri % PAL.length], y = y0 + ri * rh;
-        for (let i = 0; i < q; i++) { const x = x0 + left + (W - left) * i / q, w = (W - left) / q; c.fillStyle = alpha(cc, .28); c.fillRect(x, y + 2, w, rh - 4); c.strokeStyle = cc; c.lineWidth = 2; c.strokeRect(x, y + 2, w, rh - 4); if (q <= 12 && d.lbl !== 0) fm(c, q === 1 ? '1' : `1/${q}`, x + w / 2, y + rh / 2, Math.min(rh * .55, w * .5, 30), INK) }
+        for (let i = 0; i < q; i++) { const x = x0 + left + (W - left) * i / q, w = (W - left) / q; c.fillStyle = alpha(cc, .28); c.fillRect(x, y + 2, w, rh - 4); c.strokeStyle = cc; c.lineWidth = 2; c.strokeRect(x, y + 2, w, rh - 4); if (q <= 12 && d.lbl !== 0) fm(c, q === 1 ? '1' : `1/${q}`, x + w / 2, y + rh / 2, Math.min(rh * .7, w * .62, 44), INK) }
       });
     }
   }
@@ -467,7 +467,7 @@
   function drawRuler(c, s) {
     const d = s.d || {}, [x0, y0, x1, y1] = fr(s.p), W = x1 - x0, H = y1 - y0, cm = clamp(d.cm | 0 || 15, 5, 50), m = W * .025, u = (W - 2 * m) / cm, flip = !!d.fl;
     c.fillStyle = 'rgba(255,230,150,.62)'; c.strokeStyle = '#a9852a'; c.lineWidth = 2; c.beginPath(); c.roundRect ? c.roundRect(x0, y0, W, H, 8) : c.rect(x0, y0, W, H); c.fill(); c.stroke();
-    c.strokeStyle = '#5b4a14'; c.fillStyle = '#5b4a14'; const base = flip ? y1 : y0, sg = flip ? -1 : 1, fs = clamp(H * .27, 12, 22);
+    c.strokeStyle = '#5b4a14'; c.fillStyle = '#5b4a14'; const base = flip ? y1 : y0, sg = flip ? -1 : 1, fs = clamp(H * .33, 14, 30);
     for (let i = 0; i <= cm * 10; i++) {
       const x = x0 + m + i * u / 10, big = i % 10 === 0, mid = i % 5 === 0; c.lineWidth = big ? 2.2 : 1.4; c.beginPath(); c.moveTo(x, base); c.lineTo(x, base + sg * H * (big ? .36 : mid ? .27 : .18)); c.stroke();
       if (big) txt(c, MX.dig(i / 10), x, base + sg * (H * .36 + fs * .7), fs, 'center', '#5b4a14', { b: 1 });
@@ -482,13 +482,13 @@
     const path = (p, q, r) => { c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.lineTo(r[0], r[1]); c.closePath() };
     const t = .3, ia = [x0 + W * t * .55, y1 - H * t * .35], ib = [x0 + W * t * .55, y0 + H * t * 1.25], ic = [x1 - W * t * 1.25, y1 - H * t * .35];
     c.beginPath(); path(A, B, C); path(ia, ic, ib); c.fill('evenodd'); c.stroke();
-    const fs = clamp(Math.min(W, H) * .085, 12, 22), top = k === 'sq45' ? '45°' : '30°', bot = k === 'sq45' ? '45°' : '60°';
+    const fs = clamp(Math.min(W, H) * .095, 14, 28), top = k === 'sq45' ? '45°' : '30°', bot = k === 'sq45' ? '45°' : '60°';
     txt(c, MX.dig(top), x0 + W * .17, y0 + H * .15, fs, 'center', '#2b6f8a', { b: 1 }); txt(c, MX.dig(bot), x1 - W * .2, y1 - H * .08, fs, 'center', '#2b6f8a', { b: 1 }); txt(c, MX.dig('90°'), x0 + 24, y1 - 14, fs * .8, 'center', '#2b6f8a', { b: 1 });
     c.strokeStyle = '#2b6f8a'; c.lineWidth = 1.5; const unit = clamp(W / 7, 22, 40);
     c.beginPath(); for (let v = unit, i = 1; v < H - 4; v += unit, i++) { c.moveTo(x0, y1 - v); c.lineTo(x0 + (i % 5 === 0 ? 14 : 8), y1 - v) } for (let v = unit, i = 1; v < W - 4; v += unit, i++) { c.moveTo(x0 + v, y1); c.lineTo(x0 + v, y1 - (i % 5 === 0 ? 14 : 8)) } c.stroke();
   }
   function drawProtractor(c, s) {
-    const d = s.d || {}, [x0, y0, x1, y1] = fr(s.p), W = x1 - x0, R = W / 2, cx = x0 + R, cy = y0 + R + 10, full = !!d.full, fs = clamp(R * .07, 10, 18);
+    const d = s.d || {}, [x0, y0, x1, y1] = fr(s.p), W = x1 - x0, R = W / 2, cx = x0 + R, cy = y0 + R + 10, full = !!d.full, fs = clamp(R * .076, 12, 26);
     c.fillStyle = 'rgba(150,200,255,.42)'; c.strokeStyle = '#2d5ea8'; c.lineWidth = 2.2;
     c.beginPath(); if (full) c.arc(cx, cy, R, 0, TAU); else { c.arc(cx, cy, R, Math.PI, TAU); c.lineTo(cx + R, cy + 12); c.lineTo(cx - R, cy + 12); c.closePath() } c.fill(); c.stroke();
     c.beginPath(); c.arc(cx, cy, R * .5, full ? 0 : Math.PI, TAU); c.stroke(); if (!full) { c.beginPath(); c.moveTo(cx - R, cy); c.lineTo(cx + R, cy); c.stroke() }
