@@ -433,6 +433,7 @@ export class Room extends DurableObject {
   }
 
   /* ----- access rules ----- */
+  withTeacher(sid) { const g = getIn(this.tree, ['grp']) || {}; return g.on === true && !!(g.g || {})[g.to] && ((g.m || {})[sid] || {}).g === g.to }     // the teacher is talking to this student's group
   isT(a) { return a.role === 't' || !!a.adm || (!!a.uid && a.uid === getIn(this.tree, ['meta', 'owner'])) }
   canRead(a, s) {
     if (this.kind === 's') return this.isT(a) || (s.length > 0 && s[0] !== 'sqk');    // race-quiz answer key is for the teacher only
@@ -454,7 +455,7 @@ export class Room extends DurableObject {
     if (s[0] === 'voice' && s.length >= 2 && s.length <= 3) {          // live voice: each student announces their own microphone
       if (getIn(this.tree, ['roster', s[1]]) == null) return false;
       if (v == null || (s.length === 3 && s[2] === 'm' && v === true)) return true;     // leaving or muting is always fine
-      if (getIn(this.tree, ['meta', 'vmic']) !== true) return false;      // talking needs the teacher's permission
+      if (getIn(this.tree, ['meta', 'vmic']) !== true && !this.withTeacher(s[1])) return false;      // talking needs the teacher's permission, or the teacher being with this student's group
       if (getIn(this.tree, ['vblock', s[1]]) === true) return false;     // a student the teacher silenced stays silent until unblocked
       if (s.length === 3) return s[2] === 'm' && typeof v === 'boolean';
       return typeof v === 'object' && JSON.stringify(v).length < 300 && Object.keys(v).every(k => ['s', 'tr', 'm', 'n'].includes(k));
@@ -464,6 +465,11 @@ export class Room extends DurableObject {
       return q.st === 'run' && getIn(this.tree, ['roster', s[1]]) != null && !!v && typeof v === 'object' && v.id === q.id && typeof v.r === 'string' && /^[1h0]{0,20}$/.test(v.r) && v.r.length <= (+q.n || 0) && Object.keys(v).every(k => ['id', 'r', 't'].includes(k)) && (v.t == null || typeof v.t === 'number');
     }
     if (s[0] === 'sb' && s.length >= 2) return getIn(this.tree, ['roster', s[1]]) != null && JSON.stringify(v || '').length < 400000;
+    if (s[0] === 'gs' && s.length === 3) {                           // groups: the members of a group write on one shared board (gs/<group>/<stroke>)
+      const g = getIn(this.tree, ['grp']) || {}; if (g.on !== true || !(g.g || {})[s[1]]) return false;
+      if (v == null) return true;
+      return typeof v === 'object' && typeof v.u === 'string' && getIn(this.tree, ['roster', v.u]) != null && ((g.m || {})[v.u] || {}).g === s[1] && JSON.stringify(v).length < 400000;
+    }
     if (s[0] === 'media' && s.length >= 2 && s.length <= 4) {          // student voice / video notes: media/<sid>/<mid>/<c0..c9|m|n|d>
       if (getIn(this.tree, ['roster', s[1]]) == null) return false;
       if (v == null) return true;                                      // a student may delete their own recordings
