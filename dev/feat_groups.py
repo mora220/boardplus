@@ -66,12 +66,13 @@ function grDraw() {
     + (grVoice() ? `<button type="button" class="btn gvb${to === 'all' && live ? ' live' : ''}" data-g="all" title="${grL('صوتك يوصل لكل المجموعات', 'Every group hears you')}">${grMic(to === 'all' && live)}<span>${grL('صوتي للكل', 'Talk to all')}</span></button>` : '')
     + `<button type="button" class="btn" data-g="edit">${grL('تعديل', 'Edit')}</button><button type="button" class="btn danger" data-g="end">${grL('إنهاء', 'End')}</button>`);
   for (const gid of ids) {
-    const s = GR.st.get(gid); if (!s) continue; const g = GR.v.g[gid], mem = grMem(gid), with_ = to === gid; s.info.name = g.n; s.card.style.setProperty('--gc', g.c); s.card.classList.toggle('with', with_ && grVoice()); $('#gGrid').appendChild(s.card);
+    const s = GR.st.get(gid); if (!s) continue; const g = GR.v.g[gid], mem = grMem(gid), with_ = to === gid; s.info.name = g.n; s.card.style.setProperty('--gc', g.c); s.card.classList.toggle('with', with_ && grVoice());
     const hand = mem.some(x => ((T.st.get(x.sid) || {}).info || {}).hand); s.card.classList.toggle('raised', hand);
     grSet(s.card.querySelector('.gch'), `<i class="gdot"></i><b>${esc(g.n)}</b>${s.own ? `<small>${grL('سبورة خاصة', 'Own board')}</small>` : ''}`
       + (grVoice() ? `<button type="button" class="gmic${with_ && live ? ' live' : with_ ? ' in' : ''}" data-talk title="${with_ && live ? grL('أنت مع المجموعة. اضغط لتخرج منها ويتقفل مايكك', 'You are with this group. Tap to leave and mute') : grL('كلّم هذه المجموعة وحدها', 'Talk to this group only')}" aria-label="${grL('كلّم المجموعة', 'Talk to the group')}">${grMic(with_ && live)}</button>` : ''));
     grSet(s.card.querySelector('.gcm'), mem.length ? mem.map(x => { const i = (T.st.get(x.sid) || {}).info || {}; return `<span class="${i.online ? '' : 'off'}${grLive(x.sid) ? ' mic' : ''}" data-gk="${esc(x.sid)}" title="${esc(x.n)}">${i.hand ? '✋ ' : ''}${esc(grShort(x.n, mem))}</span>` }).join('') : `<em>${grL('ما فيها طلاب', 'No students')}</em>`);
   }
+  { const box = $('#gGrid'), want = ids.map(g => (GR.st.get(g) || {}).card).filter(Boolean); if (want.some((c, i) => box.children[i] !== c)) box.append(...want) }          // moved only when the order changed, so the list keeps its scroll
   if (T.focus && grIs(T.focus)) grHead();
 }
 /* whoever comes in after the split gets a group by himself: his old one if he changed device, otherwise the smallest */
